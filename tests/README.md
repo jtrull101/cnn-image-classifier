@@ -8,7 +8,7 @@ The test suite is organized into two main categories:
 
 ### 1. Unit Tests (Fast, Mocked)
 
-**Location**: `packages/*/tests/unit/` and `tests/unit/`
+**Location**: `packages/*/tests/unit/`, `apps/api/tests/unit/` and `tests/unit/`
 
 **Purpose**: Fast, isolated tests that verify individual components work correctly in isolation.
 
@@ -95,28 +95,6 @@ make test-training    # Training package tests
 make test-utils       # Utils package tests
 make test-cli         # CLI package tests
 make test-api         # API app tests
-```
-
-### Using PowerShell Script Directly
-
-For more control, use the `run_tests.ps1` script:
-
-```powershell
-# Run all tests
-.\scripts\run_tests.ps1 -Target all
-
-# Run specific package tests
-.\scripts\run_tests.ps1 -Target config -Coverage
-.\scripts\run_tests.ps1 -Target data -Coverage
-.\scripts\run_tests.ps1 -Target models -Coverage
-.\scripts\run_tests.ps1 -Target training -Coverage
-.\scripts\run_tests.ps1 -Target utils -Coverage
-.\scripts\run_tests.ps1 -Target cli -Coverage
-.\scripts\run_tests.ps1 -Target api -Coverage
-
-# Run with custom options
-.\scripts\run_tests.ps1 -Target config -Verbose -Workers 4
-.\scripts\run_tests.ps1 -Target all -UnitOnly -FailFast
 ```
 
 ### Run All Unit Tests (Default)

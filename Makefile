@@ -1,100 +1,17 @@
-.PHONY: help install sync clean test test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format typecheck build build-config build-utils build-data build-models build-training build-cli build-api serve-api install-hooks pre-commit check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset
+.PHONY: help install sync clean test test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down certs docker-up docker-down docker-logs
 
-# Platform detection
-ifeq ($(OS),Windows_NT)
-    DETECTED_OS := Windows
-    SHELL := cmd.exe
-else
-    DETECTED_OS := $(shell uname -s)
-endif
+INSTALL_UV_CMD := bash scripts/install_uv.sh
+INSTALL_HOOKS_CMD := bash scripts/install_hooks.sh
+COVERAGE_CMD := bash scripts/run_coverage.sh
+PRE_COMMIT_CMD := bash scripts/run-pre-commit.sh
+CLEAN_CMD := bash scripts/clean.sh
 
-
-# Per-OS script commands (avoid shell conditionals in recipes)
-ifeq ($(DETECTED_OS),Windows)
-    INSTALL_UV_CMD := powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install_uv.ps1
-    INSTALL_HOOKS_CMD := powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install_hooks.ps1
-    COVERAGE_CMD := powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/run_coverage.ps1
-    PRE_COMMIT_CMD := powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/run-pre-commit.ps1
-    CLEAN_CMD := powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/clean.ps1
-else
-    INSTALL_UV_CMD := bash scripts/install_uv.sh
-    INSTALL_HOOKS_CMD := bash scripts/install_hooks.sh
-    COVERAGE_CMD := bash scripts/run_coverage.sh
-    PRE_COMMIT_CMD := bash scripts/run-pre-commit.sh
-    CLEAN_CMD := bash scripts/clean.sh
-endif
-
-
-PY_PACKAGES = "packages/config","packages/utils","packages/data","packages/models","packages/training","packages/cli","apps/api"
-
-# TODO: clean this up - use dynamic 'help'
-#		help: ## Show targets.
-#			@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*## / {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
-help:
-	@echo "Detected OS: $(DETECTED_OS)"
+help: ## Show available targets
 	@echo "Image Classifier - Python/UV Monorepo"
-	@echo ""
-	@echo "Available commands:"
-	@echo "  make install        - Install UV and sync dependencies"
-	@echo "  make install-hooks  - Install Git pre-commit hooks"
-	@echo "  make sync           - Sync all UV dependencies"
-	@echo "  make build          - Build all packages/apps (uv build)"
-	@echo "  make test           - Run tests with coverage (parallel)"
-	@echo "  make lint           - Lint all code with ruff"
-	@echo "  make format         - Format all code with ruff"
-	@echo "  make typecheck      - Run pyright across the workspace"
-	@echo "  make check          - Run all pre-commit checks (format, lint, typecheck, tests)"
-	@echo "  make clean          - Clean build/test artifacts"
-	@echo ""
-	@echo "Testing commands:"
-	@echo "  make test           - Run all tests in parallel (auto CPU detection)"
-	@echo "  make test-coverage  - Run tests with full coverage reports"
-	@echo "  make test-parallel  - Run tests with custom worker count"
-	@echo "  make test-unit      - Run only unit tests"
-	@echo "  make test-integration - Run only integration tests"
-	@echo "  make test-slow      - Run tests and show slowest cases"
-	@echo "  make test-config    - Run config package tests"
-	@echo "  make test-data      - Run data package tests"
-	@echo "  make test-models    - Run models package tests"
-	@echo "  make test-training  - Run training package tests"
-	@echo "  make test-utils     - Run utils package tests"
-	@echo "  make test-cli       - Run CLI package tests"
-	@echo "  make test-api       - Run API app tests"
-	@echo "  make test-e2e       - Run browser E2E tests (Playwright)"
-	@echo "  make install-playwright - Download Playwright Chromium binary"
-	@echo ""
-	@echo "Package-specific commands:"
-	@echo "  make build-config   - Build config package"
-	@echo "  make build-utils    - Build utils package"
-	@echo "  make build-data     - Build data package"
-	@echo "  make build-models   - Build models package"
-	@echo "  make build-training - Build training package"
-	@echo "  make build-cli      - Build CLI package"
-	@echo "  make build-api      - Build API application"
-	@echo ""
-	@echo "Application commands:"
-	@echo "  make up      	     - Start API server"
-	@echo "  make down    	     - Stop API server"
-	@echo ""
-	@echo "Database commands:"
-	@echo "  make db-upgrade     - Run database migrations to latest version"
-	@echo "  make db-migrate     - Alias for db-upgrade"
-	@echo "  make db-revision    - Create new migration (use msg='description')"
-	@echo "  make db-history     - Show migration history"
-	@echo "  make db-current     - Show current migration version"
-	@echo "  make db-downgrade   - Downgrade database by one version"
-	@echo "  make db-reset       - Reset database (delete and recreate)"
-	@echo ""
-	@echo "Dataset commands:"
-	@echo "  make download-datasets - Download all datasets from GitHub Releases"
-	@echo "  make list-datasets     - List available datasets and their status"
-	@echo ""
-	@echo "Git hooks:"
-	@echo "  Pre-commit checks run automatically on each commit"
-	@echo "  Run 'make install-hooks' to install/reinstall hooks"
+	@uv run python scripts/make_help.py $(firstword $(MAKEFILE_LIST))
 
 # Install UV and dependencies
-install:
+install: ## Install uv, sync dependencies and install Git hooks
 	@echo "Checking UV installation..."
 	@$(INSTALL_UV_CMD)
 	@echo "Syncing UV workspace (including dev deps)..."
@@ -103,140 +20,140 @@ install:
 	@$(INSTALL_HOOKS_CMD)
 
 # Sync UV dependencies across workspace
-sync:
+sync: ## Sync all uv dependency groups
 	@echo "Syncing workspace dependencies..."
 	uv sync --all-groups
 
-# Build all packages/apps
-build: build-config build-utils build-data build-models build-training build-cli build-api
+# Build everything
+build: build-config build-utils build-data build-models build-training build-cli build-api ## Build all packages and apps
 	@echo "All packages and apps built successfully!"
 
 # Test all packages
-test:
+test: ## Run the test suite
 	@echo "Running tests"
 	uv run python -m pytest -c pyproject.toml --rootdir . -v --maxfail=3
 
 # Test with coverage reports/combination helper
-test-coverage:
+test-coverage: ## Run tests with coverage reports
 	@$(COVERAGE_CMD)
 
 # Test with specific number of workers
-test-parallel:
+test-parallel: ## Run tests with terminal coverage report
 	@echo "Running tests in parallel with custom workers..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . -v --maxfail=3 --cov=packages --cov=apps --cov-report=term-missing
 
 # Test unit tests only (fast)
-test-unit:
+test-unit: ## Run tests marked unit
 	@echo "Running unit tests only..."
-	@uv run python -m pytest -c pyproject.toml --rootdir . tests/unit -v --maxfail=3
+	@uv run python -m pytest -c pyproject.toml --rootdir . -m unit -v --maxfail=3
 
 # Test integration tests only (slower)
-test-integration:
+test-integration: ## Run tests marked integration (container tests need Docker)
 	@echo "Running integration tests only..."
-	@uv run python -m pytest -c pyproject.toml --rootdir . tests/integration -v --maxfail=3
+	@uv run python -m pytest -c pyproject.toml --rootdir . -m integration -v --maxfail=3
 
 # Show slowest tests
-test-slow:
+test-slow: ## Run tests and list the slowest
 	@echo "Running tests and showing slowest..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . -v --maxfail=3 --durations=10
 
 # Lint all packages
-lint:
+lint: ## Lint with ruff
 	@echo "Linting all packages..."
 	uv run ruff check apps packages scripts tests
 
 # Format all packages
-format:
+format: ## Format with ruff
 	@echo "Formatting all packages..."
 	uv run ruff format apps packages scripts tests
 
 # Type checking
-typecheck:
+typecheck: ## Run pyright
 	@echo "Running pyright..."
 	uv run pyright
 
 # Clean build artifacts
-clean:
+clean: ## Remove build and test artifacts
 	@$(CLEAN_CMD)
 
 # Package-specific builds
-build-config:
+build-config: ## Build the config package
 	uv build --directory packages/config
 
-build-utils:
+build-utils: ## Build the utils package
 	uv build --directory packages/utils
 
-build-data:
+build-data: ## Build the data package
 	uv build --directory packages/data
 
-build-models:
+build-models: ## Build the models package
 	uv build --directory packages/models
 
-build-training:
+build-training: ## Build the training package
 	uv build --directory packages/training
 
-build-cli:
+build-cli: ## Build the cli package
 	uv build --directory packages/cli
 
-build-api:
+build-api: ## Build the api package
 	uv build --directory apps/api
 
 # Application commands
-up: docker-up
-down: docker-down
+up: docker-up ## Start the Docker Compose stack
+down: docker-down ## Stop the Docker Compose stack
 
 # Docker Compose stack
-certs:
+certs: ## Generate local TLS certificates
 	@bash scripts/generate-certs.sh
 
-docker-up: certs
+docker-up: certs ## Build and start the Compose stack
 	docker compose up --build -d
 
-docker-down:
+docker-down: ## Stop the Compose stack
 	docker compose down
 
-docker-logs:
+docker-logs: ## Follow Compose logs
 	docker compose logs -f
 
 # Git hooks
-install-hooks:
+install-hooks: ## Install Git pre-commit hooks
 	@echo "Installing Git hooks..."
 	@$(INSTALL_HOOKS_CMD)
 
 # Run all pre-commit checks (format check, lint, typecheck, tests)
-check:
+check: ## Format, lint, type check and test
 	@$(PRE_COMMIT_CMD)
 
 # Package-specific tests
-test-config:
+test-config: ## Run config tests
 	@echo "Running config package tests..."
-	@uv run python -m pytest -c pyproject.toml --rootdir . packages/config/img_classifier_config/tests -v
+	@uv run python -m pytest -c pyproject.toml --rootdir . packages/config/tests -v
 
-test-utils:
+test-utils: ## Run utils tests
 	@echo "Running utils package tests..."
-	@uv run python -m pytest -c pyproject.toml --rootdir . packages/utils/img_classifier_utils/tests -v
+	@uv run python -m pytest -c pyproject.toml --rootdir . packages/utils/tests -v
 
-test-data:
+test-data: ## Run data tests
 	@echo "Running data package tests..."
-	@uv run python -m pytest -c pyproject.toml --rootdir . packages/data/img_classifier_data/tests -v
+	@uv run python -m pytest -c pyproject.toml --rootdir . packages/data/tests -v
 
-test-models:
+test-models: ## Run models tests
 	@echo "Running models package tests..."
-	@uv run python -m pytest -c pyproject.toml --rootdir . packages/models/img_classifier_models/tests -v
+	@uv run python -m pytest -c pyproject.toml --rootdir . packages/models/tests -v
 
-test-training:
+test-training: ## Run training tests
 	@echo "Running training package tests..."
-	@uv run python -m pytest -c pyproject.toml --rootdir . packages/training/img_classifier_training/tests -v
+	@uv run python -m pytest -c pyproject.toml --rootdir . packages/training/tests -v
 
-test-cli:
+test-cli: ## Run cli tests
 	@echo "Running CLI package tests..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . packages/cli/img_classifier_cli/tests -v
 
-test-api:
+test-api: ## Run api tests
 	@echo "Running API app tests..."
-	@uv run python -m pytest -c pyproject.toml --rootdir . apps/api/img_classifier_api/tests -v
+	@uv run python -m pytest -c pyproject.toml --rootdir . apps/api/tests -v
 
-test-e2e:
+test-e2e: ## Run Playwright browser tests
 	@echo "Running browser E2E tests (Playwright)..."
 	@LD_LIBRARY_PATH=$(PLAYWRIGHT_LIBS):$$LD_LIBRARY_PATH \
 		uv run pytest -c pyproject.toml --rootdir . apps/api/tests/e2e -v \
@@ -247,7 +164,7 @@ test-e2e:
 		--tb=short \
 		-ra
 
-install-playwright:
+install-playwright: ## Install the Chromium browser for Playwright
 	@echo "Installing Playwright Chromium browser..."
 	uv run playwright install chromium
 	@echo "Downloading Chromium system library dependencies (for minimal envs)..."
@@ -262,26 +179,26 @@ install-playwright:
 PLAYWRIGHT_LIBS ?= /tmp/nspr-libs/usr/lib/x86_64-linux-gnu
 
 # CI workflow
-ci: lint typecheck test build
+ci: lint typecheck test build ## Lint, type check, test and build
 	@echo "CI checks passed!"
 
 # Dataset management
-download-datasets:
+download-datasets: ## Download all datasets from GitHub Releases
 	@echo "Downloading all datasets from GitHub Releases..."
 	uv run python scripts/download_datasets.py
 
-list-datasets:
+list-datasets: ## List datasets and their status
 	@echo "Listing available datasets..."
 	uv run python scripts/download_datasets.py
 
 # Database management (Alembic migrations)
-db-upgrade:
+db-upgrade: ## Apply database migrations
 	@echo "Upgrading database to latest version..."
 	cd apps/api && uv run alembic upgrade head
 
-db-migrate: db-upgrade
+db-migrate: db-upgrade ## Alias for db-upgrade
 
-db-revision:
+db-revision: ## Create a migration (msg='description')
 	@echo "Creating new database migration..."
 	@if [ -z "$(msg)" ]; then \
 		echo "Error: Please provide a message with msg='description'"; \
@@ -290,19 +207,19 @@ db-revision:
 	fi
 	cd apps/api && uv run alembic revision --autogenerate -m "$(msg)"
 
-db-history:
+db-history: ## Show migration history
 	@echo "Migration history:"
 	cd apps/api && uv run alembic history --verbose
 
-db-current:
+db-current: ## Show the current migration
 	@echo "Current database version:"
 	cd apps/api && uv run alembic current
 
-db-downgrade:
+db-downgrade: ## Roll back one migration
 	@echo "Downgrading database by one version..."
 	cd apps/api && uv run alembic downgrade -1
 
-db-reset:
+db-reset: ## Delete and recreate the database
 	@echo "Resetting database..."
 	rm -f apps/api/data/predictions.db
 	@echo "Database deleted. Running migrations..."

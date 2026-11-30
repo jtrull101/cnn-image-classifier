@@ -1,39 +1,76 @@
-<!-- TODO: combine the agents and claude .mds, point to the CLAUDE.md from AGENTS.md with all combined rules -->
 # Repository Guidelines
 
-## Project Structure & Module Organization
-- UV-managed Python monorepo. Libraries live under `packages/*`, REST API in `apps/api` (FastAPI), shared scripts in `scripts/`, docs in `docs/`, and project-wide config in `pyproject.toml` plus the `Makefile`.
-- Tests sit in `tests/` plus per-package `tests/` when present; assets (sample MRI images) live in `images/`.
-- Core package layout mirrors the architecture docs: `config`, `data`, `models`, `training`, `utils`, and `cli` modules with abstract bases and concrete implementations.
+Instructions for contributors and coding agents. `CLAUDE.md` imports this file, so edit rules here.
 
-## Build, Test, and Development Commands
-- `make help` — list available tasks; start here.
-- `make sync` / `uv sync --dev` — install workspace deps.
-- `make build` — build all Python packages/apps (`uv build` in each).
-- `make test` — run pytest suite with coverage (TensorFlow-dependent tests are skipped unless TF is installed).
-- `make lint` / `make format` / `make typecheck` — Ruff lint/format and Pyright; `make pre-commit` runs format, lint, typecheck, and tests together.
-- `make serve-api` — launch FastAPI locally; `python apps/api/run_api.py` also works.
+## Project Structure
 
-## Coding Style & Naming Conventions
-- Python: 4-space indent, line length <=100, type hints required. Prefer explicit imports and absolute module paths.
-- Run `make format` (Ruff formatter) before committing; `make lint` enforces PEP 8-ish style, import order, and misc rules.
-- Naming: modules/functions `snake_case`, classes `PascalCase`, constants `ALL_CAPS`, branches `feat/<summary>` or `fix/<issue>`.
-- Type checking: `pyright` (via UV) for static analysis; keep public APIs typed.
+UV-managed Python monorepo: a generalized CNN image classifier, originally for Alzheimer's MRI
+staging. Python 3.11 to 3.13.
 
-## Testing Guidelines
-- Primary framework: `pytest`; test files named `test_*.py` or `*_test.py` under `tests/`.
-- Coverage: aim for meaningful paths (config, utils, data) with fast tests; use `--cov` flag to measure.
-- Use temporary directories/fixtures for I/O. Validate split logic, shapes, and error cases.
-- Only use mocking in unit tests.
-- Ensure tests have a separation between unit and integration tests, with a different pytest mark and directory.
-- Integration tests should use testcontainers to pull in any required external dependencies.
-- Commands: `make test` for full run; `uv run pytest --cov` for coverage reports; use `scripts/run_tests.ps1` for parallel/filtered runs.
+- Libraries live under `packages/*`: `config`, `utils`, `data`, `models`, `training` and `cli`.
+- The FastAPI application lives in `apps/api`. It is an application, not a library.
+- Package dependency order: `config` → `utils` → `data` → `models` → `training` → `api`. `cli` uses
+  all packages.
+- Docs are in `docs/`, shared scripts in `scripts/`, sample images in `images/`, and project-wide
+  settings in `pyproject.toml` and the `Makefile`.
 
-## Commit & Pull Request Guidelines
-- Commit messages: imperative mood, ~50 chars summary (e.g., `Add training checkpointing`). Group related changes per commit.
-- Before opening a PR: run `make pre-commit`, ensure docs updated (e.g., `docs/ARCHITECTURE.md`, `docs/TESTING.md` if affected), and add/adjust tests.
-- PRs should include a concise description of changes, rationale, verification steps (commands run), and linked issues. Add screenshots or sample outputs when altering API responses or visual assets.
+## Commands
 
-## Security & Configuration Tips
-- Keep secrets out of the repo; use `.env` based on `.env.example`. Do not commit model weights unless intended; place in `apps/api/static` if needed.
-- Pin dependencies via `uv.lock`; prefer `uv add` for changes.
+- `make help` lists every target. A target appears there when its rule has a `## description`.
+- `make sync` installs all dependency groups. `make build` builds every package and the app.
+- `make format`, `make lint` and `make typecheck` run Ruff and Pyright.
+- `make check` runs format, lint, type check and tests.
+- `make test` runs the test suite. Scoped targets: `make test-api`, `test-config`, `test-utils`,
+  `test-data`, `test-models`, `test-training` and `test-cli`.
+- `make test-e2e` runs the Playwright browser tests, which CI does not run.
+- `make up` and `make down` start and stop the Docker Compose stack.
+  `uv run python apps/api/run_api.py` runs the API without Docker.
+- A single file: `uv run pytest path/to/test_file.py -v`.
+
+## Code Style
+
+- Line length is 100. Public functions and methods need type hints.
+- Use absolute imports and double quotes (enforced by Ruff).
+- Names: `snake_case` for modules and functions, `PascalCase` for classes, `ALL_CAPS` for constants,
+  and `feat/<summary>` or `fix/<issue>` for branches.
+- Fix lint and type findings in the code. Do not add `noqa`, `type: ignore` or new ignore settings.
+
+## Testing
+
+- Markers: `unit`, `integration`, `smoke`, `slow`, `serial`, `requires_gpu`, `requires_data` and
+  `e2e`. A test with no `unit`, `integration` or `slow` marker is marked `unit` automatically.
+- Unit tests may mock and do no real I/O. Set `pytestmark = pytest.mark.unit` at the top of the file.
+- Integration tests live in a separate directory, use real dependencies (Testcontainers for external
+  services) and do not mock.
+- Tests run in parallel (`-n=4`, set in `pyproject.toml`; the PR workflow uses `-n auto`).
+- Tests that share an expensive session fixture need `pytest.mark.xdist_group("<name>")` in the
+  module's `pytestmark`, so one worker runs them.
+- Coverage covers all `img_classifier_*` packages. New code needs tests; do not delete tests to meet
+  coverage.
+- Use temporary directories and fixtures for I/O. Test split logic, shapes and error cases.
+
+## API Conventions
+
+- When `IMG_CLASSIFIER_API_KEY` is set, requests need an `X-API-Key` header. When it is unset,
+  authentication is off.
+- `/health` needs no authentication.
+- `/ws` is the WebSocket for real-time training progress.
+- Model files are found in `IMG_CLASSIFIER_MODEL_DIR` or `~/.local/share/img_classifier/models/`.
+
+## Configuration and Security
+
+- Copy `.env.example` to `.env`. Key variables: `IMG_CLASSIFIER_API_KEY`,
+  `IMG_CLASSIFIER_MODEL_DIR`, `IMG_CLASSIFIER_WORKING_DIR` and `IMG_CLASSIFIER_MAX_UPLOAD_BYTES`.
+  Never commit `.env` or other secrets.
+- Do not commit model weights unless intended; put them in `apps/api/static` if needed.
+- Dependencies are pinned to exact versions and locked in `uv.lock`; add them with `uv add`.
+  Renovate proposes upgrades.
+
+## Commits and Pull Requests
+
+- Commit messages are imperative with a summary of about 50 characters, for example
+  `Add path traversal guard to model loader`. Group related changes.
+- Before opening a PR, `make check` must pass. Update `docs/ARCHITECTURE.md` if the structure
+  changed.
+- PR descriptions say what changed, why and how it was verified. Add sample output or screenshots when
+  API responses or visuals change.

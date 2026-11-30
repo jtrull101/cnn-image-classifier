@@ -292,8 +292,8 @@ make test-coverage  # Full coverage reports
 make lint           # Ruff lint
 make format         # Ruff format
 make typecheck      # Pyright
-make serve-api      # Start API
-make pre-commit     # Run all checks
+make up             # Start the Docker Compose stack
+make check          # Run all checks
 ```
 
 ### Scoped tasks
@@ -304,8 +304,8 @@ uv build --directory packages/config
 uv build --directory packages/models
 
 # Run targeted tests
-uv run python -m pytest packages/data/img_classifier_data/tests -v
-.\scripts\run_tests.ps1 -UnitOnly
+uv run python -m pytest packages/data/tests -v
+make test-unit
 
 # Lint/format a path
 uv run ruff check apps/api
@@ -467,8 +467,8 @@ FastAPI application with web interface.
 make test
 
 # Test specific package
-uv run python -m pytest packages/config/img_classifier_config/tests -v
-uv run python -m pytest packages/data/img_classifier_data/tests -v
+uv run python -m pytest packages/config/tests -v
+uv run python -m pytest packages/data/tests -v
 
 # With coverage
 uv run python -m pytest -c pyproject.toml --rootdir . --cov=packages --cov=apps --cov-report=term-missing
@@ -491,7 +491,7 @@ uv run python -m pytest -c pyproject.toml --rootdir . --cov=packages --cov=apps 
 ```powershell
 make format        # Auto-format
 make lint          # Check issues
-make pre-commit    # All checks
+make check         # All checks
 ```
 
 ---
@@ -531,7 +531,7 @@ uv pip install tensorflow-cpu  # CPU only
 1. Fork the repository
 2. Create feature branch (`git checkout -b feature/amazing`)
 3. Make changes
-4. Run checks (`make pre-commit`)
+4. Run checks (`make check`)
 5. Commit (`git commit -m 'Add amazing feature'`)
 6. Push (`git push origin feature/amazing`)
 7. Open Pull Request
