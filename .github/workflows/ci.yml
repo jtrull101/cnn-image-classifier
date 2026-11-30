@@ -6,7 +6,8 @@
 # - 1 app under apps/* (api)
 #
 # Smoke tests run on every push/PR for fast feedback
-# Full test suite runs on manual trigger or schedule
+# Full test suite runs on manual trigger. There is deliberately no schedule: GitHub disables
+# scheduled workflows after inactivity, which also stops this workflow's PR checks.
 
 name: CI
 
@@ -20,14 +21,11 @@ on:
   pull_request:
     branches: [ main, develop ]
   workflow_dispatch:
-  schedule:
-    # Runs every day at 8 AM UTC
-    - cron: '0 8 * * *'
 
 jobs:
   smoke-test:
     name: Smoke Tests - Python ${{ matrix.python-version }}
-    # Run smoke tests only on push/PR (not on schedule)
+    # Run smoke tests only on push/PR (not on manual runs)
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     strategy:
@@ -86,7 +84,7 @@ jobs:
     name: Build All Packages
     runs-on: ubuntu-latest
     needs: smoke-test
-    # Build only on push/PR (not on schedule)
+    # Build only on push/PR (not on manual runs)
     if: github.event_name == 'push' || github.event_name == 'pull_request'
 
     steps:
@@ -177,10 +175,9 @@ jobs:
       run: docker rm -f api-ci
 
   full-test:
-    name: Full Test Suite (Manual or Scheduled)
+    name: Full Test Suite (Manual)
     runs-on: ubuntu-latest
-    # Only run on workflow_dispatch or scheduled runs
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    if: github.event_name == 'workflow_dispatch'
 
     steps:
     - name: Checkout code
