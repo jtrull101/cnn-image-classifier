@@ -11,7 +11,7 @@ dependencies = [
     "img-classifier-config",
     "tensorflow==2.20.0",
     "keras==3.12.0",
-    "numpy==2.3.5",
+    "numpy==2.4.6",
 ]
 
 [tool.uv.sources]
