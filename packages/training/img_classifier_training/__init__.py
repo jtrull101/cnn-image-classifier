@@ -16,15 +16,15 @@ from img_classifier_training.trainer import Trainer
 
 __all__ = [
     "AccuracyThresholdCallback",
-    "Trainer",
+    "BayesianOptimizer",
+    "GridSearchOptimizer",
     "HyperparameterOptimizer",
     "HyperparameterSpace",
     "OptimizerType",
-    "TrialResult",
-    "GridSearchOptimizer",
     "RandomSearchOptimizer",
-    "BayesianOptimizer",
-    "create_optimizer",
+    "Trainer",
     "TrainingOrchestrator",
+    "TrialResult",
+    "create_optimizer",
 ]
 __version__ = "0.1.0"

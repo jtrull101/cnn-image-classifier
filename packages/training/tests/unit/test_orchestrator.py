@@ -10,7 +10,8 @@ import numpy as np
 import pytest
 
 # TODO remove this dependency - should be just /training/ items
-from img_classifier_config import DatasetConfig, BaseConfig
+from img_classifier_config import BaseConfig, DatasetConfig
+
 from img_classifier_training import TrainingOrchestrator
 
 pytestmark = pytest.mark.unit

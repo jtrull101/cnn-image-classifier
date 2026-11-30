@@ -5,6 +5,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import tensorflow as tf
 from img_classifier_config import BaseConfig, DatasetConfig, DatasetDetector
 from img_classifier_data import BaseDataLoader, ImageDataLoader
 from img_classifier_models import ArchitectureFactory, BaseModel
@@ -17,8 +18,6 @@ from img_classifier_training.optimizer import (
     create_optimizer,
 )
 from img_classifier_training.trainer import Trainer
-
-import tensorflow as tf
 
 logger = logging.getLogger(__name__)
 

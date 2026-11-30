@@ -5,11 +5,10 @@ module's behavior without actually running TensorFlow training loops or
 loading real data. These tests should execute quickly (<1s each).
 """
 
-from unittest.mock import Mock, MagicMock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import numpy as np
 import pytest
-
 
 pytestmark = pytest.mark.unit
 
@@ -137,12 +136,14 @@ class TestTrainer:
         self.mock_loader = Mock()
 
         # Import and create trainer with mocked dependencies
-        with patch("img_classifier_training.trainer.BaseConfig"):
-            with patch("img_classifier_training.trainer.BaseModel"):
-                with patch("img_classifier_training.trainer.BaseDataLoader"):
-                    from img_classifier_training import Trainer
+        with (
+            patch("img_classifier_training.trainer.BaseConfig"),
+            patch("img_classifier_training.trainer.BaseModel"),
+            patch("img_classifier_training.trainer.BaseDataLoader"),
+        ):
+            from img_classifier_training import Trainer
 
-                    self.trainer = Trainer(self.mock_config, self.mock_model, self.mock_loader)
+            self.trainer = Trainer(self.mock_config, self.mock_model, self.mock_loader)
 
         yield
 

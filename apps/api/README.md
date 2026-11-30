@@ -54,10 +54,7 @@ Example:
 import requests
 
 with open("image.jpg", "rb") as f:
-    response = requests.post(
-        "http://localhost:8000/api/predict",
-        files={"file": f}
-    )
+    response = requests.post("http://localhost:8000/api/predict", files={"file": f})
     result = response.json()
     print(f"Predicted: {result['class_name']} ({result['confidence']:.2%})")
 ```
@@ -116,26 +113,27 @@ The API will automatically:
 import requests
 from pathlib import Path
 
+
 # Predict an image
 def predict_image(image_path: Path):
     with open(image_path, "rb") as f:
         response = requests.post(
-            "http://localhost:8000/api/predict",
-            files={"file": ("image.jpg", f, "image/jpeg")}
+            "http://localhost:8000/api/predict", files={"file": ("image.jpg", f, "image/jpeg")}
         )
     return response.json()
+
 
 # List available models
 def list_models():
     response = requests.get("http://localhost:8000/api/models")
     return response.json()
 
+
 # Switch model
 def set_model(model_name: str):
-    response = requests.post(
-        f"http://localhost:8000/api/models/{model_name}/activate"
-    )
+    response = requests.post(f"http://localhost:8000/api/models/{model_name}/activate")
     return response.json()
+
 
 # Example usage
 result = predict_image(Path("cat.jpg"))

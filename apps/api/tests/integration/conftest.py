@@ -11,14 +11,13 @@ import io
 import os
 import subprocess
 import time
+from collections.abc import Generator
 from pathlib import Path
-from typing import Generator
 
 import httpx
 import numpy as np
 import pytest
 from PIL import Image
-
 
 # ---------------------------------------------------------------------------
 # Database Isolation for Integration Tests
@@ -85,7 +84,7 @@ def _wait_for_health(base_url: str, timeout: int = _HEALTH_TIMEOUT) -> None:
             resp = httpx.get(f"{base_url}/health", timeout=5)
             if resp.status_code == 200:
                 return
-        except Exception as exc:
+        except httpx.HTTPError as exc:
             last_error = exc
         time.sleep(_HEALTH_POLL_INTERVAL)
     raise RuntimeError(
@@ -109,7 +108,7 @@ def _make_test_jpeg(width: int = 64, height: int = 64, seed: int = 42) -> bytes:
 
 
 @pytest.fixture(scope="session")
-def built_image() -> Generator[str, None, None]:
+def built_image() -> Generator[str]:
     """Build the Docker image once for the entire test session.
 
     Skips (not fails) if Docker is not available so that ``--maxfail=3``
@@ -138,6 +137,7 @@ def built_image() -> Generator[str, None, None]:
         cwd=str(_REPO_ROOT),
         capture_output=True,
         text=True,
+        check=False,  # a failed build is handled below
         timeout=600,  # image build can take a few minutes on first run
     )
     if build_result.returncode != 0:
@@ -151,6 +151,7 @@ def built_image() -> Generator[str, None, None]:
     subprocess.run(
         ["docker", "rmi", "--force", _IMAGE_TAG],
         capture_output=True,
+        check=False,  # best-effort cleanup
         timeout=30,
     )
 
@@ -158,7 +159,7 @@ def built_image() -> Generator[str, None, None]:
 @pytest.fixture(scope="session")
 def api_server(
     built_image: str,
-) -> Generator[tuple[str, str], None, None]:
+) -> Generator[tuple[str, str]]:
     """Start the API container and wait until it is healthy.
 
     Yields ``(base_url, api_key)`` so tests can construct their own clients
@@ -190,7 +191,7 @@ def api_server(
 
 
 @pytest.fixture(scope="session")
-def authed(api_server: tuple[str, str]) -> Generator[httpx.Client, None, None]:
+def authed(api_server: tuple[str, str]) -> Generator[httpx.Client]:
     """httpx.Client with correct API key header."""
     base_url, api_key = api_server
     with httpx.Client(
@@ -202,7 +203,7 @@ def authed(api_server: tuple[str, str]) -> Generator[httpx.Client, None, None]:
 
 
 @pytest.fixture(scope="session")
-def anon(api_server: tuple[str, str]) -> Generator[httpx.Client, None, None]:
+def anon(api_server: tuple[str, str]) -> Generator[httpx.Client]:
     """httpx.Client with no authentication headers."""
     base_url, _ = api_server
     with httpx.Client(base_url=base_url, timeout=30) as client:
@@ -210,7 +211,7 @@ def anon(api_server: tuple[str, str]) -> Generator[httpx.Client, None, None]:
 
 
 @pytest.fixture(scope="session")
-def wrong_key(api_server: tuple[str, str]) -> Generator[httpx.Client, None, None]:
+def wrong_key(api_server: tuple[str, str]) -> Generator[httpx.Client]:
     """httpx.Client with a deliberately incorrect API key."""
     base_url, _ = api_server
     with httpx.Client(

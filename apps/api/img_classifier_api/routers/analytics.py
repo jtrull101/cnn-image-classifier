@@ -3,7 +3,7 @@
 import html
 from collections import defaultdict
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
@@ -41,9 +41,10 @@ router = APIRouter()
 @router.get("/analytics/summary", response_model=None)
 async def get_summary(
     request: Request,
-    start_date: datetime | None = Query(None, description="Filter start date"),
-    end_date: datetime | None = Query(None, description="Filter end date"),
-    db: Session = Depends(get_db),
+    *,
+    start_date: Annotated[datetime | None, Query(description="Filter start date")] = None,
+    end_date: Annotated[datetime | None, Query(description="Filter end date")] = None,
+    db: Annotated[Session, Depends(get_db)],
 ) -> HTMLResponse | AnalyticsSummaryResponse:
     """
     Get overall analytics summary.
@@ -127,9 +128,10 @@ async def get_summary(
 
 @router.get("/analytics/performance", response_model=ModelPerformanceResponse)
 async def get_performance(
-    start_date: datetime | None = Query(None, description="Filter start date"),
-    end_date: datetime | None = Query(None, description="Filter end date"),
-    db: Session = Depends(get_db),
+    *,
+    start_date: Annotated[datetime | None, Query(description="Filter start date")] = None,
+    end_date: Annotated[datetime | None, Query(description="Filter end date")] = None,
+    db: Annotated[Session, Depends(get_db)],
 ) -> ModelPerformanceResponse:
     """
     Get detailed model performance comparison.

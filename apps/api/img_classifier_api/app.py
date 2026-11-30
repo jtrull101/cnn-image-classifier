@@ -13,10 +13,11 @@ import logging
 import os
 import shutil
 import tempfile
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, AsyncGenerator
+from typing import Any
 
 import tensorflow as tf
 from fastapi import (
@@ -281,7 +282,7 @@ model_manager = ModelManager()
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """Lifespan context manager for startup and shutdown events."""
     logging.basicConfig(
         level=logging.INFO,
@@ -425,8 +426,8 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
 
     except WebSocketDisconnect:
         ws_manager.disconnect(websocket)
-    except Exception as e:
-        logger.error("WebSocket error: %s", e)
+    except Exception:
+        logger.exception("WebSocket error")
         ws_manager.disconnect(websocket)
 
 

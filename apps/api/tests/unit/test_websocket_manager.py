@@ -7,7 +7,6 @@ from fastapi import WebSocketDisconnect
 
 from img_classifier_api.websocket_manager import WebSocketManager, WebSocketServerMessageType
 
-
 pytestmark = pytest.mark.unit
 
 

@@ -1,8 +1,10 @@
 """Router for model management endpoints."""
 
 import asyncio
+import logging
 import os
 from pathlib import Path
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -13,6 +15,8 @@ from img_classifier_api.schemas import (
     MessageResponse,
     ModelInfo,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _get_allowed_model_dirs() -> list[Path]:
@@ -121,7 +125,8 @@ async def load_model_endpoint(
     except FileNotFoundError as e:
         raise HTTPException(404, str(e))
     except Exception as e:
-        raise HTTPException(500, f"Error loading model: {str(e)}")
+        logger.exception("Model load failed")
+        raise HTTPException(500, f"Error loading model: {e!s}") from e
 
 
 @router.get("/models/{model_name}", response_model=ModelInfo)

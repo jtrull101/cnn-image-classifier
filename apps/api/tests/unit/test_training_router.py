@@ -24,7 +24,7 @@ def client() -> TestClient:
 
 
 @pytest.fixture(autouse=True)
-def clear_jobs() -> Generator[None, None, None]:
+def clear_jobs() -> Generator[None]:
     """Ensure a clean training_jobs store for every test."""
     training_module.training_jobs.clear()
     yield

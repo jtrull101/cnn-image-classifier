@@ -1,3 +1,4 @@
+<!-- TODO: combine the agents and claude .mds, point to the CLAUDE.md from AGENTS.md with all combined rules -->
 # Repository Guidelines
 
 ## Project Structure & Module Organization

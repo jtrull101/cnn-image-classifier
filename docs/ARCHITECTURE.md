@@ -58,11 +58,7 @@ src/img_classifier_cnn/
 ```python
 from src.img_classifier_cnn.config import AlzheimerConfig
 
-config = AlzheimerConfig(
-    batch_size=32,
-    num_epochs=25,
-    learning_rate=0.001
-)
+config = AlzheimerConfig(batch_size=32, num_epochs=25, learning_rate=0.001)
 config.create_directories()
 ```
 

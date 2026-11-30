@@ -31,7 +31,6 @@ class BaseDataLoader(ABC):
         Returns:
             Tuple of (X_train, y_train) numpy arrays
         """
-        pass
 
     @abstractmethod
     def load_test_data(self) -> tuple[np.ndarray, np.ndarray]:
@@ -40,7 +39,6 @@ class BaseDataLoader(ABC):
         Returns:
             Tuple of (X_test, y_test) numpy arrays
         """
-        pass
 
     @abstractmethod
     def download_dataset(self) -> bool:
@@ -49,7 +47,6 @@ class BaseDataLoader(ABC):
         Returns:
             True if successful, False otherwise
         """
-        pass
 
     @abstractmethod
     def prepare_dataset(self) -> bool:
@@ -58,7 +55,6 @@ class BaseDataLoader(ABC):
         Returns:
             True if successful, False otherwise
         """
-        pass
 
     def get_categories(self, data_path: Path) -> list[str]:
         """Get list of categories from a directory.

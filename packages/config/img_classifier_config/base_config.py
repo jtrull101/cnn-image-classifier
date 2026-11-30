@@ -1,6 +1,7 @@
 """Base configuration class for all models using Pydantic."""
 
 from pathlib import Path
+from typing import Any
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -60,7 +61,7 @@ class BaseConfig(BaseSettings):
     use_early_stopping: bool = True
     use_checkpointing: bool = True
 
-    def model_post_init(self, __context) -> None:
+    def model_post_init(self, context: Any, /) -> None:
         """Initialize paths after model creation."""
         # Create derived paths if not set
         if self.data_path is None:

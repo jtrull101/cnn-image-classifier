@@ -632,7 +632,7 @@ class TestImageDataLoaderCacheOperations:
 
     def test_load_cache_with_only_x_file(self):
         """Test loading cache when only X file exists."""
-        x_path, y_path = self.loader._get_cache_path(train=True)
+        x_path, _y_path = self.loader._get_cache_path(train=True)
         x_path.parent.mkdir(parents=True, exist_ok=True)
 
         import pickle
@@ -645,7 +645,7 @@ class TestImageDataLoaderCacheOperations:
 
     def test_load_cache_with_only_y_file(self):
         """Test loading cache when only y file exists."""
-        x_path, y_path = self.loader._get_cache_path(train=True)
+        _x_path, y_path = self.loader._get_cache_path(train=True)
         y_path.parent.mkdir(parents=True, exist_ok=True)
 
         import pickle
@@ -805,7 +805,7 @@ class TestImageDataLoaderProcessing:
         mocker.patch("cv2.resize", return_value=mock_image)
         mocker.patch("img_classifier_data.image_loader.tqdm", side_effect=lambda z, **kwargs: z)
 
-        x, y = self.loader._process_images(test_path)
+        x, _y = self.loader._process_images(test_path)
 
         assert x.shape[0] == 1  # Only 1 image successfully processed
 
@@ -827,7 +827,7 @@ class TestImageDataLoaderProcessing:
         mocker.patch("cv2.resize", return_value=mock_image)
         mocker.patch("img_classifier_data.image_loader.tqdm", side_effect=lambda z, **kwargs: z)
 
-        x, y = self.loader._process_images(test_path)
+        x, _y = self.loader._process_images(test_path)
 
         assert x.shape[0] == 1  # Only 1 image successfully processed
 
@@ -849,7 +849,7 @@ class TestImageDataLoaderProcessing:
         mocker.patch("cv2.resize", return_value=mock_image)
         mocker.patch("img_classifier_data.image_loader.tqdm", side_effect=lambda z, **kwargs: z)
 
-        x, y = self.loader._process_images(test_path)
+        x, _y = self.loader._process_images(test_path)
 
         assert x.shape[0] == 2  # Only 2 image files
 
@@ -871,7 +871,7 @@ class TestImageDataLoaderProcessing:
         mocker.patch("cv2.resize", return_value=mock_image)
         mocker.patch("img_classifier_data.image_loader.tqdm", side_effect=lambda x, **kwargs: x)
 
-        x, y = self.loader._process_images(test_path)
+        _x, y = self.loader._process_images(test_path)
 
         assert self.loader.num_categories == 3
         assert len(self.loader.categories) == 3
@@ -976,7 +976,7 @@ class TestImageDataLoaderCacheErrors:
         self.loader._save_to_cache(x, y, train=True)
 
         # Verify cache files were not created or are incomplete
-        x_path, y_path = self.loader._get_cache_path(train=True)
+        _x_path, _y_path = self.loader._get_cache_path(train=True)
         # Files might exist but be incomplete/corrupted
 
     def test_save_to_cache_creates_directory(self):

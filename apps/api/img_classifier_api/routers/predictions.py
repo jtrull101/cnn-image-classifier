@@ -6,7 +6,7 @@ import hashlib
 import logging
 import os
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
 import cv2
 import numpy as np
@@ -124,11 +124,12 @@ async def _run_prediction(
 @router.post("/predict", response_model=PredictionResponse)
 async def predict_image(
     request: Request,
-    file: UploadFile = File(...),
+    *,
+    file: Annotated[UploadFile, File()],
     model_name: str | None = None,
     save_to_history: bool = True,
     user_session: str | None = None,
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> PredictionResponse:
     """Predict the class of an uploaded image.
 
@@ -148,7 +149,8 @@ async def predict_image(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(500, f"Prediction error: {str(e)}")
+        logger.exception("Prediction failed")
+        raise HTTPException(500, f"Prediction error: {e!s}") from e
 
     if save_to_history:
         info = request.app.state.model_manager.get_info(model_name)
@@ -176,11 +178,12 @@ async def predict_image(
 @router.post("/predict/batch")
 async def batch_predict(
     request: Request,
-    files: list[UploadFile] = File(...),
+    *,
+    files: Annotated[list[UploadFile], File()],
     model_name: str | None = None,
     save_to_history: bool = True,
     user_session: str | None = None,
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
     """Batch prediction endpoint with WebSocket progress updates.
 
@@ -241,7 +244,7 @@ async def batch_predict(
                     f"Processed {file.filename}",
                 )
         except Exception as e:
-            logger.warning("Batch item %r failed: %s", file.filename, e)
+            logger.warning("Batch item %r failed: %s", file.filename, e, exc_info=True)
             errors.append({"filename": file.filename, "error": str(e)})
 
     if ws_manager:
@@ -261,8 +264,9 @@ async def batch_predict(
 @router.post("/predict/compare", response_model=ComparePredictionResponse)
 async def compare_predictions(
     request: Request,
-    file: UploadFile = File(...),
-    model_names: list[str] | None = Query(None),
+    *,
+    file: Annotated[UploadFile, File()],
+    model_names: Annotated[list[str] | None, Query()] = None,
 ) -> ComparePredictionResponse:
     """Compare predictions across multiple models for a single image.
 

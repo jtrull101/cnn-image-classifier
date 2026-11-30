@@ -4,7 +4,7 @@ import logging
 import os
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import yaml
 from pydantic import Field, field_validator
@@ -57,14 +57,14 @@ class DatasetConfig(BaseConfig):
         default=10, description="Minimum number of images required per class"
     )
 
-    def model_post_init(self, __context) -> None:
+    def model_post_init(self, context: Any, /) -> None:
         """Post-init hook to manage path defaults."""
         fields_set = getattr(self, "__pydantic_fields_set__", set())
         explicit_none_data = "data_path" in fields_set and self.data_path is None
         explicit_none_train = "train_path" in fields_set and self.train_path is None
         explicit_none_test = "test_path" in fields_set and self.test_path is None
 
-        super().model_post_init(__context)
+        super().model_post_init(context)
 
         # If caller explicitly set a path to None, preserve that instead of deriving defaults
         if explicit_none_data:
@@ -144,7 +144,9 @@ class DatasetDetector:
     information about classes, image counts, and recommended settings.
     """
 
-    SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tiff"}
+    SUPPORTED_IMAGE_EXTENSIONS: ClassVar[frozenset[str]] = frozenset(
+        {".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tiff"}
+    )
 
     def __init__(self, dataset_path: Path):
         """Initialize the dataset detector.
@@ -270,7 +272,7 @@ class DatasetDetector:
                             return tuple(img.shape)  # type: ignore
             return None
         except Exception as e:
-            logger.warning("Could not detect image properties: %s", e)
+            logger.warning("Could not detect image properties: %s", e, exc_info=True)
             return None
 
     def _recommend_complexity(self, total_images: int, num_classes: int) -> ArchitectureComplexity:

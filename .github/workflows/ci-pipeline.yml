@@ -1,4 +1,4 @@
-# .github/workflows/ci.yml
+# .github/workflows/ci-pipeline.yml
 # GitHub Actions CI/CD Pipeline for alz-mri-cnn
 #
 # This workflow handles a UV-managed Python monorepo with:
@@ -6,7 +6,8 @@
 # - 1 app under apps/* (api)
 #
 # Smoke tests run on every push/PR for fast feedback
-# Full test suite runs on manual trigger or schedule
+# Full test suite runs on manual trigger. There is deliberately no schedule: GitHub disables
+# scheduled workflows after inactivity, which also stops this workflow's PR checks.
 
 name: CI
 
@@ -20,14 +21,11 @@ on:
   pull_request:
     branches: [ main, develop ]
   workflow_dispatch:
-  schedule:
-    # Runs every day at 8 AM UTC
-    - cron: '0 8 * * *'
 
 jobs:
   smoke-test:
     name: Smoke Tests - Python ${{ matrix.python-version }}
-    # Run smoke tests only on push/PR (not on schedule)
+    # Run smoke tests only on push/PR (not on manual runs)
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     strategy:
@@ -42,13 +40,13 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       with:
-        version: "latest"
+        version: "0.13.7"
 
     - name: Set up Python ${{ matrix.python-version }}
       run: uv python install ${{ matrix.python-version }}
 
     - name: Cache UV dependencies
-      uses: actions/cache@v5
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: |
           .venv
@@ -58,7 +56,7 @@ jobs:
           uv-${{ runner.os }}-py${{ matrix.python-version }}-
 
     - name: Install dependencies
-      run: uv sync --all-groups
+      run: uv sync --all-groups --locked
 
     - name: Check formatting
       run: uv run ruff format --check .
@@ -74,7 +72,7 @@ jobs:
 
     - name: Upload test results
       if: always()
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
       with:
         name: test-results-py${{ matrix.python-version }}
         path: |
@@ -86,7 +84,7 @@ jobs:
     name: Build All Packages
     runs-on: ubuntu-latest
     needs: smoke-test
-    # Build only on push/PR (not on schedule)
+    # Build only on push/PR (not on manual runs)
     if: github.event_name == 'push' || github.event_name == 'pull_request'
 
     steps:
@@ -95,12 +93,14 @@ jobs:
 
     - name: Install uv
       uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      with:
+        version: "0.13.7"
 
     - name: Set up Python
       run: uv python install 3.13
 
     - name: Cache UV dependencies
-      uses: actions/cache@v5
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: |
           .venv
@@ -110,7 +110,7 @@ jobs:
           uv-${{ runner.os }}-py3.13-
 
     - name: Install dependencies
-      run: uv sync --all-groups
+      run: uv sync --all-groups --locked
 
     - name: Build all packages
       run: |
@@ -141,10 +141,10 @@ jobs:
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
     - name: Build Docker image
-      uses: docker/build-push-action@v7.2.0
+      uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
       with:
         context: .
         file: apps/api/Dockerfile
@@ -175,10 +175,9 @@ jobs:
       run: docker rm -f api-ci
 
   full-test:
-    name: Full Test Suite (Manual or Scheduled)
+    name: Full Test Suite (Manual)
     runs-on: ubuntu-latest
-    # Only run on workflow_dispatch or scheduled runs
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    if: github.event_name == 'workflow_dispatch'
 
     steps:
     - name: Checkout code
@@ -187,13 +186,13 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       with:
-        version: "latest"
+        version: "0.13.7"
 
     - name: Set up Python
       run: uv python install 3.13
 
     - name: Cache UV dependencies
-      uses: actions/cache@v5
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: |
           .venv
@@ -203,7 +202,7 @@ jobs:
           uv-${{ runner.os }}-py3.13-
 
     - name: Install dependencies
-      run: uv sync --all-groups
+      run: uv sync --all-groups --locked
 
     - name: Run full test suite with coverage
       run: uv run pytest -v --maxfail=3 --cov=packages --cov=apps --cov-report=xml --cov-report=term-missing

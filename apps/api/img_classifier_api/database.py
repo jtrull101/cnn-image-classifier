@@ -5,15 +5,19 @@ Sets up SQLAlchemy with SQLite for storing prediction history.
 Uses Alembic for database schema migrations.
 """
 
+import logging
 import os
 import threading
+from collections.abc import Generator
 from pathlib import Path
-from typing import Generator
 
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, create_engine, inspect
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
+
+from alembic import command
+
+logger = logging.getLogger(__name__)
 
 # Thread lock for database initialization
 _init_lock = threading.Lock()
@@ -39,7 +43,7 @@ def _build_engine_and_session(db_url: str) -> tuple[Engine, sessionmaker]:
 engine, SessionLocal = _build_engine_and_session(DATABASE_URL)
 
 
-def get_db() -> Generator[Session, None, None]:
+def get_db() -> Generator[Session]:
     """
     Dependency function to get database session.
 
@@ -105,6 +109,7 @@ def init_db() -> None:
             command.upgrade(alembic_cfg, "head")
             _initialized = True
         except Exception:
+            logger.exception("Alembic migration failed; creating missing tables directly")
             if "prediction_history" not in inspect(engine).get_table_names():
                 Base.metadata.create_all(bind=engine, checkfirst=True)
             _initialized = True

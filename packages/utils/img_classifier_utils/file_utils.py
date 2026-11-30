@@ -27,8 +27,8 @@ def download_from_google_drive(file_id: str, destination: Path, quiet: bool = Fa
         destination.parent.mkdir(parents=True, exist_ok=True)
         gdown.download(url, str(destination), quiet=quiet)
         return True
-    except Exception as e:
-        logger.error("Error downloading from Google Drive: %s", e)
+    except Exception:
+        logger.exception("Error downloading from Google Drive")
         return False
 
 
@@ -52,8 +52,8 @@ def extract_archive(archive_path: Path, extract_to: Path) -> bool:
             Archive(str(archive_path)).extractall(str(extract_to))
 
         return True
-    except Exception as e:
-        logger.error("Error extracting archive: %s", e)
+    except Exception:
+        logger.exception("Error extracting archive")
         return False
 
 
@@ -92,8 +92,8 @@ def organize_dataset(source_dir: Path, dest_dir: Path) -> bool:
                             shutil.copy2(file_path, dest_file)
 
         return True
-    except Exception as e:
-        logger.error("Error organizing dataset: %s", e)
+    except Exception:
+        logger.exception("Error organizing dataset")
         return False
 
 
@@ -114,8 +114,8 @@ def clean_directory(directory: Path, pattern: str = "*") -> int:
                 try:
                     file_path.unlink()
                     count += 1
-                except Exception as e:
-                    logger.error("Error removing %s: %s", file_path, e)
+                except Exception:
+                    logger.exception("Error removing %s", file_path)
     return count
 
 

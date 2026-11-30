@@ -1,8 +1,0 @@
-ask
-wekzeug
-tensorflow
-keras
-tqdm
-cv2
-numpy
-

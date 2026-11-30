@@ -25,7 +25,7 @@ pytestmark = pytest.mark.unit
 
 
 @pytest.fixture
-def db() -> Generator[Session, None, None]:
+def db() -> Generator[Session]:
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -43,8 +43,8 @@ def db() -> Generator[Session, None, None]:
 
 
 @pytest.fixture
-def client(db: Session) -> Generator[TestClient, None, None]:
-    def override() -> Generator[Session, None, None]:
+def client(db: Session) -> Generator[TestClient]:
+    def override() -> Generator[Session]:
         yield db
 
     app.dependency_overrides[get_db] = override

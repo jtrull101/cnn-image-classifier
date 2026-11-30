@@ -10,10 +10,10 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
+from img_classifier_config import ArchitectureComplexity, DatasetDetector
+from img_classifier_training import HyperparameterSpace, OptimizerType, TrainingOrchestrator
 from pydantic import BaseModel, Field
 
-from img_classifier_config import ArchitectureComplexity, DatasetDetector
-from img_classifier_training import TrainingOrchestrator, HyperparameterSpace, OptimizerType
 from img_classifier_api.schemas import MessageResponse
 
 logger = logging.getLogger(__name__)
@@ -179,7 +179,8 @@ async def get_dataset_info(request: DatasetInfoRequest) -> DatasetInfoResponse:
             is_balanced=info["is_balanced"],
         )
     except Exception as e:
-        raise HTTPException(500, f"Failed to analyze dataset: {str(e)}")
+        logger.exception("Dataset analysis failed")
+        raise HTTPException(500, f"Failed to analyze dataset: {e!s}") from e
 
 
 @router.post("/training/start", response_model=TrainingJobResponse)

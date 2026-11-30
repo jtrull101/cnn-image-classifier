@@ -3,7 +3,7 @@
 import html
 import logging
 from datetime import datetime
-from typing import Any, cast
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -24,8 +24,8 @@ from img_classifier_api.models.prediction import PredictionHistory
 from img_classifier_api.routers._constants import (
     _HTMX_REQUEST_HEADER,
     _HTMX_REQUEST_VALUE,
-    _MEDIA_TYPE_JSON,
     _MEDIA_TYPE_CSV,
+    _MEDIA_TYPE_JSON,
 )
 from img_classifier_api.schemas import ExportFormat, MessageResponse
 
@@ -92,11 +92,12 @@ router = APIRouter()
 @router.get("/history", response_model=None)
 async def get_history(
     request: Request,
-    skip: int = Query(0, ge=0, description="Number of records to skip"),
-    limit: int = Query(100, ge=1, le=1000, description="Maximum records to return"),
-    model_name: str | None = Query(None, description="Filter by model name"),
-    user_session: str | None = Query(None, description="Filter by user session"),
-    db: Session = Depends(get_db),
+    *,
+    skip: Annotated[int, Query(ge=0, description="Number of records to skip")] = 0,
+    limit: Annotated[int, Query(ge=1, le=1000, description="Maximum records to return")] = 100,
+    model_name: Annotated[str | None, Query(description="Filter by model name")] = None,
+    user_session: Annotated[str | None, Query(description="Filter by user session")] = None,
+    db: Annotated[Session, Depends(get_db)],
 ) -> HTMLResponse | PredictionHistoryResponse:
     """
     Get paginated prediction history with optional filters.
@@ -185,11 +186,12 @@ async def get_history(
 
 @router.get("/history/export")
 async def export_history(
-    export_format: ExportFormat = Query(ExportFormat.JSON, description="Export format"),
-    model_name: str | None = Query(None, description="Filter by model name"),
-    start_date: datetime | None = Query(None, description="Filter start date"),
-    end_date: datetime | None = Query(None, description="Filter end date"),
-    db: Session = Depends(get_db),
+    *,
+    export_format: Annotated[ExportFormat, Query(description="Export format")] = ExportFormat.JSON,
+    model_name: Annotated[str | None, Query(description="Filter by model name")] = None,
+    start_date: Annotated[datetime | None, Query(description="Filter start date")] = None,
+    end_date: Annotated[datetime | None, Query(description="Filter end date")] = None,
+    db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     """
     Export prediction history as CSV or JSON.
@@ -229,7 +231,8 @@ async def export_history(
 @router.post("/history/sync", response_model=SyncResponse)
 async def sync_history(
     request: SyncRequest,
-    db: Session = Depends(get_db),
+    *,
+    db: Annotated[Session, Depends(get_db)],
 ) -> SyncResponse:
     """
     Sync local storage predictions with server database.
@@ -290,7 +293,8 @@ async def sync_history(
 @router.get("/history/{prediction_id}", response_model=PredictionHistoryItem)
 async def get_history_item(
     prediction_id: int,
-    db: Session = Depends(get_db),
+    *,
+    db: Annotated[Session, Depends(get_db)],
 ) -> PredictionHistoryItem:
     """
     Get a single prediction by ID.
@@ -326,7 +330,8 @@ async def get_history_item(
 @router.delete("/history/{prediction_id}", response_model=MessageResponse)
 async def delete_history_item(
     prediction_id: int,
-    db: Session = Depends(get_db),
+    *,
+    db: Annotated[Session, Depends(get_db)],
 ) -> MessageResponse:
     """
     Delete a prediction by ID.

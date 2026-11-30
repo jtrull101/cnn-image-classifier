@@ -10,11 +10,11 @@ license = { text = "MIT" }
 dependencies = [
     "img-classifier-config",
     "img-classifier-utils",
-    "numpy>=1.24.0",
-    "opencv-python>=4.8.0",
-    "pillow>=10.0.0",
-    "scikit-learn>=1.3.0",
-    "tqdm>=4.66.1",
+    "numpy==2.3.5",
+    "opencv-python==4.11.0.86",
+    "pillow==12.0.0",
+    "scikit-learn==1.7.2",
+    "tqdm==4.67.1",
 ]
 
 [tool.uv.sources]
@@ -22,7 +22,7 @@ img-classifier-config = { workspace = true }
 img-classifier-utils = { workspace = true }
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
