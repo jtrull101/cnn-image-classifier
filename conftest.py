@@ -51,22 +51,13 @@ def pytest_sessionfinish(session, exitstatus):
 
 
 def pytest_collection_modifyitems(config, items):
-    """Modify test items to add markers and groups for parallel execution."""
+    """Add default markers to collected tests."""
     for item in items:
         # Add 'unit' marker to all tests by default if not marked
         if not any(
             marker.name in ["unit", "integration", "slow"] for marker in item.iter_markers()
         ):
             item.add_marker(pytest.mark.unit)
-
-        # Group tests by module for better parallel distribution
-        if hasattr(item, "module"):
-            module_name = item.module.__name__
-            item.add_marker(pytest.mark.xdist_group(module_name))
-
-        # Tests marked as 'serial' should run in a dedicated group
-        if "serial" in [marker.name for marker in item.iter_markers()]:
-            item.add_marker(pytest.mark.xdist_group("serial"))
 
 
 # =============================================================================

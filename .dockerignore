@@ -1,0 +1,14 @@
+# Keep local secrets, databases and build output out of the image.
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/*.db
+**/.pytest_cache
+**/.ruff_cache
+**/dist
+**/*.egg-info
+**/htmlcov
+**/.coverage*
+logs
