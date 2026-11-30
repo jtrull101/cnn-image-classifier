@@ -183,7 +183,7 @@
       "validation": {
         "type": "manual",
         "steps": [
-          "Start server with 'make run'",
+          "Start server with 'make up'",
           "Visit http://localhost:8000",
           "Verify all CDN resources load without errors",
           "Check browser console - no 404s for CDN links"

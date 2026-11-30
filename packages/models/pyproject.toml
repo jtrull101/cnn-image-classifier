@@ -9,16 +9,16 @@ license = { text = "MIT" }
 
 dependencies = [
     "img-classifier-config",
-    "tensorflow>=2.20.0",
-    "keras>=2.20.0",
-    "numpy>=1.24.0",
+    "tensorflow==2.20.0",
+    "keras==3.12.0",
+    "numpy==2.3.5",
 ]
 
 [tool.uv.sources]
 img-classifier-config = { workspace = true }
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
