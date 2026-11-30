@@ -27,6 +27,9 @@ endif
 
 PY_PACKAGES = "packages/config","packages/utils","packages/data","packages/models","packages/training","packages/cli","apps/api"
 
+# TODO: clean this up - use dynamic 'help'
+#		help: ## Show targets.
+#			@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*## / {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 help:
 	@echo "Detected OS: $(DETECTED_OS)"
 	@echo "Image Classifier - Python/UV Monorepo"
@@ -70,7 +73,8 @@ help:
 	@echo "  make build-api      - Build API application"
 	@echo ""
 	@echo "Application commands:"
-	@echo "  make run      	     - Start API server"
+	@echo "  make up      	     - Start API server"
+	@echo "  make down    	     - Stop API server"
 	@echo ""
 	@echo "Database commands:"
 	@echo "  make db-upgrade     - Run database migrations to latest version"
@@ -178,7 +182,8 @@ build-api:
 	uv build --directory apps/api
 
 # Application commands
-run: docker-up
+up: docker-up
+down: docker-down
 
 # Docker Compose stack
 certs:
