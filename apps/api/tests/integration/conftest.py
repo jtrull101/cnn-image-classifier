@@ -35,6 +35,7 @@ def _isolate_integration_database(tmp_path_factory, worker_id):
     """
     if worker_id == "master":
         # Not running with xdist, use default database
+        yield
         return
 
     # Create a unique database file for this worker
