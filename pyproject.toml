@@ -29,7 +29,7 @@ members = [
 [dependency-groups]
 dev = [
     "ruff==0.17.6",
-    "pyright==1.1.408",
+    "pyright==1.1.414",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.3",
 ]
