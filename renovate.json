@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
+  "rangeStrategy": "pin",
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "Batch routine Python upgrades so each does not need its own CI cycle",
+      "matchManagers": ["pep621"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "python non-major dependencies"
+    },
+    {
+      "description": "pandas-stubs types a specific pandas release, so they must move together",
+      "matchPackageNames": ["pandas", "pandas-stubs"],
+      "groupName": "pandas"
+    },
+    {
+      "description": "Keep the image interpreter inside requires-python (>=3.11,<3.14)",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["python"],
+      "allowedVersions": "<3.14"
+    },
+    {
+      "description": "The uv image and the uv version CI installs must stay the same",
+      "matchPackageNames": ["uv", "astral-sh/uv", "ghcr.io/astral-sh/uv"],
+      "groupName": "uv"
+    }
+  ]
+}

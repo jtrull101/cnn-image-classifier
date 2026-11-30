@@ -8,10 +8,51 @@ Run these tests with Docker available:
     uv run pytest apps/api/tests/integration/test_live_api.py -v --timeout=300
 """
 
+import subprocess
+
 import httpx
 import pytest
 
-pytestmark = [pytest.mark.integration, pytest.mark.slow, pytest.mark.serial]
+# One xdist group keeps these on one worker, so the session-scoped image is built and started once.
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.slow,
+    pytest.mark.serial,
+    pytest.mark.xdist_group("live_api"),
+]
+
+
+# ---------------------------------------------------------------------------
+# Image runtime
+# ---------------------------------------------------------------------------
+
+_IMAGE_PYTHON_PREFIX = "/usr/local"
+_IMAGE_PYTHON_VERSION = "3.13"
+_PROBE = (
+    "import os, sys; "
+    "print(sys.base_prefix, f'{sys.version_info.major}.{sys.version_info.minor}', os.getuid())"
+)
+
+
+@pytest.fixture(scope="module")
+def runtime_probe(built_image: str) -> tuple[str, str, int]:
+    """Return the app interpreter's base prefix, its version and the container's user ID."""
+    output = subprocess.run(
+        ["docker", "run", "--rm", built_image, "python", "-c", _PROBE],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    ).stdout.split()
+    return output[0], output[1], int(output[2])
+
+
+class TestImageRuntime:
+    def test_app_uses_the_image_interpreter(self, runtime_probe: tuple[str, str, int]) -> None:
+        assert runtime_probe[:2] == (_IMAGE_PYTHON_PREFIX, _IMAGE_PYTHON_VERSION)
+
+    def test_app_does_not_run_as_root(self, runtime_probe: tuple[str, str, int]) -> None:
+        assert runtime_probe[2] != 0
 
 
 # ---------------------------------------------------------------------------
