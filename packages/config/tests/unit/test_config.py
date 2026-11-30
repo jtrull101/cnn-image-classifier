@@ -1096,8 +1096,9 @@ class TestDatasetConfigValidation:
 
     def test_create_config_with_large_images(self, tmp_path):
         """Test create_config standardizes large images to 128x128."""
-        from img_classifier_config.dataset_config import DatasetDetector
         import numpy as np
+
+        from img_classifier_config.dataset_config import DatasetDetector
 
         try:
             import cv2
@@ -1167,8 +1168,9 @@ class TestDatasetConfigValidation:
 
     def test_create_config_small_image_size(self, tmp_path):
         """Test create_config with small images keeps original size."""
-        from img_classifier_config.dataset_config import DatasetDetector
         import numpy as np
+
+        from img_classifier_config.dataset_config import DatasetDetector
 
         try:
             import cv2

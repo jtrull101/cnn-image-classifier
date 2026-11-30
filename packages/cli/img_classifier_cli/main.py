@@ -1,5 +1,6 @@
 """Command-line interface for the image classification system."""
 
+import logging
 import sys
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import click
 from img_classifier_config import DatasetConfig, DatasetDetector
 from img_classifier_training import HyperparameterSpace, OptimizerType, TrainingOrchestrator
 
+logger = logging.getLogger(__name__)
 
 _SEPARATOR = "=" * 60
 
@@ -19,7 +21,6 @@ def cli() -> None:
     A modular, automated system for training CNN models on any image
     classification dataset with hyperparameter optimization.
     """
-    pass
 
 
 @cli.command()
@@ -110,6 +111,7 @@ def train(
         click.echo("\nTraining interrupted by user.")
         sys.exit(1)
     except Exception as e:
+        logger.exception("Training failed")
         click.echo(f"\nError during training: {e}", err=True)
         sys.exit(1)
 
@@ -186,6 +188,7 @@ def optimize(
             click.echo(opt.get_summary())
         sys.exit(1)
     except Exception as e:
+        logger.exception("Optimization failed")
         click.echo(f"\nError during optimization: {e}", err=True)
         sys.exit(1)
 

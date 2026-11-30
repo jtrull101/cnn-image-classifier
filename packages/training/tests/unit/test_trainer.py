@@ -5,7 +5,7 @@ fast execution and isolation from other packages.
 """
 
 from typing import TYPE_CHECKING
-from unittest.mock import Mock, MagicMock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import numpy as np
 import pytest
@@ -101,7 +101,7 @@ class TestTrainer:
         result = self.trainer.prepare_data()
 
         assert len(result) == 6
-        X_train_out, y_train_out, x_val_out, y_val_out, X_test_out, y_test_out = result
+        X_train_out, _y_train_out, x_val_out, _y_val_out, X_test_out, _y_test_out = result
 
         # Check shapes
         assert X_train_out.shape == X_train.shape

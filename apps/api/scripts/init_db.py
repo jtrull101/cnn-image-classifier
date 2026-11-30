@@ -5,8 +5,11 @@ This script can be used to manually initialize the database or as part of deploy
 It's safe to run multiple times - Alembic will only apply migrations that haven't been run yet.
 """
 
+import logging
 import sys
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # Add parent directory to path so we can import from img_classifier_api
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -22,15 +25,18 @@ if __name__ == "__main__":
 
         # Show current version
         try:
-            from alembic import command
             from alembic.config import Config
+
+            from alembic import command
 
             alembic_cfg = Config(str(Path(__file__).parent.parent / "alembic.ini"))
             print("\nCurrent migration version:")
             command.current(alembic_cfg, verbose=True)
         except Exception:
-            pass  # Ignore if we can't get version info
+            # The version printout is informational; initialization already succeeded.
+            logger.warning("Could not read the migration version", exc_info=True)
 
     except Exception as e:
+        logger.exception("Database initialization failed")
         print(f"✗ Failed to initialize database: {e}", file=sys.stderr)
         sys.exit(1)

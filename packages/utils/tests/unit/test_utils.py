@@ -2,7 +2,7 @@
 
 import zipfile
 from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -425,7 +425,7 @@ class TestUtilsEdgeCases:
         file_path.write_text("file")
 
         # This should raise an error as file exists
-        with pytest.raises(Exception):
+        with pytest.raises(FileExistsError):
             ensure_directory_exists(file_path)
 
     def test_extract_zip_with_nested_structure(self):
@@ -492,7 +492,7 @@ class TestFileUtilsEdgeCases:
         conflict_path.write_text("test")
 
         # Try to create directory with same name should raise error
-        with pytest.raises(Exception):
+        with pytest.raises(FileExistsError):
             ensure_directory_exists(conflict_path)
 
     def test_ensure_directory_exists_multiple_calls(self):
@@ -633,10 +633,8 @@ class TestFileUtilsEdgeCases:
             assert isinstance(count, int)
         finally:
             # Restore write permissions for cleanup
-            try:
+            if readonly_file.exists():
                 os.chmod(readonly_file, stat.S_IWRITE | stat.S_IREAD)
-            except Exception:
-                pass
 
     def test_ensure_directory_exists_with_unicode_name(self):
         """Test ensure_directory_exists with unicode characters in path."""
@@ -790,7 +788,5 @@ class TestFileUtilsEdgeCases:
             assert count >= 0
         finally:
             # Restore permissions for cleanup
-            try:
+            if test_file.exists():
                 os.chmod(test_file, stat.S_IWUSR | stat.S_IRUSR)
-            except Exception:
-                pass

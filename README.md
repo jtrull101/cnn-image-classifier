@@ -236,8 +236,7 @@ Navigate to:
 import requests
 
 response = requests.post(
-    "http://localhost:8000/api/predict",
-    files={"file": open("image.jpg", "rb")}
+    "http://localhost:8000/api/predict", files={"file": open("image.jpg", "rb")}
 )
 result = response.json()
 print(f"Class: {result['class_name']}")
@@ -409,6 +408,7 @@ Data loading, preprocessing, caching.
 
 ```python
 from img_classifier_data import ImageDataLoader
+
 loader = ImageDataLoader(config)
 X_train, y_train = loader.load_train_data()
 ```
@@ -426,7 +426,7 @@ model = ArchitectureFactory.create(config)
 model = ArchitectureFactory.create(config, complexity="deep")
 
 # Use in training
-model.compile(optimizer='adam', loss='categorical_crossentropy')
+model.compile(optimizer="adam", loss="categorical_crossentropy")
 ```
 
 ### training (alz-mri-training)
@@ -436,16 +436,12 @@ Complete training pipeline with optimization.
 from img_classifier_training import TrainingOrchestrator
 
 # Simple training
-orchestrator = TrainingOrchestrator.from_dataset_path(
-    dataset_path=Path("/path/to/dataset")
-)
+orchestrator = TrainingOrchestrator.from_dataset_path(dataset_path=Path("/path/to/dataset"))
 model = orchestrator.run()
 
 # With hyperparameter optimization
 orchestrator = TrainingOrchestrator.from_dataset_path(
-    dataset_path=Path("/path/to/dataset"),
-    optimize_hyperparameters=True,
-    max_trials=20
+    dataset_path=Path("/path/to/dataset"), optimize_hyperparameters=True, max_trials=20
 )
 model = orchestrator.run()
 ```

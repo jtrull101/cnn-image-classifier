@@ -15,7 +15,6 @@ from typing import Any
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -103,8 +102,8 @@ class WebSocketManager:
         except WebSocketDisconnect:
             logger.warning("WebSocket disconnected during send")
             self.disconnect(websocket)
-        except Exception as e:
-            logger.error("Error sending personal message: %s", e)
+        except Exception:
+            logger.exception("Error sending personal message")
             self.disconnect(websocket)
 
     async def broadcast(
@@ -128,8 +127,8 @@ class WebSocketManager:
                 await connection.send_json(message)
             except WebSocketDisconnect:
                 disconnected.add(connection)
-            except Exception as e:
-                logger.error("Error broadcasting to connection: %s", e)
+            except Exception:
+                logger.exception("Error broadcasting to connection")
                 disconnected.add(connection)
 
         # Clean up disconnected clients
@@ -156,8 +155,8 @@ class WebSocketManager:
             except WebSocketDisconnect:
                 logger.debug("Client disconnected from room '%s' during broadcast", room)
                 disconnected.add(connection)
-            except Exception as e:
-                logger.error("Error broadcasting to room '%s': %s", room, e)
+            except Exception:
+                logger.exception("Error broadcasting to room '%s'", room)
                 disconnected.add(connection)
 
         # Clean up disconnected clients

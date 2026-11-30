@@ -8,8 +8,8 @@ from img_classifier_config.dataset_config import (
 )
 
 __all__ = [
-    "BaseConfig",
     "ArchitectureComplexity",
+    "BaseConfig",
     "DatasetConfig",
     "DatasetDetector",
 ]

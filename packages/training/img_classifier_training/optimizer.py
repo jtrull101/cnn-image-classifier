@@ -143,7 +143,6 @@ class HyperparameterOptimizer(ABC):
         Returns:
             Dictionary of hyperparameter values
         """
-        pass
 
     def should_stop(self) -> bool:
         """Check if optimization should stop.
@@ -160,10 +159,7 @@ class HyperparameterOptimizer(ABC):
             return True
 
         # Stop if no improvement for a while
-        if self.trials_without_improvement >= self.early_stop_patience:
-            return True
-
-        return False
+        return self.trials_without_improvement >= self.early_stop_patience
 
     def record_result(self, result: TrialResult) -> None:
         """Record a trial result.

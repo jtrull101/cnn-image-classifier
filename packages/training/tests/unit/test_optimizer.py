@@ -12,15 +12,14 @@ import pytest
 from img_classifier_config import BaseConfig
 
 from img_classifier_training.optimizer import (
-    HyperparameterSpace,
-    TrialResult,
-    HyperparameterOptimizer,
-    GridSearchOptimizer,
-    RandomSearchOptimizer,
     BayesianOptimizer,
+    GridSearchOptimizer,
+    HyperparameterOptimizer,
+    HyperparameterSpace,
+    RandomSearchOptimizer,
+    TrialResult,
     create_optimizer,
 )
-
 
 pytestmark = pytest.mark.unit
 

@@ -16,7 +16,6 @@ from keras.layers import (
 )
 from keras.models import Sequential
 
-
 # Thresholds for automatic complexity selection (used by _auto_select_complexity)
 _SIMPLE_MAX_CLASSES = 3
 _MEDIUM_MAX_CLASSES = 10

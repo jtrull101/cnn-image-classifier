@@ -5,8 +5,9 @@ import pytest
 
 tf = pytest.importorskip("tensorflow", reason="TensorFlow not available")
 
-from img_classifier_config import BaseConfig, DatasetConfig  # noqa: E402
-from img_classifier_models import ArchitectureFactory, BaseModel  # noqa: E402
+from img_classifier_config import BaseConfig, DatasetConfig
+
+from img_classifier_models import ArchitectureFactory, BaseModel
 
 pytestmark = pytest.mark.unit
 
@@ -402,7 +403,7 @@ class TestCnnClassifierEdgeCases:
 
         classifier = CnnClassifier(self.config)
 
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError, match="Model not built yet"):
             classifier.save(self.temp_dir / "model.keras")
 
     def test_load_nonexistent_model_raises_error(self):
@@ -411,7 +412,7 @@ class TestCnnClassifierEdgeCases:
 
         classifier = CnnClassifier(self.config)
 
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError):
             classifier.load(self.temp_dir / "nonexistent.keras")
 
     def test_seed_produces_reproducible_models(self):
@@ -714,20 +715,14 @@ class TestArchitectureFactoryEdgeCases:
         model = ArchitectureFactory.create(config, complexity="simple")
 
         # Should not raise any errors
-        try:
-            import io
-            import sys
+        import io
+        from contextlib import redirect_stdout
 
-            old_stdout = sys.stdout
-            sys.stdout = buffer = io.StringIO()
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
             model.summary()
-            output = buffer.getvalue()
-            sys.stdout = old_stdout
 
-            assert len(output) > 0
-            assert "Total params" in output
-        except Exception as e:
-            pytest.fail(f"model.summary() raised exception: {e}")
+        assert "Total params" in buffer.getvalue()
 
     def test_model_is_serializable(self):
         """Test that model can be converted to JSON."""

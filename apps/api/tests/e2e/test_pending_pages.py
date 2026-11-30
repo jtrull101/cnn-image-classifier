@@ -8,7 +8,6 @@ JSON endpoints exist even before the UI pages are live.
 import pytest
 from playwright.sync_api import Page
 
-
 pytestmark = [pytest.mark.e2e, pytest.mark.serial]
 
 

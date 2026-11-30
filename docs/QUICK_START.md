@@ -134,7 +134,7 @@ config = detector.create_config(
     project_name="quick_test",
     data_percent=0.1,  # Use only 10%
     num_epochs=10,
-    architecture_complexity="simple"
+    architecture_complexity="simple",
 )
 config.to_yaml("quick_config.yaml")
 ```

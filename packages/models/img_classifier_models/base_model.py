@@ -42,7 +42,6 @@ class BaseModel(ABC):
         Returns:
             Compiled Keras model
         """
-        pass
 
     def compile(
         self,

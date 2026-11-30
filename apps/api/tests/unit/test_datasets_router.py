@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from img_classifier_api.app import app
@@ -76,7 +77,7 @@ class TestSafeDatasetPath:
         assert result == (tmp_path / "my_dataset").resolve()
 
     def test_path_traversal_raises(self, tmp_path):
-        with pytest.raises(Exception):
+        with pytest.raises(HTTPException, match="Invalid dataset name"):
             _safe_dataset_path(tmp_path, "../secret")
 
 
