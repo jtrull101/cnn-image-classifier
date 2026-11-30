@@ -190,10 +190,14 @@ class TestTrainingOrchestrator:
         mock_trainer.run.return_value = (0.95, 0.15)
         mock_trainer_class.return_value = mock_trainer
 
+        mock_trainer.saved_model_path = self.temp_dir / "model.keras"
+
         orchestrator = TrainingOrchestrator(self.config, data_loader=self.mock_loader)
 
         # Run training
-        orchestrator._run_single_training(plot=False)
+        results = orchestrator._run_single_training(plot=False)
+
+        assert results["model_path"] == mock_trainer.saved_model_path
 
         # Verify
         mock_arch_factory.create.assert_called_once_with(self.config)
@@ -380,6 +384,20 @@ class TestTrainingOrchestrator:
         assert orchestrator.best_model is not None
         assert orchestrator.best_config == trial_config
         mock_model.save.assert_called_once()
+        assert orchestrator.best_model_path == models_dir / "best_model_trial_1.keras"
+
+    @patch("img_classifier_training.orchestrator.create_optimizer")
+    def test_run_optimization_reports_best_model_path(self, mock_create_optimizer):
+        """Optimization results include the best trial's saved model."""
+        optimizer = mock_create_optimizer.return_value
+        optimizer.should_stop.return_value = True
+        optimizer.best_result = None
+        orchestrator = TrainingOrchestrator(self.config, data_loader=self.mock_loader)
+        orchestrator.best_model_path = self.temp_dir / "best_model_trial_1.keras"
+
+        results = orchestrator._run_optimization()
+
+        assert results["model_path"] == orchestrator.best_model_path
 
     @patch("img_classifier_training.orchestrator.ArchitectureFactory")
     @patch("img_classifier_training.orchestrator.time")

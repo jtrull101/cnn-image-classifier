@@ -73,6 +73,7 @@ class TrainingOrchestrator:
         self.optimizer: HyperparameterOptimizer | None = None
         self.best_model: BaseModel | None = None
         self.best_config: BaseConfig | None = None
+        self.best_model_path: Path | None = None
 
     @classmethod
     def from_dataset_path(
@@ -175,6 +176,7 @@ class TrainingOrchestrator:
         return {
             "model": model,
             "history": trainer.history,
+            "model_path": trainer.saved_model_path,
             "metrics": {"accuracy": acc, "loss": loss},
         }
 
@@ -243,7 +245,12 @@ class TrainingOrchestrator:
                 "test_loss": best.test_loss,
             }
 
-        return {"model": self.best_model, "history": None, "metrics": metrics}
+        return {
+            "model": self.best_model,
+            "history": None,
+            "metrics": metrics,
+            "model_path": self.best_model_path,
+        }
 
     def _create_trial_config(self, hyperparams: dict) -> BaseConfig:
         """Create configuration for a trial.
@@ -325,6 +332,7 @@ class TrainingOrchestrator:
                 # Save to disk
                 model_path = trial_config.models_dir / f"best_model_trial_{trial_number}.keras"
                 model.save(model_path)
+                self.best_model_path = model_path
 
             # Clean up
             trainer.cleanup()

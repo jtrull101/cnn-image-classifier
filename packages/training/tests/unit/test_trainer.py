@@ -4,6 +4,7 @@ These tests verify Trainer behavior with mocked dependencies to ensure
 fast execution and isolation from other packages.
 """
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, Mock, patch
 
@@ -599,6 +600,26 @@ class TestTrainer:
 
 
 @pytest.mark.unit
+class TestTrainerSavedModelPath:
+    """``run`` records where the model was saved."""
+
+    @pytest.mark.parametrize("saved", [Path("model.keras"), None])
+    def test_run_records_saved_model_path(self, saved: Path | None) -> None:
+        trainer = Trainer(Mock(), Mock(), Mock())
+
+        with (
+            patch.object(trainer, "prepare_data", return_value=(None,) * 6),
+            patch.object(trainer, "train"),
+            patch.object(trainer, "evaluate", return_value=(0.1, 0.9)),
+            patch.object(trainer, "save_model", return_value=saved),
+            patch.object(trainer, "log_results"),
+            patch.object(trainer, "cleanup"),
+        ):
+            trainer.run()
+
+        assert trainer.saved_model_path == saved
+
+
 class TestTrainerEdgeCases:
     """Edge case tests for Trainer."""
 

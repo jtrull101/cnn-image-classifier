@@ -417,7 +417,7 @@ async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
             "train_accuracy": float(results["metrics"].get("train_accuracy", 0)),
             "val_accuracy": float(results["metrics"].get("val_accuracy", 0)),
             "test_accuracy": float(results["metrics"].get("test_accuracy", 0)),
-            "model_path": str(config.model_path()),
+            "model_path": str(results["model_path"]) if results["model_path"] else None,
         }
 
     except Exception as e:
