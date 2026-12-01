@@ -22,6 +22,20 @@ from img_classifier_training.trainer import Trainer
 logger = logging.getLogger(__name__)
 
 
+def _run_metrics(
+    train: tuple[float, float], val: tuple[float, float], test: tuple[float, float]
+) -> dict[str, float]:
+    """Build the metrics of a run from ``(accuracy, loss)`` pairs.
+
+    ``accuracy`` and ``loss`` are the headline scores, taken from the test set.
+    """
+    metrics = {"accuracy": test[0], "loss": test[1]}
+    for split, (accuracy, loss) in (("train", train), ("val", val), ("test", test)):
+        metrics[f"{split}_accuracy"] = accuracy
+        metrics[f"{split}_loss"] = loss
+    return metrics
+
+
 class _DynamicModel(BaseModel):
     """Thin BaseModel wrapper around an already-built Keras model."""
 
@@ -174,11 +188,18 @@ class TrainingOrchestrator:
         self.best_config = self.config
 
         logger.info("Training completed! Final accuracy: %.4f  Final loss: %.4f", acc, loss)
+        if trainer.history is None:
+            raise RuntimeError("Training finished without a history")
+        epochs = trainer.history.history
         return {
             "model": model,
             "history": trainer.history,
             "model_path": trainer.saved_model_path,
-            "metrics": {"accuracy": acc, "loss": loss},
+            "metrics": _run_metrics(
+                train=(epochs["accuracy"][-1], epochs["loss"][-1]),
+                val=(epochs["val_accuracy"][-1], epochs["val_loss"][-1]),
+                test=(acc, loss),
+            ),
         }
 
     def _run_optimization(self, plot: bool = False) -> dict:
@@ -237,14 +258,11 @@ class TrainingOrchestrator:
         metrics = {}
         if self.optimizer and self.optimizer.best_result:
             best = self.optimizer.best_result
-            metrics = {
-                "train_accuracy": best.train_accuracy,
-                "val_accuracy": best.val_accuracy,
-                "test_accuracy": best.test_accuracy,
-                "train_loss": best.train_loss,
-                "val_loss": best.val_loss,
-                "test_loss": best.test_loss,
-            }
+            metrics = _run_metrics(
+                train=(best.train_accuracy, best.train_loss),
+                val=(best.val_accuracy, best.val_loss),
+                test=(best.test_accuracy, best.test_loss),
+            )
 
         return {
             "model": self.best_model,
