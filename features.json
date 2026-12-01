@@ -31,6 +31,16 @@
     "notes": "Merged in #63-#65; verified by the CI and PR Checks workflows"
   },
   {
+    "id": "fix-container-test-skips",
+    "title": "Container tests fail instead of skipping when broken",
+    "status": "done",
+    "plan": "plans/fix-container-test-skips/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_container_fixture_outcomes.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-training-job-metrics",
     "title": "Training jobs report all accuracy and loss values",
     "status": "done",
@@ -50,6 +60,14 @@
       "apps/api/tests/unit/test_database.py"
     ],
     "notes": "One upstream Keras warning filter remains, pending a decision"
+  },
+  {
+    "id": "renovate-automerge",
+    "title": "Renovate raises every update under the shared policy",
+    "status": "done",
+    "plan": "plans/renovate-automerge/plan.md",
+    "tests": [],
+    "notes": "Config only; Renovate's own validator and CI gate it."
   },
   {
     "id": "repo-cleanup",
