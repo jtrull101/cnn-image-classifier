@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
+  "extends": ["local>jtrull101/agentic-config:renovate-policy", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
   "rangeStrategy": "pin",
   "labels": ["dependencies"],
   "packageRules": [
