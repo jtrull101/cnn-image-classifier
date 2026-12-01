@@ -54,10 +54,11 @@
   {
     "id": "major-dependency-upgrades",
     "title": "Apply the major dependency upgrades",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/major-dependency-upgrades/plan.md",
     "tests": [
-      "apps/api/tests/integration/test_live_api.py::TestWebSocket"
+      "apps/api/tests/integration/test_live_api.py::TestWebSocket",
+      "tests/integration/test_training_history_plot.py"
     ],
     "notes": ""
   },
