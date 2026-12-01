@@ -2,9 +2,8 @@
 
 Builds the API Docker image once per test session, starts a container,
 waits for the health endpoint, then yields pre-configured httpx clients.
-Tests that use these fixtures require a running Docker daemon; the fixture
-calls ``pytest.skip()`` (not ``raise``) when Docker is absent so that
-``--maxfail=3`` does not abort the rest of the suite.
+Tests that use these fixtures require a running Docker daemon. Without one they are
+skipped on a developer machine and fail in CI. A broken image or container always fails.
 """
 
 import io
@@ -112,8 +111,8 @@ def _make_test_jpeg(width: int = 64, height: int = 64, seed: int = 42) -> bytes:
 def built_image() -> Generator[str]:
     """Build the Docker image once for the entire test session.
 
-    Skips (not fails) if Docker is not available so that ``--maxfail=3``
-    does not kill unrelated unit/integration tests.
+    Skips when Docker is not available, except in CI, where a skip would pass
+    without testing the image. A failed build always fails.
     """
     try:
         subprocess.run(
@@ -123,7 +122,8 @@ def built_image() -> Generator[str]:
             timeout=15,
         )
     except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired) as exc:
-        pytest.skip(f"Docker not available: {exc}")
+        unavailable = pytest.fail if os.environ.get("CI") else pytest.skip
+        unavailable(f"Docker not available: {exc}")
 
     build_result = subprocess.run(
         [
@@ -142,7 +142,7 @@ def built_image() -> Generator[str]:
         timeout=600,  # image build can take a few minutes on first run
     )
     if build_result.returncode != 0:
-        pytest.skip(
+        pytest.fail(
             f"Docker build failed (exit {build_result.returncode}):\n{build_result.stderr[-2000:]}"
         )
 
@@ -185,7 +185,7 @@ def api_server(
         except RuntimeError as exc:
             stdout, stderr = container.get_logs()
             logs = (stdout + stderr).decode("utf-8", errors="replace")[-3000:]
-            pytest.skip(f"{exc}\n\n--- container logs ---\n{logs}")
+            pytest.fail(f"{exc}\n\n--- container logs ---\n{logs}")
         yield base_url, _TEST_API_KEY
     finally:
         container.stop()

@@ -14,6 +14,14 @@ from img_classifier_training import TrainingOrchestrator
 
 pytestmark = pytest.mark.unit
 
+# The last epoch of each series is what a run reports.
+_HISTORY = {
+    "accuracy": [0.5, 0.9],
+    "loss": [0.8, 0.2],
+    "val_accuracy": [0.4, 0.85],
+    "val_loss": [0.9, 0.25],
+}
+
 
 class TestTrainingOrchestrator:
     """Unit tests for TrainingOrchestrator class with mocked dependencies."""
@@ -178,6 +186,25 @@ class TestTrainingOrchestrator:
 
         assert result is True
 
+    @patch("img_classifier_training.orchestrator.create_optimizer")
+    def test_run_optimization_reports_headline_metrics(self, mock_create_optimizer):
+        """Optimization results use the best trial's test scores as accuracy and loss."""
+        optimizer = mock_create_optimizer.return_value
+        optimizer.should_stop.return_value = True
+        optimizer.best_result = Mock(
+            train_accuracy=0.9,
+            train_loss=0.2,
+            val_accuracy=0.85,
+            val_loss=0.25,
+            test_accuracy=0.8,
+            test_loss=0.3,
+        )
+        orchestrator = TrainingOrchestrator(self.config, data_loader=self.mock_loader)
+
+        metrics = orchestrator._run_optimization()["metrics"]
+
+        assert (metrics["accuracy"], metrics["loss"]) == (0.8, 0.3)
+
     @patch("img_classifier_training.orchestrator.ArchitectureFactory")
     @patch("img_classifier_training.orchestrator.Trainer")
     def test_run_single_training(self, mock_trainer_class, mock_arch_factory):
@@ -188,6 +215,7 @@ class TestTrainingOrchestrator:
 
         mock_trainer = Mock()
         mock_trainer.run.return_value = (0.95, 0.15)
+        mock_trainer.history.history = _HISTORY
         mock_trainer_class.return_value = mock_trainer
 
         mock_trainer.saved_model_path = self.temp_dir / "model.keras"
@@ -198,6 +226,16 @@ class TestTrainingOrchestrator:
         results = orchestrator._run_single_training(plot=False)
 
         assert results["model_path"] == mock_trainer.saved_model_path
+        assert results["metrics"] == {
+            "accuracy": 0.95,
+            "loss": 0.15,
+            "train_accuracy": 0.9,
+            "train_loss": 0.2,
+            "val_accuracy": 0.85,
+            "val_loss": 0.25,
+            "test_accuracy": 0.95,
+            "test_loss": 0.15,
+        }
 
         # Verify
         mock_arch_factory.create.assert_called_once_with(self.config)
@@ -215,6 +253,7 @@ class TestTrainingOrchestrator:
 
         mock_trainer = Mock()
         mock_trainer.run.return_value = (0.98, 0.08)
+        mock_trainer.history.history = _HISTORY
         mock_trainer_class.return_value = mock_trainer
 
         orchestrator = TrainingOrchestrator(self.config, data_loader=self.mock_loader)

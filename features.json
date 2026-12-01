@@ -31,6 +31,27 @@
     "notes": "Merged in #63-#65; verified by the CI and PR Checks workflows"
   },
   {
+    "id": "fix-container-test-skips",
+    "title": "Container tests fail instead of skipping when broken",
+    "status": "done",
+    "plan": "plans/fix-container-test-skips/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_container_fixture_outcomes.py"
+    ],
+    "notes": ""
+  },
+  {
+    "id": "fix-training-job-metrics",
+    "title": "Training jobs report all accuracy and loss values",
+    "status": "done",
+    "plan": "plans/fix-training-job-metrics/plan.md",
+    "tests": [
+      "packages/training/tests/unit/test_orchestrator.py",
+      "tests/integration/test_api_training_job.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "remove-suppressions",
     "title": "Remove lint, type and test warning suppressions",
     "status": "in-progress",

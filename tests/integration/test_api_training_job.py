@@ -57,3 +57,6 @@ def test_training_job_completes_and_reports_the_saved_model(
     job = training_module.training_jobs[job_id]
     assert job["status"] == JobStatus.COMPLETED, job["error"]
     assert Path(job["final_results"]["model_path"]).is_file()
+    results = job["final_results"]
+    assert results["test_accuracy"] == results["accuracy"]
+    assert results["loss"] > 0
