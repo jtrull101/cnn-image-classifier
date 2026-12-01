@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from img_classifier_config import DatasetConfig
 
 from img_classifier_api.app import app
 from img_classifier_api.routers import training as training_module
@@ -344,11 +345,11 @@ class TestRunTrainingJobBackground:
                 "train_accuracy": 0.94,
                 "val_accuracy": 0.93,
                 "test_accuracy": 0.92,
-            }
+            },
+            "model_path": tmp_path / "model.keras",
         }
 
-        fake_config = MagicMock()
-        fake_config.model_path.return_value = tmp_path / "model.keras"
+        fake_config = MagicMock(spec=DatasetConfig)
 
         with (
             patch("img_classifier_api.routers.training.DatasetDetector") as mock_detector,
@@ -363,5 +364,5 @@ class TestRunTrainingJobBackground:
         job = training_module.training_jobs[job_id]
         assert job["status"] == JobStatus.COMPLETED
         assert job["progress"] == 100.0
-        assert job["final_results"] is not None
+        assert job["final_results"]["model_path"] == str(tmp_path / "model.keras")
         assert job["completed_at"] is not None

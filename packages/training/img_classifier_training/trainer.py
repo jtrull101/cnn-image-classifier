@@ -45,6 +45,7 @@ class Trainer:
         self.model = model
         self.data_loader = data_loader
         self.history = None
+        self.saved_model_path: Path | None = None
 
     def prepare_data(self) -> tuple[np.ndarray, ...]:
         """Load and prepare all datasets.
@@ -324,7 +325,7 @@ class Trainer:
             loss, acc = self.evaluate(X_test, y_test)
 
             # Save model
-            self.save_model(acc, loss, elapsed_time, force_save=force_save)
+            self.saved_model_path = self.save_model(acc, loss, elapsed_time, force_save=force_save)
 
             # Log results
             self.log_results(acc, loss, elapsed_time)

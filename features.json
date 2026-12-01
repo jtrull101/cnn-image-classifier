@@ -8,6 +8,19 @@
     "notes": "Tracker lists phases 1-2 completed, phase 0 in progress, 3-7 pending; not re-verified"
   },
   {
+    "id": "fix-api-training-model-path",
+    "title": "API training jobs complete and report the saved model",
+    "status": "done",
+    "plan": "plans/fix-api-training-model-path/plan.md",
+    "tests": [
+      "tests/integration/test_api_training_job.py",
+      "apps/api/tests/unit/test_training_router.py",
+      "packages/training/tests/unit/test_trainer.py",
+      "packages/training/tests/unit/test_orchestrator.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-ci-quality-gates",
     "title": "Restore passing CI",
     "status": "done",
