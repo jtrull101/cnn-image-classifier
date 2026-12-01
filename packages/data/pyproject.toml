@@ -4,17 +4,17 @@ version = "0.2.0"
 description = "Data loading and preprocessing for image classification"
 authors = [{ name = "Jonathan Trull" }]
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11.5,<3.14"
 license = { text = "MIT" }
 
 dependencies = [
     "img-classifier-config",
     "img-classifier-utils",
-    "numpy==2.3.5",
-    "opencv-python==4.11.0.86",
-    "pillow==12.0.0",
-    "scikit-learn==1.7.2",
-    "tqdm==4.67.1",
+    "numpy==2.4.6",
+    "opencv-python==4.14.0.94",
+    "pillow==13.0.0",
+    "scikit-learn==1.9.1",
+    "tqdm==4.70.1",
 ]
 
 [tool.uv.sources]

@@ -4,11 +4,11 @@ version = "0.2.0"
 description = "Configuration management for image classification systems"
 authors = [{ name = "Jonathan Trull" }]
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11.5,<3.14"
 license = { text = "MIT" }
 
 dependencies = [
-    "pyyaml==6.0.3",
+    "pyyaml==6.0.4",
     "pydantic-settings==2.16.3",
 ]
 

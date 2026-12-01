@@ -4,11 +4,11 @@ version = "0.1.0"
 description = "Utility functions for image classification"
 authors = [{ name = "Jonathan Trull" }]
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11.5,<3.14"
 license = { text = "MIT" }
 
 dependencies = [
-    "gdown==5.2.0",
+    "gdown==5.2.2",
     "pyunpack==0.3",
 ]
 
