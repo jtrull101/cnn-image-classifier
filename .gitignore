@@ -204,3 +204,6 @@ apps/api/data/predictions.db
 
 # TLS certificates (generate with scripts/generate-certs.sh)
 nginx/certs/*.pem
+
+# Worktrees of this repository (git worktree add .worktrees/<name>).
+.worktrees/
