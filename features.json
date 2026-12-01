@@ -38,7 +38,7 @@
     "tests": [
       "apps/api/tests/unit/test_database.py"
     ],
-    "notes": "Lint and type suppressions done; test warning filters remain"
+    "notes": "One upstream Keras warning filter remains, pending a decision"
   },
   {
     "id": "repo-cleanup",

@@ -47,7 +47,7 @@ test = [
     "pytest-ordering==0.6",
     "pytest-xdist==3.8.0",
     "pytest-timeout==2.4.0",
-    "pytest-asyncio==1.3.0",
+    "pytest-asyncio==1.5.0",
     "testcontainers==4.15.0",
 ]
 
@@ -68,6 +68,7 @@ img-classifier-utils = { workspace = true }
 [tool.pytest.ini_options]
 minversion = "7.0"
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = [
     "-n=4", # Use 4 parallel workers (adjust based on your CPU cores)
     "--dist=loadgroup",  # Distribute tests by group (respects marks)
@@ -104,29 +105,12 @@ markers = [
     "e2e: Browser-based end-to-end tests using Playwright (run with make test-e2e)",
 ]
 
+# Any warning fails the test that raised it; fix the cause rather than adding a filter.
+# The one exception is raised inside Keras whenever a model is saved, and still occurs with
+# TensorFlow 2.22.0 and Keras 3.15.0. Remove it once upstream passes `copy` through __array__.
 filterwarnings = [
-    # System/infrastructure warnings we cannot control
-    "ignore::ResourceWarning",
-    "ignore::pytest.PytestUnhandledThreadExceptionWarning",
-
-    # External library compatibility warnings (NOT our code to fix):
-
-    # 1. Keras optimizer loading warning - EXPECTED and BENIGN behavior
-    #    When loading saved models, Keras warns that optimizer state differs.
-    #    This is intentional - we save models for inference/transfer learning only.
-    #    Root cause: Not saving/loading optimizer state (correct for checkpointing).
-    #    Action: Suppress - this is proper model serialization practice.
-    "ignore:Skipping variable loading for optimizer:UserWarning:keras.src.saving.saving_lib",
-
-    # 2. NumPy 2.0 compatibility in TensorFlow/Keras backend
-    #    Warning originates from inside keras/tensorflow, not our code.
-    #    Root cause: TensorFlow/Keras not yet fully compatible with NumPy 2.0.
-    #    Action: Suppress - waiting for upstream fix.
-    #    Tracking: https://github.com/tensorflow/tensorflow/issues/62003
-    #    Alternative: Pin numpy<2.0 in dependencies if this becomes critical.
+    "error",
     "ignore:__array__ implementation doesn't accept a copy keyword:DeprecationWarning:keras.src.backend",
-
-    # All other deprecation warnings should be surfaced and fixed in our code
 ]
 
 log_cli = true

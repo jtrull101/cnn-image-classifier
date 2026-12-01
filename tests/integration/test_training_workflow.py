@@ -244,8 +244,6 @@ class TestModelSaveLoad:
                 return self.model
 
         model = TestModel(self.config, keras_model)
-        model.compile()
-
         save_path = self.temp_dir / "test_model.keras"
         model.save(save_path)
 
