@@ -41,6 +41,14 @@
     "notes": "One upstream Keras warning filter remains, pending a decision"
   },
   {
+    "id": "renovate-automerge",
+    "title": "Renovate raises every update under the shared policy",
+    "status": "done",
+    "plan": "plans/renovate-automerge/plan.md",
+    "tests": [],
+    "notes": "Config only; Renovate's own validator and CI gate it."
+  },
+  {
     "id": "repo-cleanup",
     "title": "Resolve TODOs and stale tooling docs",
     "status": "done",
