@@ -5,6 +5,16 @@
   "labels": ["dependencies"],
   "packageRules": [
     {
+      "description": "The supported Python range is a project decision; pinning it breaks installs",
+      "matchDepTypes": ["requires-python"],
+      "enabled": false
+    },
+    {
+      "description": "pytest 9.2 with pytest-xdist 3.8.0 silently ignores xdist_group",
+      "matchPackageNames": ["pytest"],
+      "allowedVersions": "<9.2"
+    },
+    {
       "description": "Batch routine Python upgrades so each does not need its own CI cycle",
       "matchManagers": ["pep621"],
       "matchUpdateTypes": ["minor", "patch"],
