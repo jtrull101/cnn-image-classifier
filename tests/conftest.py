@@ -4,7 +4,7 @@ import pytest
 
 
 @pytest.fixture(scope="session")
-def test_config_data(test_data_dir):
+def test_config_data():
     """Provide test configuration data."""
     return {
         "project_name": "test_project",
@@ -42,7 +42,7 @@ def temp_dataset_structure(isolated_tmp_dir):
 
 
 # Group markers for specific test modules
-def pytest_collection_modifyitems(config, items):
+def pytest_collection_modifyitems(items):
     """Add specific markers for test modules."""
     for item in items:
         # Mark integration tests

@@ -53,7 +53,7 @@ async def _run_prediction(
     request: Request,
     file: UploadFile,
     model_name: str | None,
-) -> tuple[PredictionResponse, bytes, "np.ndarray"]:  # type: ignore[name-defined]
+) -> tuple[PredictionResponse, bytes, np.ndarray]:
     """Run inference on *file* and return the response plus raw bytes and image array.
 
     Returns:

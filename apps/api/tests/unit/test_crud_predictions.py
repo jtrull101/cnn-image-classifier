@@ -17,8 +17,7 @@ from img_classifier_api.crud.predictions import (
     get_prediction_by_id,
     get_predictions,
 )
-from img_classifier_api.database import Base
-from img_classifier_api.models.prediction import PredictionHistory  # noqa: F401 — registers table with Base
+from img_classifier_api.models.prediction import PredictionHistory
 from img_classifier_api.schemas import ExportFormat
 
 pytestmark = pytest.mark.unit
@@ -28,14 +27,14 @@ pytestmark = pytest.mark.unit
 def db() -> Generator[Session]:
     """In-memory SQLite session — no file I/O, safe for parallel tests."""
     engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
-    Base.metadata.create_all(engine)
+    PredictionHistory.metadata.create_all(engine)
     _Session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     session = _Session()
     try:
         yield session
     finally:
         session.close()
-        Base.metadata.drop_all(engine)
+        PredictionHistory.metadata.drop_all(engine)
         engine.dispose()
 
 

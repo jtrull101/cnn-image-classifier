@@ -214,7 +214,7 @@ class Trainer:
         for ax, metric in zip(axes_flat, ["loss", "accuracy"], strict=False):
             ax.set_title(f"{metric.title()} Plot")
             df_metric = df[df["variable"].str.contains(metric)]
-            sns.lineplot(data=df_metric, x="epoch", y="value", hue="variable", ax=ax)  # type: ignore[arg-type]
+            sns.lineplot(data=df_metric, x="epoch", y="value", hue="variable", ax=ax)
 
         fig.tight_layout()
 

@@ -269,7 +269,7 @@ class DatasetDetector:
                         img_path = Path(root) / file
                         img = cv2.imread(str(img_path))
                         if img is not None:
-                            return tuple(img.shape)  # type: ignore
+                            return tuple(img.shape)
             return None
         except Exception as e:
             logger.warning("Could not detect image properties: %s", e, exc_info=True)

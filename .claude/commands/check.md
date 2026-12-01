@@ -12,7 +12,7 @@ This runs four steps in sequence:
 
 If format check fails: run `make format` then re-run `make check`.
 If lint fails: fix flagged issues then re-run.
-If typecheck fails: fix type errors — do NOT add `# type: ignore` without an explanatory comment.
+If typecheck fails: fix type errors — do NOT add `# type: ignore` or `# noqa`.
 If tests fail: investigate failures — do NOT delete tests or add `# pragma: no cover` to make coverage pass.
 
 Report the result of all four steps.

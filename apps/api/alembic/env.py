@@ -2,10 +2,8 @@ from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
-# Import models to ensure they're registered with Base
-import img_classifier_api.models.prediction  # noqa: F401
 from alembic import context
-from img_classifier_api.database import Base
+from img_classifier_api.models.prediction import PredictionHistory
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -20,7 +18,8 @@ if config.config_file_name is not None:
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
-target_metadata = Base.metadata
+# Taken from a model, so importing it is what registers the tables
+target_metadata = PredictionHistory.metadata
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

@@ -65,4 +65,3 @@ typeCheckingMode = "basic"
 venvPath = "../.."
 venv = ".venv"
 pythonVersion = "3.11"
-reportPrivateImportUsage = false
