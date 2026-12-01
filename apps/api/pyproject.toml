@@ -4,7 +4,7 @@ name = "img-classifier-api"
 description = "FastAPI for generic image classification CNN predictions"
 authors = [{ name = "Jonathan Trull" }]
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11.5,<3.14"
 license = { text = "MIT" }
 
 dependencies = [
@@ -13,20 +13,20 @@ dependencies = [
     "img-classifier-models",
     "img-classifier-training",
     "img-classifier-utils",
-    "fastapi==0.122.0",
-    "httpx==0.28.1",
-    "uvicorn[standard]==0.38.0",
-    "python-multipart==0.0.20",
+    "fastapi==0.165.0",
+    "httpx==0.29.0",
+    "uvicorn[standard]==0.55.0",
+    "python-multipart==0.0.31",
     "jinja2==3.1.6",
     "aiofiles==25.1.0",
-    "tensorflow==2.20.0",
-    "keras==3.12.0",
-    "numpy==2.3.5",
-    "opencv-python==4.11.0.86",
-    "pillow==12.0.0",
+    "tensorflow==2.22.0",
+    "keras==3.15.0",
+    "numpy==2.4.6",
+    "opencv-python==4.14.0.94",
+    "pillow==13.0.0",
     "websockets==15.0.1",
-    "sqlalchemy==2.0.45",
-    "alembic==1.18.1",
+    "sqlalchemy==2.1.9",
+    "alembic==1.20.1",
 ]
 
 [tool.uv.sources]

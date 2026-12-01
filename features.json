@@ -78,5 +78,16 @@
       "tests/unit/test_makefile.py"
     ],
     "notes": ""
+  },
+  {
+    "id": "security-dependency-updates",
+    "title": "Apply security and routine dependency updates",
+    "status": "done",
+    "plan": "plans/security-dependency-updates/plan.md",
+    "tests": [
+      "tests/unit/test_renovate_config.py",
+      "apps/api/tests/integration/test_live_api.py"
+    ],
+    "notes": ""
   }
 ]

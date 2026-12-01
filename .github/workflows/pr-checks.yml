@@ -19,7 +19,7 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
-        version: "0.13.7"
+        version: "0.13.10"
 
     - name: Set up Python
       run: uv python install 3.13
@@ -108,7 +108,7 @@ jobs:
         retention-days: 14
 
     - name: Comment PR with coverage
-      uses: py-cov-action/python-coverage-comment-action@50d15ff8768f6d897b04e5a0805bd1a98f7096c4 # v3
+      uses: py-cov-action/python-coverage-comment-action@281cb0dcb5b15d4773037d51873558fddc5a7df8 # v4.7
       if: always()
       with:
         GITHUB_TOKEN: ${{ github.token }}

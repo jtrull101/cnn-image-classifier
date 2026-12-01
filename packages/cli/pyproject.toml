@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Command-line interface for image classification system"
 authors = [{ name = "Jonathan Trull" }]
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11.5,<3.14"
 license = { text = "MIT" }
 
 dependencies = [
@@ -13,7 +13,7 @@ dependencies = [
     "img-classifier-models",
     "img-classifier-training",
     "img-classifier-utils",
-    "click==8.3.1",
+    "click==8.5.1",
 ]
 
 [project.scripts]
