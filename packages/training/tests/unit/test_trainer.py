@@ -21,7 +21,7 @@ else:
     try:
         from keras.callbacks import EarlyStopping
     except ImportError:
-        EarlyStopping = None  # type: ignore[assignment, misc]
+        EarlyStopping = None
 
 pytestmark = pytest.mark.unit
 

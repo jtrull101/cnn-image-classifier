@@ -1,5 +1,6 @@
 """Hyperparameter optimization for model training."""
 
+import importlib
 import json
 import logging
 import random
@@ -203,7 +204,7 @@ class HyperparameterOptimizer(ABC):
         Returns:
             Summary string
         """
-        if not self.results:
+        if not self.results or self.best_result is None:
             return "No trials completed yet."
 
         summary = []
@@ -211,10 +212,10 @@ class HyperparameterOptimizer(ABC):
         summary.append("Hyperparameter Optimization Summary")
         summary.append(f"{'=' * 60}")
         summary.append(f"Total trials: {len(self.results)}")
-        summary.append(f"Best validation accuracy: {self.best_result.val_accuracy:.4f}")  # type: ignore
-        summary.append(f"Best test accuracy: {self.best_result.test_accuracy:.4f}")  # type: ignore
+        summary.append(f"Best validation accuracy: {self.best_result.val_accuracy:.4f}")
+        summary.append(f"Best test accuracy: {self.best_result.test_accuracy:.4f}")
         summary.append("\nBest hyperparameters:")
-        for key, value in self.best_result.hyperparameters.items():  # type: ignore
+        for key, value in self.best_result.hyperparameters.items():
             summary.append(f"  {key}: {value}")
         summary.append(f"{'=' * 60}\n")
 
@@ -311,7 +312,8 @@ class BayesianOptimizer(HyperparameterOptimizer):
 
         if use_optuna:
             try:
-                import optuna  # type: ignore[import-not-found]
+                # Optional and not a project dependency, so it is looked up at run time
+                optuna = importlib.import_module("optuna")
 
                 self.study = optuna.create_study(
                     direction="maximize",

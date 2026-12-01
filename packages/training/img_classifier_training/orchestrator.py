@@ -27,10 +27,11 @@ class _DynamicModel(BaseModel):
 
     def __init__(self, config: BaseConfig, keras_model: tf.keras.Model):
         super().__init__(config)
+        self._keras_model = keras_model
         self.model = keras_model
 
     def build(self) -> tf.keras.Model:
-        return self.model  # type: ignore[return-value]
+        return self._keras_model
 
 
 class TrainingOrchestrator:
@@ -144,11 +145,11 @@ class TrainingOrchestrator:
 
         # Download if needed
         if hasattr(self.data_loader, "download_dataset"):
-            self.data_loader.download_dataset()  # type: ignore
+            self.data_loader.download_dataset()
 
         # Prepare/extract if needed
         if hasattr(self.data_loader, "prepare_dataset"):
-            return self.data_loader.prepare_dataset()  # type: ignore
+            return self.data_loader.prepare_dataset()
 
         return True
 
@@ -343,9 +344,7 @@ class TrainingOrchestrator:
                     "learning_rate": trial_config.learning_rate,
                     "batch_size": trial_config.batch_size,
                     "dropout_rate": trial_config.dropout_rate,
-                    "architecture": trial_config.architecture_complexity
-                    if hasattr(trial_config, "architecture_complexity")
-                    else "unknown",  # type: ignore
+                    "architecture": getattr(trial_config, "architecture_complexity", "unknown"),
                     "num_epochs": trial_config.num_epochs,
                 },
                 train_accuracy=float(train_acc),
@@ -367,9 +366,7 @@ class TrainingOrchestrator:
                     "learning_rate": trial_config.learning_rate,
                     "batch_size": trial_config.batch_size,
                     "dropout_rate": trial_config.dropout_rate,
-                    "architecture": trial_config.architecture_complexity
-                    if hasattr(trial_config, "architecture_complexity")
-                    else "unknown",  # type: ignore
+                    "architecture": getattr(trial_config, "architecture_complexity", "unknown"),
                     "num_epochs": trial_config.num_epochs,
                 },
                 train_accuracy=0.0,

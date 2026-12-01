@@ -12,8 +12,8 @@ from sqlalchemy.pool import StaticPool
 
 from img_classifier_api.app import app
 from img_classifier_api.crud.predictions import get_predictions
-from img_classifier_api.database import Base, get_db
-from img_classifier_api.models.prediction import PredictionHistory  # noqa: F401
+from img_classifier_api.database import get_db
+from img_classifier_api.models.prediction import PredictionHistory
 from img_classifier_api.schemas import ModelInfo
 
 pytestmark = pytest.mark.unit
@@ -31,14 +31,14 @@ def db() -> Generator[Session]:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    Base.metadata.create_all(engine)
+    PredictionHistory.metadata.create_all(engine)
     _Session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     session = _Session()
     try:
         yield session
     finally:
         session.close()
-        Base.metadata.drop_all(engine)
+        PredictionHistory.metadata.drop_all(engine)
         engine.dispose()
 
 

@@ -637,8 +637,8 @@ class TestImageDataLoaderCacheOperations:
 
         import pickle
 
-        with open(x_path, "wb") as f:  # type: ignore[arg-type]
-            pickle.dump(np.array([1, 2, 3]), f)  # type: ignore[arg-type]
+        with open(x_path, "wb") as f:
+            pickle.dump(np.array([1, 2, 3]), f)
 
         result = self.loader._load_from_cache(train=True)
         assert result is None
@@ -650,8 +650,8 @@ class TestImageDataLoaderCacheOperations:
 
         import pickle
 
-        with open(y_path, "wb") as f:  # type: ignore[arg-type]
-            pickle.dump(np.array([0, 1, 2]), f)  # type: ignore[arg-type]
+        with open(y_path, "wb") as f:
+            pickle.dump(np.array([0, 1, 2]), f)
 
         result = self.loader._load_from_cache(train=True)
         assert result is None

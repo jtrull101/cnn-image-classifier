@@ -50,15 +50,15 @@ class TestTrainingWorkflow:
 
             def load_train_data(self):
                 """Generate synthetic training data."""
-                X = np.random.rand(100, 64, 64, 3).astype("float32")
+                x = np.random.rand(100, 64, 64, 3).astype("float32")
                 y = np.random.randint(0, 4, 100)
-                return X, y
+                return x, y
 
             def load_test_data(self):
                 """Generate synthetic test data."""
-                X = np.random.rand(40, 64, 64, 3).astype("float32")
+                x = np.random.rand(40, 64, 64, 3).astype("float32")
                 y = np.random.randint(0, 4, 40)
-                return X, y
+                return x, y
 
             def download_dataset(self):
                 return True
@@ -89,23 +89,23 @@ class TestTrainingWorkflow:
         trainer = Trainer(self.config, model, data_loader)
 
         # Prepare data
-        X_train, y_train, X_val, y_val, X_test, y_test = trainer.prepare_data()
+        x_train, y_train, x_val, y_val, x_test, y_test = trainer.prepare_data()
 
-        assert X_train.shape[0] > 0
+        assert x_train.shape[0] > 0
         assert y_train.shape[1] == 4  # One-hot encoded
 
         # Compile model
         model.compile()
 
         # Train for minimal epochs
-        history = trainer.train(X_train, y_train, X_val, y_val)
+        history = trainer.train(x_train, y_train, x_val, y_val)
 
         assert history is not None
         assert "loss" in history.history
         assert len(history.history["loss"]) == 2  # 2 epochs
 
         # Evaluate
-        loss, acc = trainer.evaluate(X_test, y_test)
+        loss, acc = trainer.evaluate(x_test, y_test)
 
         assert isinstance(loss, float)
         assert isinstance(acc, float)

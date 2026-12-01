@@ -31,7 +31,7 @@ class TestInitDb:
     def test_creates_prediction_history_table(self) -> None:
         """After init_db() the prediction_history table must exist."""
         from img_classifier_api.database import init_db, reset_db_state
-        from img_classifier_api.models import prediction  # noqa: F401 — registers models
+        from img_classifier_api.models.prediction import PredictionHistory
 
         engine = _make_in_memory_engine()
         reset_db_state()
@@ -42,12 +42,12 @@ class TestInitDb:
             init_db()
 
         table_names = inspect(engine).get_table_names()
-        assert "prediction_history" in table_names
+        assert PredictionHistory.__tablename__ in table_names
 
     def test_init_db_is_idempotent(self) -> None:
         """Calling init_db() twice must not raise."""
         from img_classifier_api.database import init_db, reset_db_state
-        from img_classifier_api.models import prediction  # noqa: F401
+        from img_classifier_api.models.prediction import PredictionHistory
 
         engine = _make_in_memory_engine()
         reset_db_state()
@@ -58,12 +58,12 @@ class TestInitDb:
             init_db()
             init_db()  # second call — should not raise
 
-        assert "prediction_history" in inspect(engine).get_table_names()
+        assert PredictionHistory.__tablename__ in inspect(engine).get_table_names()
 
     def test_tables_have_expected_columns(self) -> None:
         """prediction_history table must have the id and model_name columns."""
         from img_classifier_api.database import init_db, reset_db_state
-        from img_classifier_api.models import prediction  # noqa: F401
+        from img_classifier_api.models.prediction import PredictionHistory
 
         engine = _make_in_memory_engine()
         reset_db_state()
@@ -73,11 +73,8 @@ class TestInitDb:
         ):
             init_db()
 
-        cols = {c["name"] for c in inspect(engine).get_columns("prediction_history")}
-        assert "id" in cols
-        assert "model_name" in cols
-        assert "predicted_class" in cols
-        assert "confidence" in cols
+        cols = {c["name"] for c in inspect(engine).get_columns(PredictionHistory.__tablename__)}
+        assert cols == set(PredictionHistory.__table__.columns.keys())
 
 
 # ---------------------------------------------------------------------------

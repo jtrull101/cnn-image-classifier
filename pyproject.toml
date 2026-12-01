@@ -203,27 +203,6 @@ select = [
     "RUF",    # Ruff-specific rules
 ]
 
-[tool.ruff.lint.per-file-ignores]
-"conftest.py" = [
-    "ARG001",  # Unused arguments OK in pytest hooks (required signatures)
-    "N806",    # Uppercase variable names OK in ML test fixtures (X_train, etc.)
-]
-"tests/**/*.py" = [
-    "ARG",     # Unused arguments OK in tests
-    "S101",    # Assert use is OK in tests
-    "N806",    # Uppercase variable names OK in ML tests (X, X_train, etc.)
-]
-"apps/api/tests/e2e/**/*.py" = [
-    "ARG",     # Unused arguments OK in tests (route handler lambdas)
-    "S101",    # Assert use is OK in tests
-]
-"tests/test_models.py" = [
-    "F401",    # Unused imports OK for conditional TensorFlow availability check
-]
-"__init__.py" = [
-    "F401",    # Unused imports OK in __init__.py
-]
-
 [tool.ruff.lint.isort]
 known-first-party = [
     "img_classifier_config",
@@ -267,5 +246,3 @@ typeCheckingMode = "basic"
 
 # Type checking settings
 reportMissingImports = true
-reportAttributeAccessIssue = false  # Disable for TensorFlow keras attributes
-reportPrivateImportUsage = false  # Pydantic v2 and pytest use private-looking exports

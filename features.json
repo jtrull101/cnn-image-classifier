@@ -31,6 +31,16 @@
     "notes": "Merged in #63-#65; verified by the CI and PR Checks workflows"
   },
   {
+    "id": "remove-suppressions",
+    "title": "Remove lint, type and test warning suppressions",
+    "status": "in-progress",
+    "plan": "plans/remove-suppressions/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_database.py"
+    ],
+    "notes": "Lint and type suppressions done; test warning filters remain"
+  },
+  {
     "id": "repo-cleanup",
     "title": "Resolve TODOs and stale tooling docs",
     "status": "done",
