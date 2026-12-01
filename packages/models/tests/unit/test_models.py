@@ -218,7 +218,6 @@ class TestCnnClassifier:
 
         classifier = CnnClassifier(self.config)
         classifier.build()
-        classifier.compile()
 
         # Save model
         self.config.models_dir.mkdir(parents=True, exist_ok=True)
@@ -1393,7 +1392,6 @@ class TestSimpleCnn:
 
         simple_cnn = SimpleCnn(self.config)
         simple_cnn.build()
-        simple_cnn.compile()
 
         # Save model
         model_path = self.temp_dir / "simple_cnn.keras"
@@ -1486,7 +1484,6 @@ class TestCnnClassifierAdvanced:
 
         classifier = CnnClassifier(self.config)
         classifier.build()
-        classifier.compile()
 
         save_path = self.temp_dir / "deep" / "nested" / "model.keras"
 
@@ -1502,7 +1499,6 @@ class TestCnnClassifierAdvanced:
         # Create and save a model
         classifier1 = CnnClassifier(self.config)
         classifier1.build()
-        classifier1.compile()
 
         save_path = self.temp_dir / "model_load_test.keras"
         classifier1.save(save_path)
