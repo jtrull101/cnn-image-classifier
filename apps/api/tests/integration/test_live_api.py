@@ -8,10 +8,12 @@ Run these tests with Docker available:
     uv run pytest apps/api/tests/integration/test_live_api.py -v --timeout=300
 """
 
+import json
 import subprocess
 
 import httpx
 import pytest
+from websockets.sync.client import connect
 
 # One xdist group keeps these on one worker, so the session-scoped image is built and started once.
 pytestmark = [
@@ -244,3 +246,30 @@ class TestHistory:
         resp = authed.get("/api/history/export?export_format=json")
         assert resp.status_code == 200
         assert "application/json" in resp.headers.get("content-type", "")
+
+
+# ---------------------------------------------------------------------------
+# WebSocket
+# ---------------------------------------------------------------------------
+
+_WEBSOCKET_TIMEOUT_SECONDS = 10
+
+
+class TestWebSocket:
+    """FastAPI's test client skips the server's WebSocket library, so these use the real server."""
+
+    def test_ping_is_answered_with_pong(self, api_server: tuple[str, str]) -> None:
+        base_url, api_key = api_server
+        # Plaintext only reaches the throwaway local test container.
+        url = f"{base_url.replace('http://', 'ws://')}/ws?client_id=live-test"
+        with connect(
+            url,
+            additional_headers={"X-API-Key": api_key},
+            open_timeout=_WEBSOCKET_TIMEOUT_SECONDS,
+        ) as websocket:
+            welcome = json.loads(websocket.recv(timeout=_WEBSOCKET_TIMEOUT_SECONDS))
+            websocket.send(json.dumps({"type": "ping", "timestamp": 1}))
+            reply = json.loads(websocket.recv(timeout=_WEBSOCKET_TIMEOUT_SECONDS))
+
+        assert (welcome["type"], welcome["client_id"]) == ("connected", "live-test")
+        assert reply == {"type": "pong", "timestamp": 1}
