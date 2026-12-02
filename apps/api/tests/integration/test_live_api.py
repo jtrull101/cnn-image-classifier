@@ -13,6 +13,7 @@ import subprocess
 
 import httpx
 import pytest
+from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
 # One xdist group keeps these on one worker, so the session-scoped image is built and started once.
@@ -273,3 +274,13 @@ class TestWebSocket:
 
         assert (welcome["type"], welcome["client_id"]) == ("connected", "live-test")
         assert reply == {"type": "pong", "timestamp": 1}
+
+    def test_connection_without_key_is_refused(self, api_server: tuple[str, str]) -> None:
+        base_url, _ = api_server
+        # Plaintext only reaches the throwaway local test container.
+        url = f"{base_url.replace('http://', 'ws://')}/ws"
+
+        with pytest.raises(InvalidStatus) as refused:
+            connect(url, open_timeout=_WEBSOCKET_TIMEOUT_SECONDS)
+
+        assert refused.value.response.status_code == httpx.codes.FORBIDDEN

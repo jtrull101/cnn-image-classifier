@@ -54,7 +54,8 @@ staging. Python 3.11.5 to 3.13.
 - When `IMG_CLASSIFIER_API_KEY` is set, requests need an `X-API-Key` header. When it is unset,
   authentication is off.
 - `/health` needs no authentication.
-- `/ws` is the WebSocket for real-time training progress.
+- `/ws` is the WebSocket for real-time training progress. It needs the same `X-API-Key` header and
+  closes the connection with code 1008 without it.
 - Model files are found in `IMG_CLASSIFIER_MODEL_DIR` or `~/.local/share/img_classifier/models/`.
 
 ## Configuration and Security
