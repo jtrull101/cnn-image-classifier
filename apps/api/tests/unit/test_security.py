@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 pytestmark = pytest.mark.unit
 
@@ -190,6 +191,47 @@ class TestPathTraversal:
             )
         # 404 means the file was not there — traversal check passed
         assert response.status_code == 404
+
+
+class TestWebSocketAuth:
+    """The /ws endpoint enforces the same API key as the HTTP routes."""
+
+    _POLICY_VIOLATION = 1008
+    _KEY = "test-secret-key"
+
+    @pytest.fixture
+    def client(self):
+        from img_classifier_api.app import app
+
+        return TestClient(app, raise_server_exceptions=False)
+
+    @pytest.mark.parametrize(
+        "headers",
+        [{}, {"X-API-Key": "wrong-key"}, {"X-API-Key": ""}],
+        ids=["missing-key", "wrong-key", "empty-key"],
+    )
+    def test_connection_without_valid_key_is_refused(self, client, monkeypatch, headers):
+        monkeypatch.setenv("IMG_CLASSIFIER_API_KEY", self._KEY)
+
+        with (
+            pytest.raises(WebSocketDisconnect) as refused,
+            client.websocket_connect("/ws", headers=headers),
+        ):
+            pass
+
+        assert refused.value.code == self._POLICY_VIOLATION
+
+    def test_connection_with_valid_key_is_accepted(self, client, monkeypatch):
+        monkeypatch.setenv("IMG_CLASSIFIER_API_KEY", self._KEY)
+
+        with client.websocket_connect("/ws", headers={"X-API-Key": self._KEY}) as websocket:
+            assert websocket.receive_json()["type"] == "connected"
+
+    def test_connection_is_open_when_authentication_is_disabled(self, client, monkeypatch):
+        monkeypatch.delenv("IMG_CLASSIFIER_API_KEY", raising=False)
+
+        with client.websocket_connect("/ws") as websocket:
+            assert websocket.receive_json()["type"] == "connected"
 
 
 # ---------------------------------------------------------------------------
