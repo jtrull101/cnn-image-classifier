@@ -116,6 +116,14 @@
     "notes": ""
   },
   {
+    "id": "openapi-spec",
+    "title": "Commit the OpenAPI spec for clients to generate SDKs from",
+    "status": "done",
+    "plan": "plans/openapi-spec/plan.md",
+    "tests": ["apps/api/tests/unit/test_openapi_spec.py"],
+    "notes": "Three routes still have untyped responses; tracked in the plan"
+  },
+  {
     "id": "remove-suppressions",
     "title": "Remove lint, type and test warning suppressions",
     "status": "in-progress",
