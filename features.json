@@ -49,7 +49,7 @@
     "tests": [
       "tests/unit/test_makefile.py"
     ],
-    "notes": "Full make check run is pending the other session's heavy run."
+    "notes": ""
   },
   {
     "id": "fix-container-test-skips",
