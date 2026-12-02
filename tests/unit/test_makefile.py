@@ -1,6 +1,8 @@
 """Keeps the Makefile's targets, help text and referenced paths consistent."""
 
+import os
 import re
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -61,3 +63,51 @@ def test_help_lists_only_documented_targets(tmp_path: Path, line: str, listed: b
     ).stdout
 
     assert bool(output.strip()) is listed
+
+
+_TARGETS_RUNNING_CONTAINER_TESTS = [
+    "test",
+    "test-api",
+    "test-coverage",
+    "test-integration",
+    "test-parallel",
+    "test-slow",
+    "check",
+]
+_CONTAINER_CONFTEST = _ROOT / "apps" / "api" / "tests" / "integration" / "conftest.py"
+
+
+def _prerequisites(target: str) -> list[str]:
+    """Return the targets a rule depends on, without its help text."""
+    return _TARGETS[target].split("##")[0].split()
+
+
+@pytest.mark.parametrize("target", _TARGETS_RUNNING_CONTAINER_TESTS)
+def test_container_tests_run_after_the_image_is_built(target: str) -> None:
+    """A cold image build inside the first container test would use up its 300 s timeout."""
+    assert "test-image" in _prerequisites(target)
+
+
+def test_test_image_builds_what_the_container_tests_run() -> None:
+    """The prebuilt image has the tag and Dockerfile that the container fixtures use."""
+    settings = runpy.run_path(str(_CONTAINER_CONFTEST))
+
+    commands = subprocess.run(
+        ["make", "-n", "test-image"], cwd=_ROOT, check=True, capture_output=True, text=True
+    ).stdout
+
+    assert f"docker build -f {settings['_DOCKERFILE']} -t {settings['_IMAGE_TAG']} ." in commands
+
+
+def test_test_image_is_skipped_without_docker(tmp_path: Path) -> None:
+    """Without a Docker daemon the target reports it and succeeds, so the tests can skip."""
+    docker = tmp_path / "docker"
+    docker.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    docker.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
+
+    result = subprocess.run(
+        ["make", "test-image"], cwd=_ROOT, env=env, check=False, capture_output=True, text=True
+    )
+
+    assert (result.returncode, "Docker not available" in result.stdout) == (0, True)
