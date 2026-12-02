@@ -126,6 +126,17 @@
     "notes": "The web UI sends no key on any request, so it only works with authentication off."
   },
   {
+    "id": "keycloak-sso",
+    "title": "Keycloak sign-in and role-gated model creation",
+    "status": "in_progress",
+    "plan": "plans/keycloak-sso/plan.md",
+    "tests": [
+      "tests/integration/test_nginx_sso.py",
+      "tests/unit/test_compose_sso.py"
+    ],
+    "notes": "Not yet run against a real Keycloak and oauth2-proxy."
+  },
+  {
     "id": "major-dependency-upgrades",
     "title": "Apply the major dependency upgrades",
     "status": "done",
