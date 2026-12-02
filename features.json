@@ -175,6 +175,16 @@
     "notes": ""
   },
   {
+    "id": "require-python-3-12",
+    "title": "Require Python 3.12 or later",
+    "status": "in_progress",
+    "plan": "plans/require-python-3-12/plan.md",
+    "tests": [
+      "tests/unit/test_renovate_config.py"
+    ],
+    "notes": "Merge waits on removing the required Python 3.11 check from branch protection."
+  },
+  {
     "id": "security-dependency-updates",
     "title": "Apply security and routine dependency updates",
     "status": "done",

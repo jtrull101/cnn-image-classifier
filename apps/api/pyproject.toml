@@ -4,7 +4,7 @@ name = "img-classifier-api"
 description = "FastAPI for generic image classification CNN predictions"
 authors = [{ name = "Jonathan Trull" }]
 readme = "README.md"
-requires-python = ">=3.11.5,<3.14"
+requires-python = ">=3.12,<3.14"
 license = { text = "MIT" }
 
 dependencies = [
@@ -65,4 +65,4 @@ target-version = "py313"
 typeCheckingMode = "basic"
 venvPath = "../.."
 venv = ".venv"
-pythonVersion = "3.11"
+pythonVersion = "3.12"

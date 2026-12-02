@@ -5,7 +5,7 @@ Instructions for contributors and coding agents. `CLAUDE.md` imports this file, 
 ## Project Structure
 
 UV-managed Python monorepo: a generalized CNN image classifier, originally for Alzheimer's MRI
-staging. Python 3.11.5 to 3.13.
+staging. Python 3.12 to 3.13.
 
 - Libraries live under `packages/*`: `config`, `utils`, `data`, `models`, `training` and `cli`.
 - The FastAPI application lives in `apps/api`. It is an application, not a library.
