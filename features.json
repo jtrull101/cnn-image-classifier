@@ -53,6 +53,17 @@
     "notes": "Merged in #63-#65; verified by the CI and PR Checks workflows"
   },
   {
+    "id": "fix-container-health-events",
+    "title": "Wait for the container by event, not by polling",
+    "status": "in_progress",
+    "plan": "plans/fix-container-health-events/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_container_fixture_outcomes.py",
+      "apps/api/tests/integration/test_live_api.py"
+    ],
+    "notes": "Live container run pending."
+  },
+  {
     "id": "fix-container-test-image-build",
     "title": "Build the container test image outside the test timeout",
     "status": "done",

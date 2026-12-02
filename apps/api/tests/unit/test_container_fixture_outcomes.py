@@ -6,7 +6,8 @@ A skip passes CI, so it is only right for a developer machine without Docker.
 import inspect
 import runpy
 import subprocess
-from collections.abc import Callable, Generator
+import threading
+from collections.abc import Callable, Generator, Iterator
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -73,8 +74,82 @@ def test_unhealthy_container_fails_and_is_stopped(monkeypatch: pytest.MonkeyPatc
     )
     api_server = _fixture("api_server")
     monkeypatch.setitem(
-        api_server.__globals__, "_wait_for_health", MagicMock(side_effect=RuntimeError("unhealthy"))
+        api_server.__globals__,
+        "_wait_for_startup",
+        MagicMock(side_effect=RuntimeError("unhealthy")),
     )
 
     assert _outcome(api_server("image")) == "failed"
     container.stop.assert_called_once()
+
+
+_STARTED = b"INFO:     Application startup complete.\n"
+_DEADLINE_SECONDS = 0.05
+
+
+class _LogStream:
+    """Stands in for Docker's log stream: it yields its chunks, then blocks until closed."""
+
+    def __init__(self, chunks: list[bytes], stays_open: bool) -> None:
+        self._chunks = chunks
+        self._stays_open = stays_open
+        self.closed = threading.Event()
+
+    def __iter__(self) -> Iterator[bytes]:
+        yield from self._chunks
+        if self._stays_open:
+            self.closed.wait()
+
+    def close(self) -> None:
+        self.closed.set()
+
+
+def _container_logging(chunks: list[bytes], stays_open: bool) -> tuple[MagicMock, _LogStream]:
+    """Return a container whose log stream carries ``chunks``, and that stream."""
+    stream = _LogStream(chunks, stays_open)
+    container = MagicMock()
+    container.get_wrapped_container.return_value.logs.return_value = stream
+    return container, stream
+
+
+@pytest.mark.parametrize(
+    "chunks",
+    [[b"loading model\n", _STARTED], [_STARTED[:20], _STARTED[20:]]],
+    ids=["own-chunk", "split-across-chunks"],
+)
+def test_startup_is_detected_from_the_log_stream(chunks: list[bytes]) -> None:
+    """The wait ends on the application's startup message, however Docker chunks the log."""
+    container, stream = _container_logging(chunks, stays_open=True)
+
+    runpy.run_path(str(_CONFTEST))["_wait_for_startup"](container)
+
+    assert stream.closed.is_set()
+
+
+def test_container_that_exits_before_starting_fails_at_once() -> None:
+    """A crash ends the log stream, which is reported without waiting for a deadline."""
+    container, _ = _container_logging([b"Traceback ...\n"], stays_open=False)
+
+    with pytest.raises(RuntimeError, match="exited before"):
+        runpy.run_path(str(_CONFTEST))["_wait_for_startup"](container)
+
+
+def test_container_that_never_starts_fails_at_the_deadline() -> None:
+    """A deadline timer closes a silent stream, so the wait ends without polling."""
+    container, _ = _container_logging([b"loading model\n"], stays_open=True)
+
+    with pytest.raises(RuntimeError, match="did not finish starting"):
+        runpy.run_path(str(_CONFTEST))["_wait_for_startup"](container, _DEADLINE_SECONDS)
+
+
+def test_unhealthy_response_after_startup_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A started app that does not answer /health through the mapped port is a failure."""
+    conftest = runpy.run_path(str(_CONFTEST))
+    monkeypatch.setitem(
+        conftest["_assert_healthy"].__globals__,
+        "httpx",
+        MagicMock(get=MagicMock(return_value=MagicMock(status_code=503))),
+    )
+
+    with pytest.raises(RuntimeError, match="503"):
+        conftest["_assert_healthy"]("http://127.0.0.1:1")
