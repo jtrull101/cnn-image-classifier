@@ -29,7 +29,7 @@
       "packages/training/tests/unit/test_optimizer.py::TestBayesianOptimizer",
       "packages/training/tests/unit/test_orchestrator.py::TestTrainingOrchestrator::test_bayesian_optimization_reports_every_trial_to_the_study"
     ],
-    "notes": "Full make check run pending."
+    "notes": ""
   },
   {
     "id": "fix-ci-hidden-failures",
