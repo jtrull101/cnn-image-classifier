@@ -109,6 +109,9 @@ build-cli: ## Build the cli package
 build-api: ## Build the api package
 	uv build --directory apps/api
 
+openapi: ## Regenerate the committed OpenAPI spec (apps/api/openapi.json) from the app
+	uv run python -m img_classifier_api.openapi_spec
+
 # Application commands
 up: docker-up ## Start the Docker Compose stack
 down: docker-down ## Stop the Docker Compose stack
