@@ -1,10 +1,12 @@
-.PHONY: help install sync clean test test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down certs docker-up docker-down docker-logs
+.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down certs docker-up docker-down docker-logs
 
 INSTALL_UV_CMD := bash scripts/install_uv.sh
 INSTALL_HOOKS_CMD := bash scripts/install_hooks.sh
 COVERAGE_CMD := bash scripts/run_coverage.sh
 PRE_COMMIT_CMD := bash scripts/run-pre-commit.sh
 CLEAN_CMD := bash scripts/clean.sh
+API_DOCKERFILE := apps/api/Dockerfile
+TEST_IMAGE := img-classifier-api:test
 
 help: ## Show available targets
 	@echo "Image Classifier - Python/UV Monorepo"
@@ -28,17 +30,26 @@ sync: ## Sync all uv dependency groups
 build: build-config build-utils build-data build-models build-training build-cli build-api ## Build all packages and apps
 	@echo "All packages and apps built successfully!"
 
+# Build the image the container tests run. A cold build inside the first container test would use
+# up its timeout, so it is built here; the test fixture then reuses the Docker layer cache.
+test-image: ## Build the Docker image the container tests run
+	@if docker info >/dev/null 2>&1; then \
+		docker build -f $(API_DOCKERFILE) -t $(TEST_IMAGE) .; \
+	else \
+		echo "Docker not available: the container tests will be skipped"; \
+	fi
+
 # Test all packages
-test: ## Run the test suite
+test: test-image ## Run the test suite
 	@echo "Running tests"
 	uv run python -m pytest -c pyproject.toml --rootdir . -v --maxfail=3
 
 # Test with coverage reports/combination helper
-test-coverage: ## Run tests with coverage reports
+test-coverage: test-image ## Run tests with coverage reports
 	@$(COVERAGE_CMD)
 
 # Test with specific number of workers
-test-parallel: ## Run tests with terminal coverage report
+test-parallel: test-image ## Run tests with terminal coverage report
 	@echo "Running tests in parallel with custom workers..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . -v --maxfail=3 --cov=packages --cov=apps --cov-report=term-missing
 
@@ -48,12 +59,12 @@ test-unit: ## Run tests marked unit
 	@uv run python -m pytest -c pyproject.toml --rootdir . -m unit -v --maxfail=3
 
 # Test integration tests only (slower)
-test-integration: ## Run tests marked integration (container tests need Docker)
+test-integration: test-image ## Run tests marked integration (container tests need Docker)
 	@echo "Running integration tests only..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . -m integration -v --maxfail=3
 
 # Show slowest tests
-test-slow: ## Run tests and list the slowest
+test-slow: test-image ## Run tests and list the slowest
 	@echo "Running tests and showing slowest..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . -v --maxfail=3 --durations=10
 
@@ -121,7 +132,7 @@ install-hooks: ## Install Git pre-commit hooks
 	@$(INSTALL_HOOKS_CMD)
 
 # Run all pre-commit checks (format check, lint, typecheck, tests)
-check: ## Format, lint, type check and test
+check: test-image ## Format, lint, type check and test
 	@$(PRE_COMMIT_CMD)
 
 # Package-specific tests
@@ -149,7 +160,7 @@ test-cli: ## Run cli tests
 	@echo "Running CLI package tests..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . packages/cli/img_classifier_cli/tests -v
 
-test-api: ## Run api tests
+test-api: test-image ## Run api tests
 	@echo "Running API app tests..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . apps/api/tests -v
 

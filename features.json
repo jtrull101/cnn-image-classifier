@@ -42,6 +42,16 @@
     "notes": "Merged in #63-#65; verified by the CI and PR Checks workflows"
   },
   {
+    "id": "fix-container-test-image-build",
+    "title": "Build the container test image outside the test timeout",
+    "status": "done",
+    "plan": "plans/fix-container-test-image-build/plan.md",
+    "tests": [
+      "tests/unit/test_makefile.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-container-test-skips",
     "title": "Container tests fail instead of skipping when broken",
     "status": "done",
