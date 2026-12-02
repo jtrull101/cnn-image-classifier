@@ -84,6 +84,26 @@
     "notes": ""
   },
   {
+    "id": "fix-migration-logging",
+    "title": "Keep logging enabled after startup migrations",
+    "status": "done",
+    "plan": "plans/fix-migration-logging/plan.md",
+    "tests": [
+      "apps/api/tests/integration/test_migration_logging.py"
+    ],
+    "notes": ""
+  },
+  {
+    "id": "fix-playwright-install",
+    "title": "Stop make install-playwright hiding failures",
+    "status": "done",
+    "plan": "plans/fix-playwright-install/plan.md",
+    "tests": [
+      "tests/unit/test_makefile.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-training-job-metrics",
     "title": "Training jobs report all accuracy and loss values",
     "status": "done",
@@ -115,6 +135,14 @@
       "tests/integration/test_training_history_plot.py"
     ],
     "notes": ""
+  },
+  {
+    "id": "openapi-spec",
+    "title": "Commit the OpenAPI spec for clients to generate SDKs from",
+    "status": "done",
+    "plan": "plans/openapi-spec/plan.md",
+    "tests": ["apps/api/tests/unit/test_openapi_spec.py"],
+    "notes": "Three routes still have untyped responses; tracked in the plan"
   },
   {
     "id": "remove-suppressions",

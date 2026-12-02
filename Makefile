@@ -109,6 +109,9 @@ build-cli: ## Build the cli package
 build-api: ## Build the api package
 	uv build --directory apps/api
 
+openapi: ## Regenerate the committed OpenAPI spec (apps/api/openapi.json) from the app
+	uv run python -m img_classifier_api.openapi_spec
+
 # Application commands
 up: docker-up ## Start the Docker Compose stack
 down: docker-down ## Stop the Docker Compose stack
@@ -177,16 +180,24 @@ test-e2e: ## Run Playwright browser tests
 
 install-playwright: ## Install the Chromium browser for Playwright
 	@echo "Installing Playwright Chromium browser..."
-	uv run playwright install chromium
-	@echo "Downloading Chromium system library dependencies (for minimal envs)..."
-	@mkdir -p $(PLAYWRIGHT_LIBS)
-	@cd /tmp && apt-get download libnspr4 libnss3 libasound2t64 2>/dev/null || true
-	@for deb in /tmp/libnspr4*.deb /tmp/libnss3*.deb /tmp/libasound2t64*.deb; do \
-		[ -f "$$deb" ] && dpkg-deb -x "$$deb" /tmp/pw-libs 2>/dev/null || true; \
-	done
-	@cp -rn /tmp/pw-libs/usr/lib/x86_64-linux-gnu/. $(PLAYWRIGHT_LIBS)/ 2>/dev/null || true
+	$(PLAYWRIGHT_BROWSER_CMD)
+	@if command -v apt-get >/dev/null 2>&1; then \
+		set -e; \
+		echo "Downloading Chromium system library dependencies (for minimal envs)..."; \
+		mkdir -p $(PLAYWRIGHT_LIBS) $(PLAYWRIGHT_DEB_DIR) $(PLAYWRIGHT_EXTRACT_DIR); \
+		cd $(PLAYWRIGHT_DEB_DIR); \
+		apt-get download $(PLAYWRIGHT_PACKAGES); \
+		for deb in *.deb; do dpkg-deb -x "$$deb" $(PLAYWRIGHT_EXTRACT_DIR); done; \
+		cp -r $(PLAYWRIGHT_EXTRACT_DIR)/usr/lib/x86_64-linux-gnu/. $(PLAYWRIGHT_LIBS)/; \
+	else \
+		echo "apt-get not found: install Chromium's system libraries with your package manager"; \
+	fi
 	@echo "Playwright install complete. Library path: $(PLAYWRIGHT_LIBS)"
 
+PLAYWRIGHT_BROWSER_CMD ?= uv run playwright install chromium
+PLAYWRIGHT_PACKAGES ?= libnspr4 libnss3 libasound2t64
+PLAYWRIGHT_DEB_DIR ?= /tmp/pw-debs
+PLAYWRIGHT_EXTRACT_DIR ?= /tmp/pw-libs
 PLAYWRIGHT_LIBS ?= /tmp/nspr-libs/usr/lib/x86_64-linux-gnu
 
 # CI workflow

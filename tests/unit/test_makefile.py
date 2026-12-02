@@ -3,6 +3,7 @@
 import os
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -111,3 +112,70 @@ def test_test_image_is_skipped_without_docker(tmp_path: Path) -> None:
     )
 
     assert (result.returncode, "Docker not available" in result.stdout) == (0, True)
+
+
+def _install_playwright(
+    tmp_path: Path, apt_get: str | None, path_tools: tuple[str, ...] = ("make", "true")
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    """Run ``make install-playwright`` with stand-ins for the browser install and ``apt-get``.
+
+    ``apt_get`` is the stand-in's script, which comes first on ``PATH``. None means a machine
+    without ``apt-get``, so ``PATH`` holds only the tools in ``path_tools``.
+    """
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in path_tools:
+        (bin_dir / tool).symlink_to(shutil.which(tool))
+    if apt_get is not None:
+        (bin_dir / "apt-get").write_text(apt_get, encoding="utf-8")
+        (bin_dir / "apt-get").chmod(0o755)
+        # Pretends the package holds one library, extracted to the directory given after ``-x``.
+        (bin_dir / "dpkg-deb").write_text(_EXTRACTS_ONE_LIBRARY, encoding="utf-8")
+        (bin_dir / "dpkg-deb").chmod(0o755)
+    libs = tmp_path / "libs"
+    path = str(bin_dir) if apt_get is None else f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+    result = subprocess.run(
+        [
+            "make",
+            "install-playwright",
+            "PLAYWRIGHT_BROWSER_CMD=true",
+            f"PLAYWRIGHT_LIBS={libs}",
+            f"PLAYWRIGHT_DEB_DIR={tmp_path / 'debs'}",
+            f"PLAYWRIGHT_EXTRACT_DIR={tmp_path / 'extracted'}",
+        ],
+        cwd=_ROOT,
+        env={**os.environ, "PATH": path},
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return result, libs
+
+
+_EXTRACTS_ONE_LIBRARY = """#!/bin/sh
+mkdir -p "$3/usr/lib/x86_64-linux-gnu"
+touch "$3/usr/lib/x86_64-linux-gnu/libfake.so"
+"""
+_DOWNLOADS_ONE_PACKAGE = "#!/bin/sh\ntouch package.deb\n"
+_DOWNLOAD_FAILS = "#!/bin/sh\necho 'E: Unable to locate package' >&2\nexit 100\n"
+
+
+def test_install_playwright_copies_the_system_libraries(tmp_path: Path) -> None:
+    """Where apt-get exists, the browser's system libraries end up on the library path."""
+    result, libs = _install_playwright(tmp_path, _DOWNLOADS_ONE_PACKAGE)
+
+    assert (result.returncode, (libs / "libfake.so").exists()) == (0, True)
+
+
+def test_install_playwright_fails_when_the_download_fails(tmp_path: Path) -> None:
+    """A package that cannot be downloaded must not look like a finished install."""
+    result, _ = _install_playwright(tmp_path, _DOWNLOAD_FAILS)
+
+    assert (result.returncode != 0, "Unable to locate package" in result.stderr) == (True, True)
+
+
+def test_install_playwright_explains_what_to_do_without_apt_get(tmp_path: Path) -> None:
+    """Without apt-get the system libraries are the user's to install, and the target says so."""
+    result, _ = _install_playwright(tmp_path, apt_get=None)
+
+    assert (result.returncode, "apt-get not found" in result.stdout) == (0, True)
