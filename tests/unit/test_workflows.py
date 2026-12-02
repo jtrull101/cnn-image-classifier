@@ -1,0 +1,28 @@
+"""GitHub workflows must not hide failures or lack the permissions their steps need."""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+
+pytestmark = pytest.mark.unit
+
+_WORKFLOWS = sorted((Path(__file__).parents[2] / ".github" / "workflows").glob("*.yml"))
+_HIDING_PATTERNS = ["continue-on-error", "|| true", "fail_ci_if_error: false"]
+
+
+@pytest.mark.parametrize("pattern", _HIDING_PATTERNS)
+@pytest.mark.parametrize("workflow", _WORKFLOWS, ids=lambda path: path.name)
+def test_workflow_does_not_hide_failures(workflow: Path, pattern: str) -> None:
+    """Steps that may fail without failing the run make a green check meaningless."""
+    assert pattern not in workflow.read_text(encoding="utf-8")
+
+
+def test_coverage_comment_can_write_to_the_pull_request() -> None:
+    """The repository's default token is read-only, so the comment step needs write access."""
+    workflow = yaml.safe_load((_WORKFLOWS[0].parent / "pr-checks.yml").read_text(encoding="utf-8"))
+
+    permissions = workflow["jobs"]["quality-gates"]["permissions"]
+
+    assert permissions == {"contents": "read", "pull-requests": "write"}
