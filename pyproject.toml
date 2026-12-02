@@ -2,7 +2,7 @@
 [project]
 name = "alz-mri-neural-network"
 version = "0.1.0"
-requires-python = ">=3.11.5,<3.14"
+requires-python = ">=3.12,<3.14"
 # Workspace packages must be listed here to be installed by UV
 # The [tool.uv.sources] section tells UV they come from the workspace
 dependencies = [
@@ -225,7 +225,7 @@ exclude = [
 ]
 venvPath = "."
 venv = ".venv"
-pythonVersion = "3.11"
+pythonVersion = "3.12"
 pythonPlatform = "All"
 typeCheckingMode = "basic"
 

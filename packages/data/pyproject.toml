@@ -4,7 +4,7 @@ version = "0.2.0"
 description = "Data loading and preprocessing for image classification"
 authors = [{ name = "Jonathan Trull" }]
 readme = "README.md"
-requires-python = ">=3.11.5,<3.14"
+requires-python = ">=3.12,<3.14"
 license = { text = "MIT" }
 
 dependencies = [
