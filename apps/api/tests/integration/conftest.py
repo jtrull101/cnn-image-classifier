@@ -104,6 +104,10 @@ def _wait_for_startup(container: DockerContainer, timeout: float = _STARTUP_TIME
     finally:
         deadline.cancel()
         stream.close()
+        # close() shuts the socket but leaves the HTTP response open, which would later warn
+        # of a leaked socket. Docker offers no public way to reach the response, and its type
+        # stubs do not declare the attribute.
+        vars(stream)["_response"].close()
     if expired.is_set():
         raise RuntimeError(f"Container did not finish starting within {timeout}s")
     raise RuntimeError("Container exited before it finished starting")

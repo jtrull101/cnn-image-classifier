@@ -94,6 +94,7 @@ class _LogStream:
         self._chunks = chunks
         self._stays_open = stays_open
         self.closed = threading.Event()
+        self._response = MagicMock()
 
     def __iter__(self) -> Iterator[bytes]:
         yield from self._chunks
@@ -124,6 +125,15 @@ def test_startup_is_detected_from_the_log_stream(chunks: list[bytes]) -> None:
     runpy.run_path(str(_CONFTEST))["_wait_for_startup"](container)
 
     assert stream.closed.is_set()
+
+
+def test_the_http_response_behind_the_stream_is_closed() -> None:
+    """Docker's stream.close() leaves its response open, which warns of a leaked socket later."""
+    container, stream = _container_logging([_STARTED], stays_open=True)
+
+    runpy.run_path(str(_CONFTEST))["_wait_for_startup"](container)
+
+    stream._response.close.assert_called_once()
 
 
 def test_container_that_exits_before_starting_fails_at_once() -> None:
