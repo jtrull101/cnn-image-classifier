@@ -1,7 +1,8 @@
 """Session-scoped fixtures for container-based integration tests.
 
 Builds the API Docker image once per test session, starts a container,
-waits for the health endpoint, then yields pre-configured httpx clients.
+waits for the app to log that it finished starting, checks the health endpoint once, then yields
+pre-configured httpx clients.
 Tests that use these fixtures require a running Docker daemon. Without one they are
 skipped on a developer machine and fail in CI. A broken image or container always fails.
 """
@@ -9,7 +10,7 @@ skipped on a developer machine and fail in CI. A broken image or container alway
 import io
 import os
 import subprocess
-import time
+import threading
 from collections.abc import Generator
 from pathlib import Path
 
@@ -17,6 +18,7 @@ import httpx
 import numpy as np
 import pytest
 from PIL import Image
+from testcontainers.core.container import DockerContainer
 
 # ---------------------------------------------------------------------------
 # Database Isolation for Integration Tests
@@ -66,8 +68,9 @@ _DOCKERFILE = "apps/api/Dockerfile"
 _IMAGE_TAG = "img-classifier-api:test"
 _CONTAINER_PORT = 8000
 _TEST_API_KEY = "test-secret-key-for-integration"
-_HEALTH_TIMEOUT = 150  # seconds — TF + Keras model load can take 30–90 s
-_HEALTH_POLL_INTERVAL = 3  # seconds
+_STARTUP_TIMEOUT = 150  # seconds — TF + Keras model load can take 30–90 s
+_HEALTH_REQUEST_TIMEOUT = 5  # seconds
+_STARTUP_MESSAGE = b"Application startup complete"  # uvicorn logs it once the lifespan finished
 
 
 # ---------------------------------------------------------------------------
@@ -75,21 +78,46 @@ _HEALTH_POLL_INTERVAL = 3  # seconds
 # ---------------------------------------------------------------------------
 
 
-def _wait_for_health(base_url: str, timeout: int = _HEALTH_TIMEOUT) -> None:
-    """Poll GET /health until 200 or timeout."""
-    deadline = time.monotonic() + timeout
-    last_error: Exception | None = None
-    while time.monotonic() < deadline:
-        try:
-            resp = httpx.get(f"{base_url}/health", timeout=5)
-            if resp.status_code == 200:
+def _wait_for_startup(container: DockerContainer, timeout: float = _STARTUP_TIMEOUT) -> None:
+    """Block until the app logs that it finished starting, which includes loading the model.
+
+    This reads the container's log stream, so it wakes on the event itself instead of polling.
+    A timer closes the stream at the deadline, and a container that exits ends it at once.
+    """
+    stream = container.get_wrapped_container().logs(stream=True, follow=True)
+    expired = threading.Event()
+
+    def expire() -> None:
+        expired.set()
+        stream.close()
+
+    deadline = threading.Timer(timeout, expire)
+    deadline.start()
+    seen = b""
+    try:
+        for chunk in stream:
+            seen += chunk
+            if _STARTUP_MESSAGE in seen:
                 return
-        except httpx.HTTPError as exc:
-            last_error = exc
-        time.sleep(_HEALTH_POLL_INTERVAL)
-    raise RuntimeError(
-        f"Container did not become healthy within {timeout}s. Last error: {last_error}"
-    )
+            # Keep only what a message split across two chunks could still need.
+            seen = seen[-len(_STARTUP_MESSAGE) :]
+    finally:
+        deadline.cancel()
+        stream.close()
+        # close() shuts the socket but leaves the HTTP response open, which would later warn
+        # of a leaked socket. Docker offers no public way to reach the response, and its type
+        # stubs do not declare the attribute.
+        vars(stream)["_response"].close()
+    if expired.is_set():
+        raise RuntimeError(f"Container did not finish starting within {timeout}s")
+    raise RuntimeError("Container exited before it finished starting")
+
+
+def _assert_healthy(base_url: str) -> None:
+    """Fail unless GET /health answers 200 through the mapped port."""
+    response = httpx.get(f"{base_url}/health", timeout=_HEALTH_REQUEST_TIMEOUT)
+    if response.status_code != httpx.codes.OK:
+        raise RuntimeError(f"GET /health answered {response.status_code}")
 
 
 def _make_test_jpeg(width: int = 64, height: int = 64, seed: int = 42) -> bytes:
@@ -181,7 +209,8 @@ def api_server(
         port = container.get_exposed_port(_CONTAINER_PORT)
         base_url = f"http://{host}:{port}"
         try:
-            _wait_for_health(base_url)
+            _wait_for_startup(container)
+            _assert_healthy(base_url)
         except RuntimeError as exc:
             stdout, stderr = container.get_logs()
             logs = (stdout + stderr).decode("utf-8", errors="replace")[-3000:]
