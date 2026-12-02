@@ -32,7 +32,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from img_classifier_api.auth import require_api_key
+from img_classifier_api.auth import require_api_key, require_websocket_api_key
 from img_classifier_api.database import init_db
 from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo
@@ -389,7 +389,7 @@ async def training_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request=request, name="training.html", context={})
 
 
-@app.websocket("/ws")
+@app.websocket("/ws", dependencies=[Depends(require_websocket_api_key)])
 async def websocket_endpoint(websocket: WebSocket) -> None:
     """WebSocket endpoint for real-time communication."""
     client_id = websocket.query_params.get("client_id")
