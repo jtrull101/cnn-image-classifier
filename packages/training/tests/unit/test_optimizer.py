@@ -6,10 +6,10 @@ to ensure fast execution and isolation from other packages.
 
 import json
 import random
-from unittest.mock import patch
 
 import pytest
 from img_classifier_config import BaseConfig
+from optuna.trial import TrialState
 
 from img_classifier_training.optimizer import (
     BayesianOptimizer,
@@ -336,64 +336,95 @@ class TestRandomSearchOptimizer:
 
 @pytest.mark.unit
 class TestBayesianOptimizer:
-    """Tests for BayesianOptimizer class."""
+    """Tests for BayesianOptimizer class, using a real Optuna study."""
+
+    _SEED = 0
+    _TRIALS = 40
+    _RECENT_TRIALS = 15
+    _GOOD_ACCURACY = 0.9
+    _POOR_ACCURACY = 0.1
 
     @pytest.fixture(autouse=True)
     def setup_method(self, isolated_tmp_dir):
         """Set up test fixtures."""
         self.temp_dir = isolated_tmp_dir
         self.config = BaseConfig(working_dir=self.temp_dir)
-        self.search_space = HyperparameterSpace.quick()
+        self.search_space = HyperparameterSpace.default()
         yield
 
-    def test_initialization_without_optuna(self):
-        """Test BayesianOptimizer initialization without optuna."""
-        optimizer = BayesianOptimizer(self.config, self.search_space, use_optuna=False)
-
-        assert optimizer.use_optuna is False
-        assert optimizer.study is None
-
-    def test_initialization_with_optuna(self):
-        """Test BayesianOptimizer initialization with optuna."""
-        # This test requires optuna to be installed and is complex to mock
-        # We'll just test basic initialization with use_optuna=False
-        optimizer = BayesianOptimizer(self.config, self.search_space, use_optuna=False)
-
-        assert optimizer.use_optuna is False
-
-    def test_suggest_without_optuna_fallback(self):
-        """Test that suggest falls back to random search without optuna."""
-        optimizer = BayesianOptimizer(self.config, self.search_space, use_optuna=False)
-
-        # Need to define parent class suggest_hyperparameters
-        # Since BayesianOptimizer inherits from RandomSearchOptimizer behavior
-        # when use_optuna=False, let's use RandomSearchOptimizer
-        from img_classifier_training.optimizer import RandomSearchOptimizer
-
-        optimizer.__class__ = type(
-            "TestOptimizer",
-            (BayesianOptimizer,),
-            {
-                "suggest_hyperparameters": RandomSearchOptimizer.suggest_hyperparameters.__get__(
-                    optimizer
-                )
-            },
+    def _result(
+        self, trial_id: int, hyperparameters: dict, val_accuracy: float, **fields
+    ) -> TrialResult:
+        """Build the result of a trial that scored ``val_accuracy``."""
+        return TrialResult(
+            trial_id=trial_id,
+            hyperparameters=hyperparameters,
+            train_accuracy=val_accuracy,
+            val_accuracy=val_accuracy,
+            test_accuracy=val_accuracy,
+            train_loss=0.1,
+            val_loss=0.1,
+            test_loss=0.1,
+            training_time=1.0,
+            timestamp="2026-12-01T00:00:00",
+            **fields,
         )
+
+    def test_suggestions_come_from_the_search_space(self):
+        """Every suggested value is one the search space offers."""
+        optimizer = BayesianOptimizer(self.config, self.search_space, seed=self._SEED)
 
         params = optimizer.suggest_hyperparameters(1)
 
-        assert "learning_rate" in params
-        assert params["learning_rate"] in self.search_space.learning_rates
+        assert (
+            params["learning_rate"] in self.search_space.learning_rates
+            and params["batch_size"] in self.search_space.batch_sizes
+            and params["dropout_rate"] in self.search_space.dropout_rates
+            and params["architecture"] in self.search_space.architectures
+            and params["num_epochs"] in self.search_space.num_epochs
+        )
 
-    def test_import_error_handling(self):
-        """Test handling of optuna import error."""
-        import sys
+    def test_result_is_reported_to_the_study(self):
+        """The validation accuracy of a trial reaches Optuna, which is how it learns."""
+        optimizer = BayesianOptimizer(self.config, self.search_space, seed=self._SEED)
+        params = optimizer.suggest_hyperparameters(1)
 
-        with patch.dict(sys.modules, {"optuna": None}):
-            optimizer = BayesianOptimizer(self.config, self.search_space, use_optuna=True)
+        optimizer.record_result(self._result(1, params, self._GOOD_ACCURACY))
 
-            # Should fall back gracefully
-            assert optimizer.use_optuna is False
+        assert [(trial.state, trial.value) for trial in optimizer.study.trials] == [
+            (TrialState.COMPLETE, self._GOOD_ACCURACY)
+        ]
+
+    def test_result_without_a_suggestion_is_rejected_and_not_recorded(self):
+        """A result for a trial that was never suggested is an error, not a silent no-op."""
+        optimizer = BayesianOptimizer(self.config, self.search_space, seed=self._SEED)
+
+        with pytest.raises(ValueError, match="trial 99"):
+            optimizer.record_result(self._result(99, {}, self._GOOD_ACCURACY))
+
+        assert optimizer.results == []
+
+    def test_suggestions_move_towards_what_scored_well(self):
+        """After enough results the search concentrates on the learning rate that scores well."""
+        best_rate = self.search_space.learning_rates[0]
+        optimizer = BayesianOptimizer(
+            self.config, self.search_space, seed=self._SEED, max_trials=self._TRIALS
+        )
+        suggested_rates = []
+        for trial_number in range(1, self._TRIALS + 1):
+            params = optimizer.suggest_hyperparameters(trial_number)
+            suggested_rates.append(params["learning_rate"])
+            accuracy = (
+                self._GOOD_ACCURACY
+                if params["learning_rate"] == best_rate
+                else (self._POOR_ACCURACY)
+            )
+            optimizer.record_result(self._result(trial_number, params, accuracy))
+
+        recent = suggested_rates[-self._RECENT_TRIALS :]
+        random_share = 1 / len(self.search_space.learning_rates)
+
+        assert recent.count(best_rate) / len(recent) > 2 * random_share
 
 
 @pytest.mark.unit

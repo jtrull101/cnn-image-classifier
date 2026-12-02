@@ -21,6 +21,17 @@
     "notes": ""
   },
   {
+    "id": "fix-bayesian-optimizer",
+    "title": "Finish the Bayesian optimizer",
+    "status": "done",
+    "plan": "plans/fix-bayesian-optimizer/plan.md",
+    "tests": [
+      "packages/training/tests/unit/test_optimizer.py::TestBayesianOptimizer",
+      "packages/training/tests/unit/test_orchestrator.py::TestTrainingOrchestrator::test_bayesian_optimization_reports_every_trial_to_the_study"
+    ],
+    "notes": "Full make check run pending."
+  },
+  {
     "id": "fix-ci-hidden-failures",
     "title": "Stop the coverage tooling and CI from hiding failures",
     "status": "done",

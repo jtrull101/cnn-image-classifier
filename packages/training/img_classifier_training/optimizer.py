@@ -1,6 +1,5 @@
 """Hyperparameter optimization for model training."""
 
-import importlib
 import json
 import logging
 import random
@@ -11,6 +10,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+import optuna
 from img_classifier_config import ArchitectureComplexity, BaseConfig
 
 logger = logging.getLogger(__name__)
@@ -296,49 +296,40 @@ class RandomSearchOptimizer(HyperparameterOptimizer):
 
 
 class BayesianOptimizer(HyperparameterOptimizer):
-    """Bayesian optimization using Gaussian processes (requires optuna)."""
+    """Bayesian optimization with Optuna's tree-structured Parzen estimator.
 
-    def __init__(self, *args, use_optuna: bool = True, **kwargs):
+    Each suggestion is an Optuna trial that stays open until ``record_result`` reports the
+    validation accuracy for the same trial number, which is how the sampler learns.
+    """
+
+    def __init__(self, *args, seed: int | None = None, **kwargs):
         """Initialize Bayesian optimizer.
 
         Args:
-            use_optuna: Whether to use Optuna library
             *args: Positional arguments for parent class
+            seed: Seed for the sampler, so a search can be repeated
             **kwargs: Keyword arguments for parent class
         """
         super().__init__(*args, **kwargs)
-        self.use_optuna = use_optuna
-        self.study = None
-
-        if use_optuna:
-            try:
-                # Optional and not a project dependency, so it is looked up at run time
-                optuna = importlib.import_module("optuna")
-
-                self.study = optuna.create_study(
-                    direction="maximize",
-                    study_name=f"optimization_{datetime.now().strftime('%Y%m%d_%H%M%S')}",
-                )
-            except ImportError:
-                logger.warning("optuna not installed, falling back to random search")
-                self.use_optuna = False
+        self.study = optuna.create_study(
+            direction="maximize",
+            sampler=optuna.samplers.TPESampler(seed=seed),
+            study_name=f"optimization_{datetime.now().strftime('%Y%m%d_%H%M%S')}",
+        )
+        self._open_trials: dict[int, optuna.trial.Trial] = {}
 
     def suggest_hyperparameters(self, trial_number: int) -> dict[str, Any]:
         """Suggest hyperparameters using Bayesian optimization.
 
         Args:
-            trial_number: Current trial number
+            trial_number: Current trial number, used to match the result to this suggestion
 
         Returns:
             Dictionary of hyperparameter values
         """
-        if not self.use_optuna or self.study is None:
-            # Fallback to random search
-            return super().suggest_hyperparameters(trial_number)
-
-        # Get suggestion from study (optuna already imported in __init__)
         trial = self.study.ask()
-        params = {
+        self._open_trials[trial_number] = trial
+        return {
             "learning_rate": trial.suggest_categorical(
                 "learning_rate", self.search_space.learning_rates
             ),
@@ -352,7 +343,20 @@ class BayesianOptimizer(HyperparameterOptimizer):
             "num_epochs": trial.suggest_categorical("num_epochs", self.search_space.num_epochs),
         }
 
-        return params
+    def record_result(self, result: TrialResult) -> None:
+        """Record a trial result and report its validation accuracy to the study.
+
+        Args:
+            result: Trial result to record
+
+        Raises:
+            ValueError: If no suggestion is open for ``result.trial_id``. Nothing is recorded.
+        """
+        trial = self._open_trials.pop(result.trial_id, None)
+        if trial is None:
+            raise ValueError(f"No open suggestion for trial {result.trial_id}")
+        super().record_result(result)
+        self.study.tell(trial, result.val_accuracy)
 
 
 def create_optimizer(

@@ -228,7 +228,6 @@ img-classifier optimize /path/to/dataset \
 ### Bayesian Optimization (Best results)
 
 ```bash
-# Requires: uv pip install optuna
 img-classifier optimize /path/to/dataset \
   --optimizer bayesian \
   --max-trials 50
