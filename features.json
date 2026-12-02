@@ -73,6 +73,16 @@
     "notes": ""
   },
   {
+    "id": "fix-playwright-install",
+    "title": "Stop make install-playwright hiding failures",
+    "status": "done",
+    "plan": "plans/fix-playwright-install/plan.md",
+    "tests": [
+      "tests/unit/test_makefile.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-training-job-metrics",
     "title": "Training jobs report all accuracy and loss values",
     "status": "done",
