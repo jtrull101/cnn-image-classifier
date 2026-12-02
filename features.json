@@ -73,6 +73,16 @@
     "notes": ""
   },
   {
+    "id": "fix-migration-logging",
+    "title": "Keep logging enabled after startup migrations",
+    "status": "done",
+    "plan": "plans/fix-migration-logging/plan.md",
+    "tests": [
+      "apps/api/tests/integration/test_migration_logging.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-playwright-install",
     "title": "Stop make install-playwright hiding failures",
     "status": "done",
