@@ -21,6 +21,17 @@
     "notes": ""
   },
   {
+    "id": "fix-ci-hidden-failures",
+    "title": "Stop the coverage tooling and CI from hiding failures",
+    "status": "done",
+    "plan": "plans/fix-ci-hidden-failures/plan.md",
+    "tests": [
+      "tests/unit/test_run_coverage_script.py",
+      "tests/unit/test_workflows.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-ci-quality-gates",
     "title": "Restore passing CI",
     "status": "done",
