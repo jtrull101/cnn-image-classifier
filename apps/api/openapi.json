@@ -1,0 +1,2843 @@
+{
+  "components": {
+    "schemas": {
+      "ArchitectureComplexity": {
+        "description": "Valid values for the architecture_complexity field.",
+        "enum": [
+          "auto",
+          "simple",
+          "medium",
+          "deep",
+          "custom"
+        ],
+        "title": "ArchitectureComplexity",
+        "type": "string"
+      },
+      "AvailableModelsResponse": {
+        "description": "Response listing available models.",
+        "properties": {
+          "current_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Model"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelInfo"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "AvailableModelsResponse",
+        "type": "object"
+      },
+      "Body_batch_predict_api_predict_batch_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "Body_batch_predict_api_predict_batch_post",
+        "type": "object"
+      },
+      "Body_compare_predictions_api_predict_compare_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_compare_predictions_api_predict_compare_post",
+        "type": "object"
+      },
+      "Body_predict_image_api_predict_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_predict_image_api_predict_post",
+        "type": "object"
+      },
+      "ComparePredictionResponse": {
+        "description": "Response for multi-model comparison.",
+        "properties": {
+          "image_name": {
+            "title": "Image Name",
+            "type": "string"
+          },
+          "predictions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PredictionResponse"
+            },
+            "title": "Predictions",
+            "type": "object"
+          }
+        },
+        "required": [
+          "image_name",
+          "predictions"
+        ],
+        "title": "ComparePredictionResponse",
+        "type": "object"
+      },
+      "DatasetInfoRequest": {
+        "description": "Request to get dataset information.",
+        "properties": {
+          "dataset_path": {
+            "description": "Path to dataset directory",
+            "title": "Dataset Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset_path"
+        ],
+        "title": "DatasetInfoRequest",
+        "type": "object"
+      },
+      "DatasetInfoResponse": {
+        "description": "Response with dataset information.",
+        "properties": {
+          "class_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Class Distribution",
+            "type": "object"
+          },
+          "class_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Class Names",
+            "type": "array"
+          },
+          "dataset_path": {
+            "title": "Dataset Path",
+            "type": "string"
+          },
+          "has_train_test_split": {
+            "title": "Has Train Test Split",
+            "type": "boolean"
+          },
+          "is_balanced": {
+            "title": "Is Balanced",
+            "type": "boolean"
+          },
+          "num_classes": {
+            "title": "Num Classes",
+            "type": "integer"
+          },
+          "recommended_complexity": {
+            "$ref": "#/components/schemas/ArchitectureComplexity"
+          },
+          "sample_image_shape": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Image Shape"
+          },
+          "total_images": {
+            "title": "Total Images",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dataset_path",
+          "has_train_test_split",
+          "num_classes",
+          "class_names",
+          "total_images",
+          "class_distribution",
+          "sample_image_shape",
+          "recommended_complexity",
+          "is_balanced"
+        ],
+        "title": "DatasetInfoResponse",
+        "type": "object"
+      },
+      "DatasetSummary": {
+        "description": "Summary of a single local dataset.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "num_items": {
+            "description": "Number of top-level items (files + dirs) in the dataset",
+            "title": "Num Items",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "num_items"
+        ],
+        "title": "DatasetSummary",
+        "type": "object"
+      },
+      "DiscoveredModelsResponse": {
+        "description": "Response for discovered model files.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "model_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Model Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model_files",
+          "count"
+        ],
+        "title": "DiscoveredModelsResponse",
+        "type": "object"
+      },
+      "DownloadJobResponse": {
+        "description": "Response after queuing a download job.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DownloadJobStatus"
+          }
+        },
+        "required": [
+          "job_id",
+          "status",
+          "message",
+          "created_at"
+        ],
+        "title": "DownloadJobResponse",
+        "type": "object"
+      },
+      "DownloadJobStatus": {
+        "description": "Download job status values.",
+        "enum": [
+          "queued",
+          "running",
+          "completed",
+          "failed"
+        ],
+        "title": "DownloadJobStatus",
+        "type": "string"
+      },
+      "DownloadStatusResponse": {
+        "description": "Full status of a download job.",
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dataset_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Name"
+          },
+          "dataset_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Path"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DownloadJobStatus"
+          }
+        },
+        "required": [
+          "job_id",
+          "status",
+          "message",
+          "dataset_name",
+          "dataset_path",
+          "error",
+          "created_at",
+          "completed_at"
+        ],
+        "title": "DownloadStatusResponse",
+        "type": "object"
+      },
+      "DownloadUrlRequest": {
+        "description": "Request to download a dataset from an arbitrary URL.",
+        "properties": {
+          "authorization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Value for the Authorization header (e.g. 'Bearer TOKEN')",
+            "title": "Authorization"
+          },
+          "extract": {
+            "default": true,
+            "description": "Extract ZIP archives after download",
+            "title": "Extract",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dataset name (defaults to filename without extension)",
+            "title": "Name"
+          },
+          "url": {
+            "description": "Download URL (GitHub release asset, direct link, etc.)",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "DownloadUrlRequest",
+        "type": "object"
+      },
+      "ExportFormat": {
+        "description": "Supported export formats for prediction history.",
+        "enum": [
+          "json",
+          "csv"
+        ],
+        "title": "ExportFormat",
+        "type": "string"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthCheckResponse": {
+        "description": "Health check response.",
+        "properties": {
+          "current_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Model"
+          },
+          "models_loaded": {
+            "title": "Models Loaded",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "websocket_connections": {
+            "title": "Websocket Connections",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "models_loaded",
+          "current_model",
+          "websocket_connections"
+        ],
+        "title": "HealthCheckResponse",
+        "type": "object"
+      },
+      "JobStatus": {
+        "description": "Training job status values.",
+        "enum": [
+          "queued",
+          "running",
+          "completed",
+          "failed"
+        ],
+        "title": "JobStatus",
+        "type": "string"
+      },
+      "KaggleDownloadRequest": {
+        "description": "Request to download a dataset from Kaggle using API credentials.",
+        "properties": {
+          "dataset": {
+            "description": "Kaggle dataset identifier in the form 'owner/dataset-name'",
+            "title": "Dataset",
+            "type": "string"
+          },
+          "extract": {
+            "default": true,
+            "description": "Extract the downloaded ZIP archive",
+            "title": "Extract",
+            "type": "boolean"
+          },
+          "kaggle_key": {
+            "description": "Kaggle API key",
+            "title": "Kaggle Key",
+            "type": "string"
+          },
+          "kaggle_username": {
+            "description": "Kaggle username",
+            "title": "Kaggle Username",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dataset name (defaults to Kaggle dataset slug)",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "dataset",
+          "kaggle_username",
+          "kaggle_key"
+        ],
+        "title": "KaggleDownloadRequest",
+        "type": "object"
+      },
+      "ListDatasetsResponse": {
+        "description": "Response listing available local datasets.",
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetSummary"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "datasets_dir": {
+            "title": "Datasets Dir",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "datasets",
+          "datasets_dir",
+          "total"
+        ],
+        "title": "ListDatasetsResponse",
+        "type": "object"
+      },
+      "LoadModelRequest": {
+        "description": "Request body for loading a model.",
+        "properties": {
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional custom name for the model",
+            "title": "Model Name"
+          },
+          "model_path": {
+            "description": "File path to the model",
+            "title": "Model Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_path"
+        ],
+        "title": "LoadModelRequest",
+        "type": "object"
+      },
+      "LoadModelResponse": {
+        "description": "Response after loading a model.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "model_name"
+        ],
+        "title": "LoadModelResponse",
+        "type": "object"
+      },
+      "MessageResponse": {
+        "description": "Generic single-message response.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "MessageResponse",
+        "type": "object"
+      },
+      "ModelInfo": {
+        "description": "Information about a loaded model.",
+        "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "class_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Class Names",
+            "type": "array"
+          },
+          "input_shape": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Input Shape",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "num_classes": {
+            "title": "Num Classes",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "num_classes",
+          "class_names",
+          "input_shape"
+        ],
+        "title": "ModelInfo",
+        "type": "object"
+      },
+      "ModelPerformanceResponse": {
+        "description": "Model performance comparison response.",
+        "properties": {
+          "models": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Models",
+            "type": "object"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "ModelPerformanceResponse",
+        "type": "object"
+      },
+      "OptimizerType": {
+        "description": "Hyperparameter optimizer algorithm types.",
+        "enum": [
+          "grid",
+          "random",
+          "bayesian"
+        ],
+        "title": "OptimizerType",
+        "type": "string"
+      },
+      "PredictionHistoryItem": {
+        "description": "Prediction history item for API response.",
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "image_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Hash"
+          },
+          "image_name": {
+            "title": "Image Name",
+            "type": "string"
+          },
+          "image_thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Thumbnail"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "predicted_class": {
+            "title": "Predicted Class",
+            "type": "string"
+          },
+          "probabilities": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Probabilities",
+            "type": "object"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "user_session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Session"
+          }
+        },
+        "required": [
+          "id",
+          "timestamp",
+          "image_name",
+          "image_hash",
+          "model_name",
+          "predicted_class",
+          "confidence",
+          "probabilities",
+          "image_thumbnail",
+          "user_session"
+        ],
+        "title": "PredictionHistoryItem",
+        "type": "object"
+      },
+      "PredictionResponse": {
+        "description": "Response from a prediction request.",
+        "properties": {
+          "class_name": {
+            "description": "The predicted class label",
+            "title": "Class Name",
+            "type": "string"
+          },
+          "confidence": {
+            "description": "Confidence score for the prediction",
+            "title": "Confidence",
+            "type": "number"
+          },
+          "model_name": {
+            "description": "Name of the model used",
+            "title": "Model Name",
+            "type": "string"
+          },
+          "probabilities": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Probability for each class",
+            "title": "Probabilities",
+            "type": "object"
+          }
+        },
+        "required": [
+          "class_name",
+          "confidence",
+          "probabilities",
+          "model_name"
+        ],
+        "title": "PredictionResponse",
+        "type": "object"
+      },
+      "SyncError": {
+        "description": "A single sync failure entry.",
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "prediction": {
+            "title": "Prediction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prediction",
+          "error"
+        ],
+        "title": "SyncError",
+        "type": "object"
+      },
+      "SyncRequest": {
+        "description": "Request body for syncing local storage with server.",
+        "properties": {
+          "predictions": {
+            "description": "List of predictions from local storage",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Predictions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "predictions"
+        ],
+        "title": "SyncRequest",
+        "type": "object"
+      },
+      "SyncResponse": {
+        "description": "Response for the history/sync endpoint.",
+        "properties": {
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/SyncError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "synced": {
+            "title": "Synced",
+            "type": "integer"
+          },
+          "total_processed": {
+            "title": "Total Processed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message",
+          "synced",
+          "skipped",
+          "errors",
+          "total_processed"
+        ],
+        "title": "SyncResponse",
+        "type": "object"
+      },
+      "TrainingJobRequest": {
+        "description": "Request to start a training job.",
+        "properties": {
+          "architecture_complexity": {
+            "$ref": "#/components/schemas/ArchitectureComplexity",
+            "default": "auto",
+            "description": "Model complexity: auto, simple, medium, deep"
+          },
+          "batch_size": {
+            "default": 32,
+            "description": "Batch size",
+            "maximum": 256.0,
+            "minimum": 1.0,
+            "title": "Batch Size",
+            "type": "integer"
+          },
+          "data_percent": {
+            "default": 1.0,
+            "description": "Percentage of data to use",
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Data Percent",
+            "type": "number"
+          },
+          "dataset_path": {
+            "description": "Path to dataset directory",
+            "title": "Dataset Path",
+            "type": "string"
+          },
+          "dropout_rate": {
+            "default": 0.3,
+            "description": "Dropout rate",
+            "exclusiveMaximum": 1.0,
+            "minimum": 0.0,
+            "title": "Dropout Rate",
+            "type": "number"
+          },
+          "early_stopping_patience": {
+            "default": 20,
+            "description": "Early stopping patience",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Early Stopping Patience",
+            "type": "integer"
+          },
+          "learning_rate": {
+            "default": 0.001,
+            "description": "Learning rate",
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Learning Rate",
+            "type": "number"
+          },
+          "max_trials": {
+            "default": 20,
+            "description": "Maximum optimization trials",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Trials",
+            "type": "integer"
+          },
+          "min_accuracy_to_save": {
+            "default": 0.98,
+            "description": "Minimum accuracy to save",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Min Accuracy To Save",
+            "type": "number"
+          },
+          "num_epochs": {
+            "default": 25,
+            "description": "Number of training epochs",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Num Epochs",
+            "type": "integer"
+          },
+          "optimize_hyperparameters": {
+            "default": false,
+            "description": "Enable hyperparameter optimization",
+            "title": "Optimize Hyperparameters",
+            "type": "boolean"
+          },
+          "optimizer_type": {
+            "$ref": "#/components/schemas/OptimizerType",
+            "default": "random",
+            "description": "Optimizer type: random, grid, bayesian"
+          },
+          "project_name": {
+            "description": "Name for this training project",
+            "title": "Project Name",
+            "type": "string"
+          },
+          "search_space_type": {
+            "default": "default",
+            "description": "Search space: quick, default, full",
+            "enum": [
+              "quick",
+              "default",
+              "full"
+            ],
+            "title": "Search Space Type",
+            "type": "string"
+          },
+          "test_split": {
+            "default": 0.5,
+            "description": "Test split ratio",
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Test Split",
+            "type": "number"
+          },
+          "use_early_stopping": {
+            "default": true,
+            "description": "Enable early stopping",
+            "title": "Use Early Stopping",
+            "type": "boolean"
+          },
+          "use_model_checkpoint": {
+            "default": true,
+            "description": "Save best model checkpoints",
+            "title": "Use Model Checkpoint",
+            "type": "boolean"
+          },
+          "validation_split": {
+            "default": 0.2,
+            "description": "Validation split ratio",
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Validation Split",
+            "type": "number"
+          }
+        },
+        "required": [
+          "dataset_path",
+          "project_name"
+        ],
+        "title": "TrainingJobRequest",
+        "type": "object"
+      },
+      "TrainingJobResponse": {
+        "description": "Response after starting a training job.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          }
+        },
+        "required": [
+          "job_id",
+          "status",
+          "message",
+          "created_at"
+        ],
+        "title": "TrainingJobResponse",
+        "type": "object"
+      },
+      "TrainingJobsListResponse": {
+        "description": "Response with list of training jobs.",
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingStatusResponse"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jobs",
+          "total"
+        ],
+        "title": "TrainingJobsListResponse",
+        "type": "object"
+      },
+      "TrainingStatusResponse": {
+        "description": "Response with training job status.",
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Epoch"
+          },
+          "current_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Metrics"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "final_results": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Results"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "number"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "total_epochs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Epochs"
+          }
+        },
+        "required": [
+          "job_id",
+          "status",
+          "progress",
+          "current_epoch",
+          "total_epochs",
+          "current_metrics",
+          "final_results",
+          "error",
+          "created_at",
+          "started_at",
+          "completed_at"
+        ],
+        "title": "TrainingStatusResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "in": "header",
+        "name": "X-API-Key",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "description": "Generic CNN-based image classification system with multi-model support",
+    "title": "Image Classification API",
+    "version": "0.2.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/": {
+      "get": {
+        "description": "Serve the main web interface.",
+        "operationId": "home__get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Home"
+      }
+    },
+    "/api/analytics/performance": {
+      "get": {
+        "description": "Get detailed model performance comparison.\n\nProvides per-model statistics for performance analysis and comparison.\n\nArgs:\n    start_date: Optional start date for filtering\n    end_date: Optional end date for filtering\n    db: Database session\n\nReturns:\n    ModelPerformanceResponse: Performance metrics by model",
+        "operationId": "get_performance_api_analytics_performance_get",
+        "parameters": [
+          {
+            "description": "Filter start date",
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter start date",
+              "title": "Start Date"
+            }
+          },
+          {
+            "description": "Filter end date",
+            "in": "query",
+            "name": "end_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter end date",
+              "title": "End Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelPerformanceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Performance",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/analytics/summary": {
+      "get": {
+        "description": "Get overall analytics summary.\n\nReturns HTML for HTMX requests, JSON for API requests.\n\nProvides aggregated statistics including:\n- Total predictions count\n- Predictions grouped by model\n- Predictions grouped by predicted class\n- Average confidence scores overall and by model\n\nArgs:\n    request: FastAPI request object\n    start_date: Optional start date for filtering\n    end_date: Optional end date for filtering\n    db: Database session\n\nReturns:\n    HTMLResponse or AnalyticsSummaryResponse: Analytics summary",
+        "operationId": "get_summary_api_analytics_summary_get",
+        "parameters": [
+          {
+            "description": "Filter start date",
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter start date",
+              "title": "Start Date"
+            }
+          },
+          {
+            "description": "Filter end date",
+            "in": "query",
+            "name": "end_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter end date",
+              "title": "End Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Summary",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/datasets": {
+      "get": {
+        "description": "List datasets available in the local datasets directory.",
+        "operationId": "list_datasets_api_datasets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListDatasetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List Datasets",
+        "tags": [
+          "datasets"
+        ]
+      }
+    },
+    "/api/datasets/download/kaggle": {
+      "post": {
+        "description": "Queue a dataset download from Kaggle using the Kaggle REST API.\n\nAuthenticates with Basic auth (``kaggle_username:kaggle_key``) against\n``https://www.kaggle.com/api/v1/datasets/download/<owner>/<dataset>``,\nequivalent to the ``curl`` command recommended in Kaggle's documentation.",
+        "operationId": "download_dataset_from_kaggle_api_datasets_download_kaggle_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KaggleDownloadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadJobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Download Dataset From Kaggle",
+        "tags": [
+          "datasets"
+        ]
+      }
+    },
+    "/api/datasets/download/url": {
+      "post": {
+        "description": "Queue a dataset download from any HTTP/HTTPS URL.\n\nSupports GitHub release assets and any publicly accessible direct link.\nPass an ``authorization`` value to handle authenticated endpoints\n(e.g. ``'Bearer <token>'``).  ZIP archives are extracted automatically\nwhen *extract* is ``true``.",
+        "operationId": "download_dataset_from_url_api_datasets_download_url_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadUrlRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadJobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Download Dataset From Url",
+        "tags": [
+          "datasets"
+        ]
+      }
+    },
+    "/api/datasets/download/{job_id}": {
+      "get": {
+        "description": "Get the status of a dataset download job.",
+        "operationId": "get_download_status_api_datasets_download__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Download Status",
+        "tags": [
+          "datasets"
+        ]
+      }
+    },
+    "/api/datasets/{dataset_name}": {
+      "delete": {
+        "description": "Delete a local dataset directory.",
+        "operationId": "delete_dataset_api_datasets__dataset_name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_name",
+            "required": true,
+            "schema": {
+              "title": "Dataset Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Delete Dataset",
+        "tags": [
+          "datasets"
+        ]
+      }
+    },
+    "/api/history": {
+      "get": {
+        "description": "Get paginated prediction history with optional filters.\n\nReturns HTML for HTMX requests, JSON for API requests.\n\nArgs:\n    request: FastAPI request object\n    skip: Number of records to skip (for pagination)\n    limit: Maximum number of records to return\n    model_name: Filter by model name\n    user_session: Filter by user session ID\n    db: Database session\n\nReturns:\n    HTMLResponse or PredictionHistoryResponse: History data",
+        "operationId": "get_history_api_history_get",
+        "parameters": [
+          {
+            "description": "Number of records to skip",
+            "in": "query",
+            "name": "skip",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Number of records to skip",
+              "minimum": 0,
+              "title": "Skip",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Maximum records to return",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Maximum records to return",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Filter by model name",
+            "in": "query",
+            "name": "model_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by model name",
+              "title": "Model Name"
+            }
+          },
+          {
+            "description": "Filter by user session",
+            "in": "query",
+            "name": "user_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by user session",
+              "title": "User Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get History",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/history/export": {
+      "get": {
+        "description": "Export prediction history as CSV or JSON.\n\nArgs:\n    export_format: Export format (json or csv)\n    model_name: Filter by model name\n    start_date: Filter by start date\n    end_date: Filter by end date\n    db: Database session\n\nReturns:\n    Response: Exported data with appropriate content type",
+        "operationId": "export_history_api_history_export_get",
+        "parameters": [
+          {
+            "description": "Export format",
+            "in": "query",
+            "name": "export_format",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExportFormat",
+              "default": "json",
+              "description": "Export format"
+            }
+          },
+          {
+            "description": "Filter by model name",
+            "in": "query",
+            "name": "model_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by model name",
+              "title": "Model Name"
+            }
+          },
+          {
+            "description": "Filter start date",
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter start date",
+              "title": "Start Date"
+            }
+          },
+          {
+            "description": "Filter end date",
+            "in": "query",
+            "name": "end_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter end date",
+              "title": "End Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Export History",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/history/sync": {
+      "post": {
+        "description": "Sync local storage predictions with server database.\n\nThis endpoint accepts predictions from browser localStorage and\nsaves them to the server database, avoiding duplicates based on\nimage_hash and timestamp.\n\nArgs:\n    request: SyncRequest with list of predictions\n    db: Database session\n\nReturns:\n    dict: Summary of sync operation",
+        "operationId": "sync_history_api_history_sync_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Sync History",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/history/{prediction_id}": {
+      "delete": {
+        "description": "Delete a prediction by ID.\n\nArgs:\n    prediction_id: Prediction ID\n    db: Database session\n\nReturns:\n    MessageResponse: Success message\n\nRaises:\n    HTTPException: 404 if not found",
+        "operationId": "delete_history_item_api_history__prediction_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prediction_id",
+            "required": true,
+            "schema": {
+              "title": "Prediction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Delete History Item",
+        "tags": [
+          "history"
+        ]
+      },
+      "get": {
+        "description": "Get a single prediction by ID.\n\nArgs:\n    prediction_id: Prediction ID\n    db: Database session\n\nReturns:\n    PredictionHistoryItem: Prediction details\n\nRaises:\n    HTTPException: 404 if not found",
+        "operationId": "get_history_item_api_history__prediction_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prediction_id",
+            "required": true,
+            "schema": {
+              "title": "Prediction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionHistoryItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get History Item",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/api/models": {
+      "get": {
+        "description": "List all loaded models.\n\nArgs:\n    request: FastAPI request object\n\nReturns:\n    AvailableModelsResponse: List of loaded models and current active model",
+        "operationId": "list_models_api_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailableModelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List Models",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/models/discover": {
+      "get": {
+        "description": "Re-scan for available model files in default directories.\n\nArgs:\n    request: FastAPI request object\n\nReturns:\n    DiscoveredModelsResponse: List of discovered model file paths",
+        "operationId": "discover_models_api_models_discover_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveredModelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Discover Models",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/models/load": {
+      "post": {
+        "description": "Load a model from a file path.\n\nThe supplied path must resolve to a location inside one of the configured\nallowed model directories (``IMG_CLASSIFIER_MODEL_DIR`` env var or the\nbuilt-in defaults).  Paths outside those directories are rejected with 403\nto prevent path-traversal attacks.\n\nArgs:\n    request_body: LoadModelRequest with model_path and optional model_name\n    request: FastAPI request object\n\nReturns:\n    dict: Success message with loaded model name\n\nRaises:\n    HTTPException: 403 if path not allowed, 404 if file not found, 500 on load error",
+        "operationId": "load_model_endpoint_api_models_load_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadModelResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Load Model Endpoint",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/models/{model_name}": {
+      "delete": {
+        "description": "Unload a model from memory.\n\nRemoves the model from the in-memory registry. The model file on disk is not\naffected.  If the unloaded model was the active model, the active model is\nautomatically switched to another loaded model if one is available.\n\nArgs:\n    model_name: Name of the model to unload\n    request: FastAPI request object\n\nReturns:\n    MessageResponse: Success message\n\nRaises:\n    HTTPException: 404 if model not found",
+        "operationId": "unload_model_api_models__model_name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_name",
+            "required": true,
+            "schema": {
+              "title": "Model Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Unload Model",
+        "tags": [
+          "models"
+        ]
+      },
+      "get": {
+        "description": "Get information about a specific loaded model.\n\nArgs:\n    model_name: Name of the model\n    request: FastAPI request object\n\nReturns:\n    ModelInfo: Model information\n\nRaises:\n    HTTPException: 404 if model not found",
+        "operationId": "get_model_info_api_models__model_name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_name",
+            "required": true,
+            "schema": {
+              "title": "Model Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Model Info",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/models/{model_name}/activate": {
+      "post": {
+        "description": "Set a model as the current active model.\n\nArgs:\n    model_name: Name of the model to activate\n    request: FastAPI request object\n\nReturns:\n    MessageResponse: Success message\n\nRaises:\n    HTTPException: 404 if model not found",
+        "operationId": "activate_model_api_models__model_name__activate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_name",
+            "required": true,
+            "schema": {
+              "title": "Model Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Activate Model",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/predict": {
+      "post": {
+        "description": "Predict the class of an uploaded image.\n\nArgs:\n    request: FastAPI request object\n    file: Image file to classify\n    model_name: Optional model name (uses current model if not specified)\n    save_to_history: Whether to save prediction to database (default: True)\n    user_session: Optional user session identifier for tracking\n    db: Database session (injected by FastAPI)\n\nReturns:\n    PredictionResponse with class prediction and confidence",
+        "operationId": "predict_image_api_predict_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "model_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "save_to_history",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Save To History",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_predict_image_api_predict_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Predict Image",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/api/predict/batch": {
+      "post": {
+        "description": "Batch prediction endpoint with WebSocket progress updates.\n\nArgs:\n    request: FastAPI request object\n    files: List of image files to classify\n    model_name: Optional model name\n    save_to_history: Whether to save predictions to database\n    user_session: Optional user session identifier\n    db: Database session (injected by FastAPI)\n\nReturns:\n    dict: Summary of batch predictions",
+        "operationId": "batch_predict_api_predict_batch_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "model_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "save_to_history",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Save To History",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_batch_predict_api_predict_batch_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Batch Predict Api Predict Batch Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Batch Predict",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/api/predict/compare": {
+      "post": {
+        "description": "Compare predictions across multiple models for a single image.\n\nArgs:\n    request: FastAPI request object\n    file: Image file to classify\n    model_names: List of model names to compare (uses all loaded if not specified)\n\nReturns:\n    ComparePredictionResponse: Predictions from each model",
+        "operationId": "compare_predictions_api_predict_compare_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "model_names",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model Names"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_compare_predictions_api_predict_compare_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparePredictionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Compare Predictions",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/api/training/dataset-info": {
+      "post": {
+        "description": "Get information about a dataset.\n\nAnalyzes the dataset structure and returns metadata including\nnumber of classes, class distribution, recommended architecture, etc.\n\nArgs:\n    request: DatasetInfoRequest with dataset path\n\nReturns:\n    DatasetInfoResponse: Dataset information\n\nRaises:\n    HTTPException: 404 if dataset not found, 400 if invalid",
+        "operationId": "get_dataset_info_api_training_dataset_info_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetInfoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetInfoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Dataset Info",
+        "tags": [
+          "training"
+        ]
+      }
+    },
+    "/api/training/jobs": {
+      "get": {
+        "description": "List all training jobs.\n\nArgs:\n    limit: Maximum number of jobs to return\n    skip: Number of jobs to skip\n\nReturns:\n    TrainingJobsListResponse: List of training jobs",
+        "operationId": "list_training_jobs_api_training_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skip",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Skip",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingJobsListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List Training Jobs",
+        "tags": [
+          "training"
+        ]
+      }
+    },
+    "/api/training/jobs/{job_id}": {
+      "delete": {
+        "description": "Cancel a training job.\n\nNote: This only removes the job from the list. Active training\ncannot be stopped once started in the current implementation.\n\nArgs:\n    job_id: Training job ID\n\nReturns:\n    dict: Success message\n\nRaises:\n    HTTPException: 404 if job not found",
+        "operationId": "cancel_training_job_api_training_jobs__job_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Cancel Training Job",
+        "tags": [
+          "training"
+        ]
+      }
+    },
+    "/api/training/start": {
+      "post": {
+        "description": "Start a new training job.\n\nCreates a training job that runs in the background. The job can be\nmonitored using the job_id returned in the response.\n\nArgs:\n    request: TrainingJobRequest with training parameters\n    background_tasks: FastAPI background tasks\n\nReturns:\n    TrainingJobResponse: Job information\n\nRaises:\n    HTTPException: 404 if dataset not found, 400 if invalid parameters",
+        "operationId": "start_training_job_api_training_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingJobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Start Training Job",
+        "tags": [
+          "training"
+        ]
+      }
+    },
+    "/api/training/status/{job_id}": {
+      "get": {
+        "description": "Get status of a training job.\n\nArgs:\n    job_id: Training job ID\n\nReturns:\n    TrainingStatusResponse: Job status and progress\n\nRaises:\n    HTTPException: 404 if job not found",
+        "operationId": "get_training_status_api_training_status__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Training Status",
+        "tags": [
+          "training"
+        ]
+      }
+    },
+    "/compare": {
+      "get": {
+        "description": "Serve the multi-model comparison interface.",
+        "operationId": "compare_page_compare_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Compare Page"
+      }
+    },
+    "/datasets-ui": {
+      "get": {
+        "description": "Serve the dataset management interface.",
+        "operationId": "datasets_page_datasets_ui_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Datasets Page"
+      }
+    },
+    "/health": {
+      "get": {
+        "description": "Health check endpoint.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Check"
+      }
+    },
+    "/models-ui": {
+      "get": {
+        "description": "Serve the model management interface.",
+        "operationId": "models_page_models_ui_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Models Page"
+      }
+    },
+    "/predict": {
+      "get": {
+        "description": "Serve the enhanced single-prediction interface.",
+        "operationId": "predict_page_predict_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Predict Page"
+      }
+    },
+    "/train": {
+      "get": {
+        "description": "Serve the training interface.",
+        "operationId": "training_page_train_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Training Page"
+      }
+    }
+  }
+}

@@ -23,6 +23,8 @@ staging. Python 3.11.5 to 3.13.
 - `make test` runs the test suite. Scoped targets: `make test-api`, `test-config`, `test-utils`,
   `test-data`, `test-models`, `test-training` and `test-cli`.
 - `make test-e2e` runs the Playwright browser tests, which CI does not run.
+- `make openapi` regenerates `apps/api/openapi.json`, the committed spec clients generate SDKs from.
+  Run it with any route or schema change; a unit test fails while it is out of date.
 - `make up` and `make down` start and stop the Docker Compose stack.
   `uv run python apps/api/run_api.py` runs the API without Docker.
 - A single file: `uv run pytest path/to/test_file.py -v`.
