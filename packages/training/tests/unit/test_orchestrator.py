@@ -9,8 +9,10 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pytest
 from img_classifier_config import BaseConfig, DatasetConfig
+from optuna.trial import TrialState
 
 from img_classifier_training import TrainingOrchestrator
+from img_classifier_training.optimizer import OptimizerType, TrialResult
 
 pytestmark = pytest.mark.unit
 
@@ -204,6 +206,38 @@ class TestTrainingOrchestrator:
         metrics = orchestrator._run_optimization()["metrics"]
 
         assert (metrics["accuracy"], metrics["loss"]) == (0.8, 0.3)
+
+    def test_bayesian_optimization_reports_every_trial_to_the_study(self):
+        """The loop gives each trial's result back to the Bayesian study that suggested it."""
+        trials = 3
+        orchestrator = TrainingOrchestrator(
+            self.config,
+            data_loader=self.mock_loader,
+            optimize_hyperparameters=True,
+            optimizer_type=OptimizerType.BAYESIAN,
+            max_trials=trials,
+        )
+
+        def finished_trial(trial_config, trial_number, plot=False):
+            return TrialResult(
+                trial_id=trial_number,
+                hyperparameters={},
+                train_accuracy=0.5,
+                val_accuracy=0.5,
+                test_accuracy=0.5,
+                train_loss=0.5,
+                val_loss=0.5,
+                test_loss=0.5,
+                training_time=1.0,
+                timestamp="2026-12-01T00:00:00",
+            )
+
+        with patch.object(orchestrator, "_run_trial", side_effect=finished_trial):
+            orchestrator._run_optimization()
+
+        assert orchestrator.optimizer is not None
+        states = [trial.state for trial in orchestrator.optimizer.study.trials]
+        assert states == [TrialState.COMPLETE] * trials
 
     @patch("img_classifier_training.orchestrator.ArchitectureFactory")
     @patch("img_classifier_training.orchestrator.Trainer")
