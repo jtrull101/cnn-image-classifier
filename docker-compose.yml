@@ -3,18 +3,52 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+    environment:
+      # Required: nginx lets clients that send their own key skip the sign-in, so the API must
+      # check keys. Compose refuses to start without one.
+      IMG_CLASSIFIER_API_KEY: ${IMG_CLASSIFIER_API_KEY:?Set IMG_CLASSIFIER_API_KEY in .env}
     restart: unless-stopped
     expose:
       - "8000"
 
+  # Signs users in with Keycloak (generic OIDC provider) and tells nginx their roles. See docs/SSO.md.
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
+    environment:
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${IMG_CLASSIFIER_OIDC_ISSUER_URL:?Set IMG_CLASSIFIER_OIDC_ISSUER_URL in .env}
+      OAUTH2_PROXY_CLIENT_ID: ${IMG_CLASSIFIER_OIDC_CLIENT_ID:?Set IMG_CLASSIFIER_OIDC_CLIENT_ID in .env}
+      OAUTH2_PROXY_CLIENT_SECRET: ${IMG_CLASSIFIER_OIDC_CLIENT_SECRET:?Set IMG_CLASSIFIER_OIDC_CLIENT_SECRET in .env}
+      OAUTH2_PROXY_COOKIE_SECRET: ${IMG_CLASSIFIER_OIDC_COOKIE_SECRET:?Set IMG_CLASSIFIER_OIDC_COOKIE_SECRET in .env}
+      OAUTH2_PROXY_REDIRECT_URL: ${IMG_CLASSIFIER_PUBLIC_URL:?Set IMG_CLASSIFIER_PUBLIC_URL in .env}/oauth2/callback
+      # Role names arrive unchanged in this top-level token claim (a Keycloak mapper adds it)
+      OAUTH2_PROXY_OIDC_GROUPS_CLAIM: ${IMG_CLASSIFIER_OIDC_ROLES_CLAIM:-roles}
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      # Access is decided by role, not e-mail domain
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+    expose:
+      - "4180"
+    restart: unless-stopped
+
   nginx:
     image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    environment:
+      IMG_CLASSIFIER_API_KEY: ${IMG_CLASSIFIER_API_KEY:?Set IMG_CLASSIFIER_API_KEY in .env}
+      IMG_CLASSIFIER_USER_ROLE: ${IMG_CLASSIFIER_USER_ROLE:-classifier-user}
+      IMG_CLASSIFIER_CREATOR_ROLE: ${IMG_CLASSIFIER_CREATOR_ROLE:-classifier-creator}
+      NGINX_ENVSUBST_FILTER: ^IMG_CLASSIFIER_
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/templates/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ./nginx/certs:/etc/nginx/certs:ro
     depends_on:
       - api
+      - oauth2-proxy
     restart: unless-stopped

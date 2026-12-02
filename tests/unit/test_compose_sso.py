@@ -1,0 +1,82 @@
+"""docker-compose.yml must put the API behind Keycloak sign-in and never expose it directly."""
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+
+pytestmark = pytest.mark.unit
+
+_COMPOSE = Path(__file__).parents[2] / "docker-compose.yml"
+_PINNED_IMAGE = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
+_REQUIRED_VALUE = re.compile(r"^\$\{(\w+):\?.+\}$")
+
+
+def _services() -> dict[str, dict[str, Any]]:
+    """Parse the compose file, which is YAML read once at the boundary."""
+    return yaml.safe_load(_COMPOSE.read_text(encoding="utf-8"))["services"]
+
+
+def test_edge_services_exist() -> None:
+    """The stack holds the API, nginx and oauth2-proxy."""
+    assert sorted(_services()) == ["api", "nginx", "oauth2-proxy"]
+
+
+@pytest.mark.parametrize("service", ["nginx", "oauth2-proxy"])
+def test_third_party_images_are_pinned_by_tag_and_digest(service: str) -> None:
+    """A moving tag would change the sign-in layer without a reviewed commit."""
+    assert _PINNED_IMAGE.match(_services()[service]["image"])
+
+
+def test_only_nginx_publishes_ports() -> None:
+    """The API and oauth2-proxy are reachable through nginx alone."""
+    published = {name: "ports" in service for name, service in _services().items()}
+
+    assert published == {"api": False, "nginx": True, "oauth2-proxy": False}
+
+
+@pytest.mark.parametrize(
+    ("service", "variable"),
+    [
+        ("api", "IMG_CLASSIFIER_API_KEY"),
+        ("nginx", "IMG_CLASSIFIER_API_KEY"),
+        ("oauth2-proxy", "OAUTH2_PROXY_CLIENT_SECRET"),
+        ("oauth2-proxy", "OAUTH2_PROXY_COOKIE_SECRET"),
+        ("oauth2-proxy", "OAUTH2_PROXY_CLIENT_ID"),
+        ("oauth2-proxy", "OAUTH2_PROXY_OIDC_ISSUER_URL"),
+    ],
+)
+def test_secrets_and_identity_settings_must_be_provided(service: str, variable: str) -> None:
+    """Compose fails to start without them instead of running with auth off or a blank secret."""
+    assert _REQUIRED_VALUE.match(str(_services()[service]["environment"][variable]))
+
+
+def test_nginx_substitutes_only_the_repository_variables() -> None:
+    """Other $variables in the template belong to nginx and must stay as written."""
+    assert _services()["nginx"]["environment"]["NGINX_ENVSUBST_FILTER"] == "^IMG_CLASSIFIER_"
+
+
+def test_nginx_renders_the_template_from_the_repository() -> None:
+    """The nginx config is the template the integration tests run against."""
+    volumes = _services()["nginx"]["volumes"]
+
+    assert (
+        "./nginx/templates/default.conf.template:/etc/nginx/templates/default.conf.template:ro"
+        in volumes
+    )
+
+
+def test_secure_cookie_and_pkce_are_on() -> None:
+    """The session cookie is HTTPS-only and the code exchange uses PKCE."""
+    environment = _services()["oauth2-proxy"]["environment"]
+
+    assert (
+        environment["OAUTH2_PROXY_COOKIE_SECURE"],
+        environment["OAUTH2_PROXY_CODE_CHALLENGE_METHOD"],
+    ) == (
+        "true",
+        "S256",
+    )
