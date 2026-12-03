@@ -36,6 +36,7 @@ from img_classifier_api.auth import require_api_key, require_websocket_api_key
 from img_classifier_api.database import init_db
 from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo
+from img_classifier_api.sse_openapi import install as install_sse_openapi
 from img_classifier_api.websocket_manager import manager as ws_manager
 
 logger = logging.getLogger(__name__)
@@ -305,6 +306,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+install_sse_openapi(app)
 app.add_middleware(CSPMiddleware)
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 

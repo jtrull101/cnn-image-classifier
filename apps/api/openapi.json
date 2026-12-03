@@ -1796,34 +1796,12 @@
           "200": {
             "content": {
               "text/event-stream": {
-                "itemSchema": {
-                  "properties": {
-                    "data": {
-                      "contentMediaType": "application/json",
-                      "contentSchema": {
-                        "$ref": "#/components/schemas/DownloadStatusResponse"
-                      },
-                      "type": "string"
-                    },
-                    "event": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "retry": {
-                      "minimum": 0,
-                      "type": "integer"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
+                "schema": {
+                  "type": "string"
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Server-Sent Events. Each `data:` line is a JSON `DownloadStatusResponse`; the stream ends after a terminal event."
           },
           "401": {
             "content": {
@@ -2938,34 +2916,12 @@
           "200": {
             "content": {
               "text/event-stream": {
-                "itemSchema": {
-                  "properties": {
-                    "data": {
-                      "contentMediaType": "application/json",
-                      "contentSchema": {
-                        "$ref": "#/components/schemas/TrainingStatusResponse"
-                      },
-                      "type": "string"
-                    },
-                    "event": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "retry": {
-                      "minimum": 0,
-                      "type": "integer"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
+                "schema": {
+                  "type": "string"
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Server-Sent Events. Each `data:` line is a JSON `TrainingStatusResponse`; the stream ends after a terminal event."
           },
           "401": {
             "content": {
