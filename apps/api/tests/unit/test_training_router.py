@@ -33,6 +33,12 @@ def clear_jobs() -> Generator[None]:
     training_module.training_jobs.clear()
 
 
+@pytest.fixture(autouse=True)
+def datasets_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Treat each test's temporary directory as a dataset inside the datasets directory."""
+    monkeypatch.setattr(training_module, "datasets_dir", lambda: tmp_path.parent)
+
+
 def _mock_detect_result(dataset_path: str) -> dict:
     """Return a minimal detect() result dict."""
     return {
