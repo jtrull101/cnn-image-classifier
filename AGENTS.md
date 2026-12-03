@@ -22,6 +22,8 @@ staging. Python 3.12 to 3.13.
 - `make check` runs format, lint, type check and tests.
 - `make test` runs the test suite. Scoped targets: `make test-api`, `test-config`, `test-utils`,
   `test-data`, `test-models`, `test-training` and `test-cli`.
+- `make mutation` mutation-tests the guarded API modules (listed in `apps/api/pyproject.toml`) and
+  fails if any mutant goes undetected; CI runs it.
 - `make test-e2e` runs the Playwright browser tests, which CI does not run.
 - `make openapi` regenerates `apps/api/openapi.json`, the committed spec clients generate SDKs from.
   Run it with any route or schema change; a unit test fails while it is out of date.

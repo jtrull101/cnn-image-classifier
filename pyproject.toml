@@ -33,6 +33,7 @@ dev = [
     "pydantic==2.14.4",
     "pydantic-settings==2.16.3",
     "openapi-spec-validator==0.9.0",
+    "mutmut==3.10.0",
 ]
 
 e2e = [
@@ -93,6 +94,7 @@ python_functions = ["test_*"]
 # Marker definitions (also registered in conftest.py)
 norecursedirs = [
     "e2e",
+    "mutants",
     ".git", ".venv", "__pycache__", "*.egg-info",
 ]
 
@@ -223,6 +225,7 @@ exclude = [
     "**/deprecated_*",
     "**/.venv",
     "**/node_modules",
+    "**/mutants",
 ]
 venvPath = "."
 venv = ".venv"

@@ -161,6 +161,16 @@
     "notes": ""
   },
   {
+    "id": "mutation-testing",
+    "title": "Mutation testing of guarded API modules",
+    "status": "done",
+    "plan": "plans/mutation-testing/plan.md",
+    "tests": [
+      "tests/unit/test_check_mutation.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "openapi-spec",
     "title": "Commit the OpenAPI spec for clients to generate SDKs from",
     "status": "done",

@@ -2,8 +2,10 @@
 
 import json
 import logging
+import ssl
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -400,3 +402,171 @@ async def test_an_unconfigured_lookup_fails_without_touching_the_network(
         await fetch_kaggle_credentials(transport=_vault(seen=seen))
 
     assert (caught.value.code, seen) == (_NOT_CONFIGURED, [])
+
+
+@pytest.mark.parametrize(
+    ("env", "message"),
+    [
+        pytest.param(
+            _env(ROLE_ID=_ROLE_ID, TOKEN=None),
+            "An AppRole needs both IMG_CLASSIFIER_OPENBAO_ROLE_ID and "
+            "IMG_CLASSIFIER_OPENBAO_SECRET_ID",
+            id="half-an-approle",
+        ),
+        pytest.param(
+            _env(TOKEN=None),
+            "Set a token or an AppRole: IMG_CLASSIFIER_OPENBAO_TOKEN, or "
+            "IMG_CLASSIFIER_OPENBAO_ROLE_ID and IMG_CLASSIFIER_OPENBAO_SECRET_ID",
+            id="nothing",
+        ),
+    ],
+)
+def test_credential_errors_say_exactly_what_to_set(env: dict[str, str], message: str) -> None:
+    """The message is what the client sees, and is also the exception's text."""
+    with pytest.raises(SecretStoreError) as caught:
+        OpenBaoSettings.from_environment(env)
+
+    assert (caught.value.message, str(caught.value)) == (message, message)
+
+
+def test_a_dot_segment_in_a_path_is_refused() -> None:
+    """``.`` is as unwelcome as ``..``."""
+    with pytest.raises(SecretStoreError):
+        OpenBaoSettings.from_environment(_env(KAGGLE_SECRET_PATH="a/./b"))
+
+
+def test_a_short_timeout_and_a_trailing_slash_are_accepted() -> None:
+    """Any positive timeout works, and the address is normalised."""
+    settings = OpenBaoSettings.from_environment(_env(TIMEOUT_SECONDS="0.5", ADDR=f"{_ADDRESS}/"))
+
+    assert (settings.timeout_seconds, settings.address) == (0.5, _ADDRESS)
+
+
+@pytest.mark.parametrize("ca", [False, True], ids=["system-roots", "private-ca"])
+async def test_the_client_is_configured_defensively(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ca: bool
+) -> None:
+    """Verified TLS (with only the private CA when given), the set timeout and no redirects."""
+    certificate = tmp_path / "ca.pem"
+    certificate.write_text("pem", encoding="utf-8")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    trusted: list[object] = []
+
+    def make_context(cafile: str | None = None) -> ssl.SSLContext:
+        trusted.append(cafile)
+        return context
+
+    built: list[dict[str, object]] = []
+    real = httpx.AsyncClient
+
+    def record(**kwargs: Any) -> httpx.AsyncClient:
+        built.append({k: v for k, v in kwargs.items() if k != "transport"})
+        return real(**kwargs)
+
+    env = _env(TIMEOUT_SECONDS="2.5", CA_CERT=str(certificate) if ca else None)
+    settings = OpenBaoSettings.from_environment(env)
+    monkeypatch.setattr(ssl, "create_default_context", make_context)
+    monkeypatch.setattr(httpx, "AsyncClient", record)
+
+    await fetch_kaggle_credentials(settings, transport=_vault())
+
+    assert built == [
+        {
+            "base_url": _ADDRESS,
+            "verify": context if ca else True,
+            "timeout": 2.5,
+            "follow_redirects": False,
+        }
+    ]
+    assert trusted == ([str(certificate)] if ca else [])
+
+
+@pytest.mark.parametrize(
+    ("transport", "message", "logged"),
+    [
+        pytest.param(
+            _vault(login=lambda _: httpx.Response(403)),
+            "OpenBao rejected the AppRole login (HTTP 403); "
+            "check the token or AppRole and its policy",
+            "OpenBao AppRole login failed with HTTP 403",
+            id="login-rejected",
+        ),
+        pytest.param(
+            _vault(login=lambda _: httpx.Response(200, json={})),
+            "OpenBao's AppRole login gave no usable token",
+            None,
+            id="login-without-token",
+        ),
+        pytest.param(
+            _vault(read=lambda _: httpx.Response(404)),
+            "OpenBao has no secret at the configured path (secret read, HTTP 404)",
+            "OpenBao secret read failed with HTTP 404",
+            id="no-secret",
+        ),
+        pytest.param(
+            _vault(read=lambda _: httpx.Response(503)),
+            "OpenBao is unavailable for the secret read (HTTP 503); it may be sealed or overloaded",
+            "OpenBao secret read failed with HTTP 503",
+            id="sealed",
+        ),
+        pytest.param(
+            _vault(read=lambda _: httpx.Response(200, json={})),
+            "The OpenBao secret 'img-classifier/kaggle' must hold non-empty 'username' and 'key'",
+            None,
+            id="incomplete-secret",
+        ),
+    ],
+)
+async def test_each_failure_is_explained_and_logged(
+    transport: httpx.MockTransport,
+    message: str,
+    logged: str | None,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The client message and the operator's log line name the failing step."""
+    with pytest.raises(SecretStoreError) as caught:
+        await fetch_kaggle_credentials(
+            OpenBaoSettings.from_environment(_approle_env()), transport=transport
+        )
+
+    ours = [r.getMessage() for r in caplog.records if r.name == "img_classifier_api.openbao"]
+    assert (caught.value.message, ours) == (message, [logged] if logged else [])
+
+
+async def test_a_login_without_a_token_is_an_auth_failure() -> None:
+    """A 200 login with no token is still an authentication problem."""
+    transport = _vault(login=lambda _: httpx.Response(200, json={}))
+
+    with pytest.raises(SecretStoreError) as caught:
+        await fetch_kaggle_credentials(
+            OpenBaoSettings.from_environment(_approle_env()), transport=transport
+        )
+
+    assert caught.value.code == _AUTH_FAILED
+
+
+async def test_an_unreachable_server_is_explained_by_error_type(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Only the failure's type is reported, never its text."""
+
+    def fail(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(_TOKEN)
+
+    with pytest.raises(SecretStoreError) as caught:
+        await fetch_kaggle_credentials(
+            OpenBaoSettings.from_environment(_env()), transport=httpx.MockTransport(fail)
+        )
+
+    ours = [r.getMessage() for r in caplog.records if r.name == "img_classifier_api.openbao"]
+    assert (caught.value.message, ours) == (
+        "Could not reach OpenBao (ConnectError); check its address, TLS and network",
+        ["OpenBao unreachable: ConnectError"],
+    )
+
+
+def test_only_slashes_are_trimmed_from_the_address() -> None:
+    """A path prefix keeps its last letters."""
+    settings = OpenBaoSettings.from_environment(_env(ADDR=f"{_ADDRESS}/proxyX//"))
+
+    assert settings.address == f"{_ADDRESS}/proxyX"

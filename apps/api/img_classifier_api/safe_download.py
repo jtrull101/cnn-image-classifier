@@ -25,6 +25,11 @@ _MAX_REDIRECTS = 5
 _IO_TIMEOUT_SECONDS = 30.0
 _HTTPS_PORT = 443
 _AUTHORIZATION = "authorization"
+_ENCODING = "ascii"
+_METHOD = "GET"
+_HOST_HEADER = "Host"
+_LOCATION_HEADER = "Location"
+_LENGTH_HEADER = "Content-Length"
 # IPv6 ranges that carry an IPv4 address inside them, which could be an internal one.
 _EMBEDDED_IPV4_NETWORKS = (
     ipaddress.ip_network("64:ff9b::/96"),
@@ -179,7 +184,7 @@ def _fetch(
 ) -> str | None:
     """Request one hop: return the redirect target, or save the body and return None."""
     address = _checked_address(url, net)
-    host = url.raw_host.decode("ascii")
+    host = url.raw_host.decode(_ENCODING)
     # Environment proxies are ignored: a proxy would resolve the name again, unchecked.
     with (
         httpx.Client(
@@ -190,14 +195,14 @@ def _fetch(
             transport=net.transport,
         ) as client,
         client.stream(
-            "GET",
+            _METHOD,
             url.copy_with(host=address),
-            headers={**headers, "Host": url.netloc.decode("ascii")},
+            headers={**headers, _HOST_HEADER: url.netloc.decode(_ENCODING)},
             extensions={"sni_hostname": host},
         ) as response,
     ):
         if response.has_redirect_location:
-            return response.headers["Location"]
+            return response.headers[_LOCATION_HEADER]
         response.raise_for_status()
         _save(response, destination, limits, net, deadline)
     return None
@@ -212,11 +217,10 @@ def _save(
 ) -> None:
     """Write the body, giving up (and removing the partial file) past either limit."""
     too_large = DownloadRefused(f"The download exceeds the size limit of {limits.max_bytes} bytes")
-    declared = response.headers.get("Content-Length", "")
-    if declared.isdigit() and int(declared) > limits.max_bytes:
+    declared = response.headers.get(_LENGTH_HEADER)
+    if declared is not None and declared.isdigit() and int(declared) > limits.max_bytes:
         raise too_large
     received = 0
-    complete = False
     try:
         with open(destination, "wb") as handle:
             # No chunk size: data is checked as it arrives, even when a server trickles it.
@@ -229,7 +233,6 @@ def _save(
                         f"The download exceeds the time limit of {limits.max_seconds:g} seconds"
                     )
                 handle.write(chunk)
-        complete = True
-    finally:
-        if not complete:
-            destination.unlink(missing_ok=True)
+    except BaseException:
+        destination.unlink(missing_ok=True)
+        raise

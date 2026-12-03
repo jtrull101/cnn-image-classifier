@@ -10,5 +10,6 @@
 **/dist
 **/*.egg-info
 **/htmlcov
+**/mutants
 **/.coverage*
 logs

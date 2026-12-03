@@ -13,17 +13,16 @@ from fastapi import FastAPI
 
 _EVENT_STREAM = "text/event-stream"
 _COMPONENT_PREFIX = "#/components/schemas/"
+_REFERENCE_KEY = "$ref"
 
 
 def _payload_name(item_schema: dict[str, Any]) -> str | None:
     """The component name of the JSON each ``data:`` line holds, if the route declared one."""
     content_schema = item_schema.get("properties", {}).get("data", {}).get("contentSchema", {})
-    reference = content_schema.get("$ref", "")
-    return (
-        reference.removeprefix(_COMPONENT_PREFIX)
-        if reference.startswith(_COMPONENT_PREFIX)
-        else None
-    )
+    reference = content_schema.get(_REFERENCE_KEY)
+    if reference is None or not reference.startswith(_COMPONENT_PREFIX):
+        return None
+    return reference.removeprefix(_COMPONENT_PREFIX)
 
 
 def _describe(payload: str | None) -> str:

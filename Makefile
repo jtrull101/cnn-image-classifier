@@ -135,6 +135,11 @@ install-hooks: ## Install Git pre-commit hooks
 	@$(INSTALL_HOOKS_CMD)
 
 # Run all pre-commit checks (format check, lint, typecheck, tests)
+mutation: ## Mutation-test the API's guarded modules; fails if any mutant goes undetected
+	cd apps/api && uv run mutmut run
+	cd apps/api && uv run mutmut export-cicd-stats
+	uv run python scripts/check_mutation.py
+
 check: test-image ## Format, lint, type check and test
 	@$(PRE_COMMIT_CMD)
 
