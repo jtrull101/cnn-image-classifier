@@ -10,7 +10,7 @@ Downloaded archives (ZIP) are automatically extracted.
 import asyncio
 import base64
 import logging
-import os
+import re
 import shutil
 import uuid
 import zipfile
@@ -20,11 +20,12 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, Field
 
+from img_classifier_api.dataset_paths import confine
+from img_classifier_api.dataset_paths import datasets_dir as _datasets_dir
 from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.openbao import (
     KaggleCredentials,
@@ -32,9 +33,12 @@ from img_classifier_api.openbao import (
     SecretStoreErrorCode,
     fetch_kaggle_credentials,
 )
+from img_classifier_api.safe_download import DownloadRefused, download, parse_download_url
 from img_classifier_api.schemas import ErrorDetail, MessageResponse, error_response
 
 logger = logging.getLogger(__name__)
+
+_KAGGLE_DATASET = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 router = APIRouter()
 
@@ -56,37 +60,22 @@ class DownloadJobStatus(StrEnum):
 # ---------------------------------------------------------------------------
 
 
-def _datasets_dir() -> Path:
-    """Return the directory where datasets are stored.
-
-    Respects ``IMG_CLASSIFIER_WORKING_DIR`` env var; defaults to a user-local
-    directory.
-    """
-    env_dir = os.environ.get("IMG_CLASSIFIER_WORKING_DIR", "").strip()
-    if env_dir:
-        return Path(env_dir) / "datasets"
-    return Path.home() / ".local" / "share" / "img_classifier" / "datasets"
-
-
 def _safe_dataset_path(datasets_dir: Path, dataset_name: str) -> Path:
     """Resolve dataset path and verify it is inside datasets_dir (path traversal guard)."""
-    candidate = (datasets_dir / dataset_name).resolve()
-    try:
-        candidate.relative_to(datasets_dir.resolve())
-    except ValueError as exc:
-        raise HTTPException(400, "Invalid dataset name") from exc
+    candidate = confine(datasets_dir, dataset_name)
+    if candidate is None:
+        raise HTTPException(400, "Invalid dataset name")
     return candidate
 
 
+def _url_filename(url: str) -> str:
+    """The last segment of the download URL, used as the local file name."""
+    return url.rstrip("/").split("/")[-1]
+
+
 def _download_file(url: str, destination: Path, headers: dict[str, str]) -> None:
-    """Download a file from *url* to *destination* (run in a thread)."""
-    with (
-        httpx.Client(follow_redirects=True, timeout=300.0) as client,
-        client.stream("GET", url, headers=headers) as response,
-    ):
-        response.raise_for_status()
-        with open(destination, "wb") as fh:
-            fh.writelines(response.iter_bytes(chunk_size=8192))
+    """Download a file from a public HTTPS *url* to *destination* (run in a thread)."""
+    download(url, destination, headers)
 
 
 def _extract_zip(zip_path: Path, extract_to: Path) -> None:
@@ -244,13 +233,21 @@ async def download_dataset_from_url(
     request: DownloadUrlRequest,
     background_tasks: BackgroundTasks,
 ) -> DownloadJobResponse:
-    """Queue a dataset download from any HTTP/HTTPS URL.
+    """Queue a dataset download from a public HTTPS URL.
 
     Supports GitHub release assets and any publicly accessible direct link.
     Pass an ``authorization`` value to handle authenticated endpoints
     (e.g. ``'Bearer <token>'``).  ZIP archives are extracted automatically
     when *extract* is ``true``.
     """
+    try:
+        parse_download_url(request.url)
+    except DownloadRefused as error:
+        raise HTTPException(400, str(error)) from None
+    datasets_dir = _datasets_dir()
+    _safe_dataset_path(datasets_dir, _url_filename(request.url))
+    _safe_dataset_path(datasets_dir, _dataset_name_from_url(request.url, request.name))
+
     job_id = str(uuid.uuid4())
     created_at = datetime.now()
     download_jobs[job_id] = {
@@ -290,8 +287,12 @@ async def download_dataset_from_kaggle(
     with Basic auth against
     ``https://www.kaggle.com/api/v1/datasets/download/<owner>/<dataset>``.
     """
-    if "/" not in request.dataset:
+    if not _KAGGLE_DATASET.fullmatch(request.dataset):
         raise HTTPException(400, "dataset must be in the format 'owner/dataset-name'")
+    slug = request.dataset.split("/", 1)[1]
+    datasets_dir = _datasets_dir()
+    _safe_dataset_path(datasets_dir, slug)
+    _safe_dataset_path(datasets_dir, request.name or slug)
     try:
         credentials = await fetch_kaggle_credentials()
     except SecretStoreError as error:
@@ -403,7 +404,7 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
         if request.authorization:
             headers["Authorization"] = request.authorization
 
-        url_filename = request.url.rstrip("/").split("/")[-1]
+        url_filename = _url_filename(request.url)
         dataset_name = _dataset_name_from_url(request.url, request.name)
         download_path = datasets_dir / url_filename
 

@@ -16,6 +16,7 @@ from img_classifier_config import ArchitectureComplexity, DatasetDetector
 from img_classifier_training import HyperparameterSpace, OptimizerType, TrainingOrchestrator
 from pydantic import BaseModel, ConfigDict, Field
 
+from img_classifier_api.dataset_paths import confine, datasets_dir
 from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.schemas import ErrorDetail, MessageResponse, error_response
 
@@ -229,6 +230,14 @@ def record_epoch(job_id: str, epoch_index: int, logs: Mapping[str, float]) -> No
     publish_training_status(job_id)
 
 
+def _confined_dataset_path(value: str) -> Path:
+    """The resolved dataset path, or a 403 when it is not inside the datasets directory."""
+    path = confine(datasets_dir(), value)
+    if path is None:
+        raise HTTPException(403, "dataset_path must be inside the datasets directory")
+    return path
+
+
 @router.post("/training/dataset-info", response_model=DatasetInfoResponse)
 async def get_dataset_info(request: DatasetInfoRequest) -> DatasetInfoResponse:
     """
@@ -246,7 +255,7 @@ async def get_dataset_info(request: DatasetInfoRequest) -> DatasetInfoResponse:
     Raises:
         HTTPException: 404 if dataset not found, 400 if invalid
     """
-    dataset_path = Path(request.dataset_path)
+    dataset_path = _confined_dataset_path(request.dataset_path)
 
     if not dataset_path.exists():
         raise HTTPException(404, f"Dataset path not found: {request.dataset_path}")
@@ -294,10 +303,12 @@ async def start_training_job(
     Raises:
         HTTPException: 404 if dataset not found, 400 if invalid parameters
     """
-    dataset_path = Path(request.dataset_path)
+    dataset_path = _confined_dataset_path(request.dataset_path)
 
     if not dataset_path.exists():
         raise HTTPException(404, f"Dataset path not found: {request.dataset_path}")
+    # The job must train on the checked path, not re-read what the client sent.
+    request = request.model_copy(update={"dataset_path": str(dataset_path)})
 
     # Generate job ID
     job_id = str(uuid.uuid4())

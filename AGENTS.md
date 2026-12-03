@@ -62,6 +62,8 @@ staging. Python 3.12 to 3.13.
   job's status as Server-Sent Events: the current state, each change, then a terminal event
   (completed, failed, or for training also cancelled). They need the same `X-API-Key` and answer 404
   for an unknown job. Clients should use them instead of polling the status routes.
+- Client-supplied dataset paths and names must stay inside the datasets directory
+  (`dataset_paths.confine`), and client-supplied URLs are fetched only through `safe_download`.
 - Model files are found in `IMG_CLASSIFIER_MODEL_DIR` or `~/.local/share/img_classifier/models/`.
 
 ## Configuration and Security

@@ -1,0 +1,32 @@
+"""Where datasets live, and the guard that keeps client-supplied paths and names inside it."""
+
+import os
+from pathlib import Path
+
+
+def datasets_dir() -> Path:
+    """Return the directory where datasets are stored.
+
+    Respects ``IMG_CLASSIFIER_WORKING_DIR`` env var; defaults to a user-local
+    directory.
+    """
+    env_dir = os.environ.get("IMG_CLASSIFIER_WORKING_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir) / "datasets"
+    return Path.home() / ".local" / "share" / "img_classifier" / "datasets"
+
+
+def confine(root: Path, value: str) -> Path | None:
+    """Resolve ``value`` (absolute, or relative to ``root``) if it lies strictly inside ``root``.
+
+    Symlinks and ``..`` are resolved first, so neither can be used to step outside. Returns
+    None for anything outside, for ``root`` itself, and for a value that is not a valid path.
+    """
+    try:
+        resolved_root = root.resolve()
+        candidate = (resolved_root / value).resolve()
+    except (OSError, ValueError):
+        return None
+    if candidate == resolved_root or not candidate.is_relative_to(resolved_root):
+        return None
+    return candidate

@@ -1701,7 +1701,7 @@
     },
     "/api/datasets/download/url": {
       "post": {
-        "description": "Queue a dataset download from any HTTP/HTTPS URL.\n\nSupports GitHub release assets and any publicly accessible direct link.\nPass an ``authorization`` value to handle authenticated endpoints\n(e.g. ``'Bearer <token>'``).  ZIP archives are extracted automatically\nwhen *extract* is ``true``.",
+        "description": "Queue a dataset download from a public HTTPS URL.\n\nSupports GitHub release assets and any publicly accessible direct link.\nPass an ``authorization`` value to handle authenticated endpoints\n(e.g. ``'Bearer <token>'``).  ZIP archives are extracted automatically\nwhen *extract* is ``true``.",
         "operationId": "download_dataset_from_url_api_datasets_download_url_post",
         "requestBody": {
           "content": {
