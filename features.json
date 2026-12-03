@@ -126,6 +126,19 @@
     "notes": "The web UI sends no key on any request, so it only works with authentication off."
   },
   {
+    "id": "job-events-sse",
+    "title": "Job events over Server-Sent Events",
+    "status": "done",
+    "plan": "plans/job-events-sse/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_job_events.py",
+      "apps/api/tests/unit/test_job_event_endpoints.py",
+      "apps/api/tests/unit/test_openapi_spec.py",
+      "packages/training/tests/unit/test_epoch_progress.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "keycloak-sso",
     "title": "Keycloak sign-in and role-gated model creation",
     "status": "in_progress",

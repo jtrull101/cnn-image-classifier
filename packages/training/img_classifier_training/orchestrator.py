@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 
@@ -67,6 +68,7 @@ class TrainingOrchestrator:
         optimizer_type: OptimizerType = OptimizerType.RANDOM,
         search_space: HyperparameterSpace | None = None,
         max_trials: int = 20,
+        on_epoch: Callable[[int, Mapping[str, float]], None] | None = None,
     ):
         """Initialize the orchestrator.
 
@@ -77,7 +79,10 @@ class TrainingOrchestrator:
             optimizer_type: Type of optimizer ('grid', 'random', 'bayesian')
             search_space: Hyperparameter search space
             max_trials: Maximum number of optimization trials
+            on_epoch: Optional function told about each epoch of a single, unoptimised run.
+                Optimisation runs many short trials, so they do not report.
         """
+        self.on_epoch = on_epoch
         self.config = config
         self.data_loader = data_loader or ImageDataLoader(config)
         self.optimize_hyperparameters = optimize_hyperparameters
@@ -181,7 +186,7 @@ class TrainingOrchestrator:
         model.compile()
 
         # Create trainer and run
-        trainer = Trainer(self.config, model, self.data_loader)
+        trainer = Trainer(self.config, model, self.data_loader, on_epoch=self.on_epoch)
         acc, loss = trainer.run(plot=plot, force_save=True)
 
         self.best_model = model

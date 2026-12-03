@@ -1,6 +1,6 @@
 """Training pipeline package for image classification."""
 
-from img_classifier_training.callbacks import AccuracyThresholdCallback
+from img_classifier_training.callbacks import AccuracyThresholdCallback, EpochProgressCallback
 from img_classifier_training.optimizer import (
     BayesianOptimizer,
     GridSearchOptimizer,
@@ -17,6 +17,7 @@ from img_classifier_training.trainer import Trainer
 __all__ = [
     "AccuracyThresholdCallback",
     "BayesianOptimizer",
+    "EpochProgressCallback",
     "GridSearchOptimizer",
     "HyperparameterOptimizer",
     "HyperparameterSpace",

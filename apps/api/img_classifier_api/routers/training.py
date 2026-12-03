@@ -4,17 +4,20 @@ import asyncio
 import logging
 import os
 import uuid
+from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi.sse import EventSourceResponse
 from img_classifier_config import ArchitectureComplexity, DatasetDetector
 from img_classifier_training import HyperparameterSpace, OptimizerType, TrainingOrchestrator
 from pydantic import BaseModel, ConfigDict, Field
 
-from img_classifier_api.schemas import MessageResponse
+from img_classifier_api.job_events import JobEventHub, stream_job_events
+from img_classifier_api.schemas import ErrorDetail, MessageResponse, error_response
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +29,7 @@ class JobStatus(StrEnum):
     RUNNING = "running"
     COMPLETED = "completed"
     FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 def _training_working_dir() -> Path:
@@ -172,6 +176,58 @@ router = APIRouter()
 # Future improvement: persist to the SQLite database used by the predictions router.
 training_jobs: dict[str, dict[str, Any]] = {}
 
+# Open event streams, woken whenever a job's status changes.
+training_events: JobEventHub[TrainingStatusResponse] = JobEventHub()
+
+_TERMINAL_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED})
+# A running job is never reported as 100 % until it has completed.
+_RUNNING_PROGRESS_CAP = 99.0
+_PERCENT = 100.0
+
+
+def _status_response(job: Mapping[str, Any]) -> TrainingStatusResponse:
+    """Build the public status of a stored job."""
+    return TrainingStatusResponse(
+        job_id=job["job_id"],
+        status=job["status"],
+        progress=job["progress"],
+        current_epoch=job["current_epoch"],
+        total_epochs=job["total_epochs"],
+        current_metrics=job["current_metrics"],
+        final_results=job["final_results"],
+        error=job["error"],
+        created_at=job["created_at"],
+        started_at=job["started_at"],
+        completed_at=job["completed_at"],
+    )
+
+
+def publish_training_status(job_id: str) -> None:
+    """Send the job's current status to every open event stream; a removed job sends nothing."""
+    job = training_jobs.get(job_id)
+    if job is not None:
+        training_events.publish(job_id, _status_response(job))
+
+
+def record_epoch(job_id: str, epoch_index: int, logs: Mapping[str, float]) -> None:
+    """Record the scores of a finished epoch (0-based, as Keras counts) and announce them."""
+    job = training_jobs.get(job_id)
+    if job is None:
+        return
+    current = epoch_index + 1
+    job["current_epoch"] = current
+    total = job["total_epochs"]
+    if total:
+        job["progress"] = min(current / total * _PERCENT, _RUNNING_PROGRESS_CAP)
+    job["current_metrics"] = TrainingMetrics(
+        epoch=current,
+        loss=logs.get("loss"),
+        accuracy=logs.get("accuracy"),
+        val_loss=logs.get("val_loss"),
+        val_accuracy=logs.get("val_accuracy"),
+    )
+    publish_training_status(job_id)
+
 
 @router.post("/training/dataset-info", response_model=DatasetInfoResponse)
 async def get_dataset_info(request: DatasetInfoRequest) -> DatasetInfoResponse:
@@ -274,7 +330,11 @@ async def start_training_job(
     )
 
 
-@router.get("/training/status/{job_id}", response_model=TrainingStatusResponse)
+@router.get(
+    "/training/status/{job_id}",
+    response_model=TrainingStatusResponse,
+    responses={404: {"model": ErrorDetail, "description": "Unknown training job"}},
+)
 async def get_training_status(job_id: str) -> TrainingStatusResponse:
     """
     Get status of a training job.
@@ -291,21 +351,7 @@ async def get_training_status(job_id: str) -> TrainingStatusResponse:
     if job_id not in training_jobs:
         raise HTTPException(404, f"Training job not found: {job_id}")
 
-    job = training_jobs[job_id]
-
-    return TrainingStatusResponse(
-        job_id=job["job_id"],
-        status=job["status"],
-        progress=job["progress"],
-        current_epoch=job["current_epoch"],
-        total_epochs=job["total_epochs"],
-        current_metrics=job["current_metrics"],
-        final_results=job["final_results"],
-        error=job["error"],
-        created_at=job["created_at"],
-        started_at=job["started_at"],
-        completed_at=job["completed_at"],
-    )
+    return _status_response(training_jobs[job_id])
 
 
 @router.get("/training/jobs", response_model=TrainingJobsListResponse)
@@ -325,27 +371,53 @@ async def list_training_jobs(limit: int = 50, skip: int = 0) -> TrainingJobsList
     paginated_jobs = jobs_list[skip : skip + limit]
 
     return TrainingJobsListResponse(
-        jobs=[
-            TrainingStatusResponse(
-                job_id=job["job_id"],
-                status=job["status"],
-                progress=job["progress"],
-                current_epoch=job["current_epoch"],
-                total_epochs=job["total_epochs"],
-                current_metrics=job["current_metrics"],
-                final_results=job["final_results"],
-                error=job["error"],
-                created_at=job["created_at"],
-                started_at=job["started_at"],
-                completed_at=job["completed_at"],
-            )
-            for job in paginated_jobs
-        ],
+        jobs=[_status_response(job) for job in paginated_jobs],
         total=len(jobs_list),
     )
 
 
-@router.delete("/training/jobs/{job_id}", response_model=MessageResponse)
+def _require_training_job(job_id: str) -> str:
+    """Dependency: the job id, or a 404 before any stream starts."""
+    if job_id not in training_jobs:
+        raise HTTPException(404, f"Training job not found: {job_id}")
+    return job_id
+
+
+@router.get(
+    "/training/jobs/{job_id}/events",
+    response_class=EventSourceResponse,
+    responses={
+        401: error_response("Missing or invalid API key"),
+        404: error_response("Unknown training job"),
+    },
+)
+async def stream_training_events(
+    job_id: str = Depends(_require_training_job),
+) -> AsyncIterator[TrainingStatusResponse]:
+    """
+    Stream a training job's status as Server-Sent Events.
+
+    The first event is the job's current status, each later event is a change, and the stream
+    ends after a terminal one (completed, failed or cancelled). Every event is a
+    ``TrainingStatusResponse``. Use GET /training/status/{job_id} for a single read.
+    """
+
+    def snapshot() -> TrainingStatusResponse | None:
+        job = training_jobs.get(job_id)
+        return None if job is None else _status_response(job)
+
+    def is_terminal(event: TrainingStatusResponse) -> bool:
+        return event.status in _TERMINAL_STATUSES
+
+    async for event in stream_job_events(training_events, job_id, snapshot, is_terminal):
+        yield event
+
+
+@router.delete(
+    "/training/jobs/{job_id}",
+    response_model=MessageResponse,
+    responses={404: {"model": ErrorDetail, "description": "Unknown training job"}},
+)
 async def cancel_training_job(job_id: str) -> MessageResponse:
     """
     Cancel a training job.
@@ -365,6 +437,9 @@ async def cancel_training_job(job_id: str) -> MessageResponse:
     if job_id not in training_jobs:
         raise HTTPException(404, f"Training job not found: {job_id}")
 
+    training_jobs[job_id]["status"] = JobStatus.CANCELLED
+    training_jobs[job_id]["completed_at"] = datetime.now()
+    publish_training_status(job_id)
     del training_jobs[job_id]
     return MessageResponse(message="Training job cancelled successfully")
 
@@ -384,6 +459,20 @@ def _final_results(metrics: dict[str, float], model_path: Path | None) -> Traini
     )
 
 
+def _epoch_reporter(job_id: str) -> Callable[[int, Mapping[str, float]], None]:
+    """Return an epoch callback that is safe to call from the training thread.
+
+    Keras reports epochs from a worker thread, while job state and event streams live on the
+    event loop, so each report is handed to the loop instead of touching them directly.
+    """
+    loop = asyncio.get_running_loop()
+
+    def report(epoch_index: int, logs: Mapping[str, float]) -> None:
+        loop.call_soon_threadsafe(record_epoch, job_id, epoch_index, dict(logs))
+
+    return report
+
+
 async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
     """
     Background task to run training job.
@@ -396,6 +485,7 @@ async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
         # Update status to running
         training_jobs[job_id]["status"] = JobStatus.RUNNING
         training_jobs[job_id]["started_at"] = datetime.now()
+        publish_training_status(job_id)
 
         dataset_path = Path(request.dataset_path)
 
@@ -452,9 +542,9 @@ async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
             optimizer_type=request.optimizer_type,
             search_space=search_space,
             max_trials=request.max_trials,
+            on_epoch=None if request.optimize_hyperparameters else _epoch_reporter(job_id),
         )
 
-        # Run training (simplified - in production, you'd add callbacks for progress)
         results = await asyncio.to_thread(orchestrator.run, plot=False)
 
         # Update job with results
@@ -464,6 +554,7 @@ async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
         training_jobs[job_id]["final_results"] = _final_results(
             results["metrics"], results["model_path"]
         )
+        publish_training_status(job_id)
 
     except Exception as e:
         # Update job with error
@@ -471,3 +562,4 @@ async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
         training_jobs[job_id]["status"] = JobStatus.FAILED
         training_jobs[job_id]["error"] = str(e)
         training_jobs[job_id]["completed_at"] = datetime.now()
+        publish_training_status(job_id)

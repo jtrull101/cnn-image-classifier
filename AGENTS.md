@@ -58,6 +58,10 @@ staging. Python 3.12 to 3.13.
 - `/health` needs no authentication.
 - `/ws` is the WebSocket for real-time training progress. It needs the same `X-API-Key` header and
   closes the connection with code 1008 without it.
+- `GET /api/training/jobs/{job_id}/events` and `GET /api/datasets/download/{job_id}/events` stream a
+  job's status as Server-Sent Events: the current state, each change, then a terminal event
+  (completed, failed, or for training also cancelled). They need the same `X-API-Key` and answer 404
+  for an unknown job. Clients should use them instead of polling the status routes.
 - Model files are found in `IMG_CLASSIFIER_MODEL_DIR` or `~/.local/share/img_classifier/models/`.
 
 ## Configuration and Security
