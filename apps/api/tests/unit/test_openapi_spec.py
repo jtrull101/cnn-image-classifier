@@ -108,3 +108,48 @@ def test_training_scores_are_nullable_numbers(schema_name: str, not_scores: set[
 def test_training_schemas_reject_unknown_keys(schema_name: str) -> None:
     """The schemas are closed, so they describe exactly what the API sends."""
     assert _schemas()[schema_name]["additionalProperties"] is False
+
+
+_EVENT_PATHS = [
+    ("/api/training/jobs/{job_id}/events", "TrainingStatusResponse"),
+    ("/api/datasets/download/{job_id}/events", "DownloadStatusResponse"),
+]
+
+
+@pytest.mark.parametrize(("path", "payload"), _EVENT_PATHS)
+def test_event_streams_declare_their_event_payload(path: str, payload: str) -> None:
+    """Clients can generate a typed event from the spec: an SSE item whose data is the status."""
+    content = app.openapi()["paths"][path]["get"]["responses"]["200"]["content"]
+
+    item = content["text/event-stream"]["itemSchema"]["properties"]["data"]
+
+    assert item["contentSchema"] == {"$ref": f"#/components/schemas/{payload}"}
+
+
+@pytest.mark.parametrize(("path", "payload"), _EVENT_PATHS)
+@pytest.mark.parametrize("code", ["401", "404"])
+def test_event_streams_declare_their_error_responses(path: str, payload: str, code: str) -> None:
+    """The auth and unknown-job answers are in the spec as typed JSON bodies."""
+    response = app.openapi()["paths"][path]["get"]["responses"][code]
+
+    assert response["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ErrorDetail"
+    }
+
+
+def test_training_status_has_a_cancelled_state() -> None:
+    """Deleting a job is announced as a terminal `cancelled` event, so clients must know it."""
+    assert "cancelled" in _schemas()["JobStatus"]["enum"]
+
+
+def test_only_training_jobs_can_be_cancelled() -> None:
+    """Both job kinds end in completed or failed; only training also ends in cancelled."""
+    schemas = _schemas()
+
+    assert (
+        sorted(schemas["JobStatus"]["enum"]),
+        sorted(schemas["DownloadJobStatus"]["enum"]),
+    ) == (
+        ["cancelled", "completed", "failed", "queued", "running"],
+        ["completed", "failed", "queued", "running"],
+    )

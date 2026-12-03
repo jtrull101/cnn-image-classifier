@@ -40,8 +40,15 @@ def test_training_job_completes_and_reports_the_saved_model(
         {
             "job_id": job_id,
             "status": JobStatus.QUEUED,
-            "created_at": datetime.now(UTC),
+            "progress": 0.0,
+            "current_epoch": None,
+            "total_epochs": 1,
+            "current_metrics": None,
+            "final_results": None,
             "error": None,
+            "created_at": datetime.now(UTC),
+            "started_at": None,
+            "completed_at": None,
         },
     )
     request = TrainingJobRequest(
@@ -61,3 +68,7 @@ def test_training_job_completes_and_reports_the_saved_model(
     results = job["final_results"]
     assert results.test_accuracy == results.accuracy
     assert results.loss is not None and results.loss > 0
+    # The epoch reached the job from Keras's training thread, through the event loop.
+    assert job["current_epoch"] == 1
+    assert job["current_metrics"].epoch == 1
+    assert job["current_metrics"].val_accuracy is not None
