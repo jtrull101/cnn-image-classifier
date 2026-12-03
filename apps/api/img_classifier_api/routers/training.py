@@ -5,7 +5,7 @@ import logging
 import os
 import uuid
 from collections.abc import AsyncIterator, Callable, Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal
@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from img_classifier_api.dataset_paths import confine, datasets_dir
 from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.schemas import ErrorDetail, MessageResponse, error_response
+from img_classifier_api.timestamps import UtcDatetime
 
 logger = logging.getLogger(__name__)
 
@@ -109,7 +110,7 @@ class TrainingJobResponse(BaseModel):
     job_id: str
     status: JobStatus
     message: str
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class TrainingMetrics(BaseModel):
@@ -158,9 +159,9 @@ class TrainingStatusResponse(BaseModel):
     current_metrics: TrainingMetrics | None
     final_results: TrainingResults | None
     error: str | None
-    created_at: datetime
-    started_at: datetime | None
-    completed_at: datetime | None
+    created_at: UtcDatetime
+    started_at: UtcDatetime | None
+    completed_at: UtcDatetime | None
 
 
 class TrainingJobsListResponse(BaseModel):
@@ -312,7 +313,7 @@ async def start_training_job(
 
     # Generate job ID
     job_id = str(uuid.uuid4())
-    created_at = datetime.now()
+    created_at = datetime.now(UTC)
 
     # Initialize job status
     training_jobs[job_id] = {
@@ -449,7 +450,7 @@ async def cancel_training_job(job_id: str) -> MessageResponse:
         raise HTTPException(404, f"Training job not found: {job_id}")
 
     training_jobs[job_id]["status"] = JobStatus.CANCELLED
-    training_jobs[job_id]["completed_at"] = datetime.now()
+    training_jobs[job_id]["completed_at"] = datetime.now(UTC)
     publish_training_status(job_id)
     del training_jobs[job_id]
     return MessageResponse(message="Training job cancelled successfully")
@@ -495,7 +496,7 @@ async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
     try:
         # Update status to running
         training_jobs[job_id]["status"] = JobStatus.RUNNING
-        training_jobs[job_id]["started_at"] = datetime.now()
+        training_jobs[job_id]["started_at"] = datetime.now(UTC)
         publish_training_status(job_id)
 
         dataset_path = Path(request.dataset_path)
@@ -561,7 +562,7 @@ async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
         # Update job with results
         training_jobs[job_id]["status"] = JobStatus.COMPLETED
         training_jobs[job_id]["progress"] = 100.0
-        training_jobs[job_id]["completed_at"] = datetime.now()
+        training_jobs[job_id]["completed_at"] = datetime.now(UTC)
         training_jobs[job_id]["final_results"] = _final_results(
             results["metrics"], results["model_path"]
         )
@@ -572,5 +573,5 @@ async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
         logger.exception("Training job %s failed", job_id)
         training_jobs[job_id]["status"] = JobStatus.FAILED
         training_jobs[job_id]["error"] = str(e)
-        training_jobs[job_id]["completed_at"] = datetime.now()
+        training_jobs[job_id]["completed_at"] = datetime.now(UTC)
         publish_training_status(job_id)

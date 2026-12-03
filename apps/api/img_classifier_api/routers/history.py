@@ -28,6 +28,7 @@ from img_classifier_api.routers._constants import (
     _MEDIA_TYPE_JSON,
 )
 from img_classifier_api.schemas import ExportFormat, MessageResponse
+from img_classifier_api.timestamps import UtcDatetime
 
 _TIMESTAMP_FORMAT = "%b %d, %Y %I:%M %p"
 _FILENAME_TIMESTAMP_FORMAT = "%Y%m%d_%H%M%S"
@@ -39,7 +40,7 @@ class PredictionHistoryItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    timestamp: datetime
+    timestamp: UtcDatetime
     image_name: str
     image_hash: str | None
     model_name: str
