@@ -1,8 +1,10 @@
 """The committed OpenAPI spec is the API's contract: generated from the app, never edited by hand."""
 
+import json
 from pathlib import Path
 
 import pytest
+from openapi_spec_validator import validate
 
 from img_classifier_api.app import app
 from img_classifier_api.openapi_spec import SPEC_PATH, main, render
@@ -116,14 +118,20 @@ _EVENT_PATHS = [
 ]
 
 
+def test_the_committed_spec_is_valid_openapi() -> None:
+    """The spec declares OpenAPI 3.1, so it must use only 3.1 keywords (generators reject others)."""
+    spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+
+    validate(spec)
+
+
 @pytest.mark.parametrize(("path", "payload"), _EVENT_PATHS)
-def test_event_streams_declare_their_event_payload(path: str, payload: str) -> None:
-    """Clients can generate a typed event from the spec: an SSE item whose data is the status."""
-    content = app.openapi()["paths"][path]["get"]["responses"]["200"]["content"]
+def test_event_streams_describe_their_event_payload(path: str, payload: str) -> None:
+    """The stream is plain text events; the description names the typed JSON in each data line."""
+    response = app.openapi()["paths"][path]["get"]["responses"]["200"]
 
-    item = content["text/event-stream"]["itemSchema"]["properties"]["data"]
-
-    assert item["contentSchema"] == {"$ref": f"#/components/schemas/{payload}"}
+    assert response["content"]["text/event-stream"] == {"schema": {"type": "string"}}
+    assert f"`{payload}`" in response["description"]
 
 
 @pytest.mark.parametrize(("path", "payload"), _EVENT_PATHS)
