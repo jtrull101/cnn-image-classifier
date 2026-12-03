@@ -1,8 +1,10 @@
 """The committed OpenAPI spec is the API's contract: generated from the app, never edited by hand."""
 
+import json
 from pathlib import Path
 
 import pytest
+from openapi_spec_validator import validate
 
 from img_classifier_api.app import app
 from img_classifier_api.openapi_spec import SPEC_PATH, main, render
@@ -108,3 +110,54 @@ def test_training_scores_are_nullable_numbers(schema_name: str, not_scores: set[
 def test_training_schemas_reject_unknown_keys(schema_name: str) -> None:
     """The schemas are closed, so they describe exactly what the API sends."""
     assert _schemas()[schema_name]["additionalProperties"] is False
+
+
+_EVENT_PATHS = [
+    ("/api/training/jobs/{job_id}/events", "TrainingStatusResponse"),
+    ("/api/datasets/download/{job_id}/events", "DownloadStatusResponse"),
+]
+
+
+def test_the_committed_spec_is_valid_openapi() -> None:
+    """The spec declares OpenAPI 3.1, so it must use only 3.1 keywords (generators reject others)."""
+    spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+
+    validate(spec)
+
+
+@pytest.mark.parametrize(("path", "payload"), _EVENT_PATHS)
+def test_event_streams_describe_their_event_payload(path: str, payload: str) -> None:
+    """The stream is plain text events; the description names the typed JSON in each data line."""
+    response = app.openapi()["paths"][path]["get"]["responses"]["200"]
+
+    assert response["content"]["text/event-stream"] == {"schema": {"type": "string"}}
+    assert f"`{payload}`" in response["description"]
+
+
+@pytest.mark.parametrize(("path", "payload"), _EVENT_PATHS)
+@pytest.mark.parametrize("code", ["401", "404"])
+def test_event_streams_declare_their_error_responses(path: str, payload: str, code: str) -> None:
+    """The auth and unknown-job answers are in the spec as typed JSON bodies."""
+    response = app.openapi()["paths"][path]["get"]["responses"][code]
+
+    assert response["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ErrorDetail"
+    }
+
+
+def test_training_status_has_a_cancelled_state() -> None:
+    """Deleting a job is announced as a terminal `cancelled` event, so clients must know it."""
+    assert "cancelled" in _schemas()["JobStatus"]["enum"]
+
+
+def test_only_training_jobs_can_be_cancelled() -> None:
+    """Both job kinds end in completed or failed; only training also ends in cancelled."""
+    schemas = _schemas()
+
+    assert (
+        sorted(schemas["JobStatus"]["enum"]),
+        sorted(schemas["DownloadJobStatus"]["enum"]),
+    ) == (
+        ["cancelled", "completed", "failed", "queued", "running"],
+        ["completed", "failed", "queued", "running"],
+    )

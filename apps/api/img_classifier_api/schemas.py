@@ -1,6 +1,7 @@
 """Shared Pydantic models for API requests and responses."""
 
 from enum import StrEnum
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -10,6 +11,25 @@ class ExportFormat(StrEnum):
 
     JSON = "json"
     CSV = "csv"
+
+
+class ErrorDetail(BaseModel):
+    """Body of an error response, as FastAPI sends it for an HTTPException."""
+
+    detail: str
+
+
+def error_response(description: str) -> dict[str, Any]:
+    """Declare a JSON ``ErrorDetail`` response for a route's ``responses`` argument.
+
+    Routes that stream Server-Sent Events label every declared body ``text/event-stream``, so
+    their error bodies name the JSON media type and refer to the shared schema themselves. The
+    schema is registered by routes that declare ``{"model": ErrorDetail}``.
+    """
+    return {
+        "description": description,
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorDetail"}}},
+    }
 
 
 class MessageResponse(BaseModel):

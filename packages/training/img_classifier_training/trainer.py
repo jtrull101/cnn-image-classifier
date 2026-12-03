@@ -3,6 +3,7 @@
 import gc
 import logging
 import time
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from img_classifier_models import BaseModel
 from keras import backend as K
 from keras.callbacks import EarlyStopping, ModelCheckpoint
 
-from img_classifier_training.callbacks import AccuracyThresholdCallback
+from img_classifier_training.callbacks import AccuracyThresholdCallback, EpochProgressCallback
 
 logger = logging.getLogger(__name__)
 
@@ -33,14 +34,22 @@ class Trainer:
     - Model saving
     """
 
-    def __init__(self, config: BaseConfig, model: BaseModel, data_loader: BaseDataLoader):
+    def __init__(
+        self,
+        config: BaseConfig,
+        model: BaseModel,
+        data_loader: BaseDataLoader,
+        on_epoch: Callable[[int, Mapping[str, float]], None] | None = None,
+    ):
         """Initialize the trainer.
 
         Args:
             config: Configuration object
             model: Model to train
             data_loader: Data loader for loading datasets
+            on_epoch: Optional function told about each finished epoch and its scores
         """
+        self.on_epoch = on_epoch
         self.config = config
         self.model = model
         self.data_loader = data_loader
@@ -124,6 +133,9 @@ class Trainer:
         if self.config.use_accuracy_threshold_stopping:
             acc_callback = AccuracyThresholdCallback(threshold=self.config.accuracy_threshold)
             callbacks.append(acc_callback)
+
+        if self.on_epoch is not None:
+            callbacks.append(EpochProgressCallback(self.on_epoch))
 
         return callbacks
 

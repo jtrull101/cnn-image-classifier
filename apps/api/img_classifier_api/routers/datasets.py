@@ -14,22 +14,25 @@ import os
 import shutil
 import uuid
 import zipfile
+from collections.abc import AsyncIterator, Mapping
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, Field
 
+from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.openbao import (
     KaggleCredentials,
     SecretStoreError,
     SecretStoreErrorCode,
     fetch_kaggle_credentials,
 )
-from img_classifier_api.schemas import MessageResponse
+from img_classifier_api.schemas import ErrorDetail, MessageResponse, error_response
 
 logger = logging.getLogger(__name__)
 
@@ -192,6 +195,33 @@ class DownloadStatusResponse(BaseModel):
     completed_at: datetime | None
 
 
+# Open event streams, woken whenever a download job's status changes.
+download_events: JobEventHub[DownloadStatusResponse] = JobEventHub()
+
+_TERMINAL_STATUSES = frozenset({DownloadJobStatus.COMPLETED, DownloadJobStatus.FAILED})
+
+
+def _status_response(job: Mapping[str, Any]) -> DownloadStatusResponse:
+    """Build the public status of a stored download job."""
+    return DownloadStatusResponse(
+        job_id=job["job_id"],
+        status=job["status"],
+        message=job["message"],
+        dataset_name=job["dataset_name"],
+        dataset_path=job["dataset_path"],
+        error=job["error"],
+        created_at=job["created_at"],
+        completed_at=job["completed_at"],
+    )
+
+
+def publish_download_status(job_id: str) -> None:
+    """Send the job's current status to every open event stream; a removed job sends nothing."""
+    job = download_jobs.get(job_id)
+    if job is not None:
+        download_events.publish(job_id, _status_response(job))
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -289,23 +319,54 @@ async def download_dataset_from_kaggle(
     )
 
 
-@router.get("/datasets/download/{job_id}", response_model=DownloadStatusResponse)
+@router.get(
+    "/datasets/download/{job_id}",
+    response_model=DownloadStatusResponse,
+    responses={404: {"model": ErrorDetail, "description": "Unknown download job"}},
+)
 async def get_download_status(job_id: str) -> DownloadStatusResponse:
     """Get the status of a dataset download job."""
     if job_id not in download_jobs:
         raise HTTPException(404, f"Download job not found: {job_id}")
 
-    job = download_jobs[job_id]
-    return DownloadStatusResponse(
-        job_id=job["job_id"],
-        status=job["status"],
-        message=job["message"],
-        dataset_name=job["dataset_name"],
-        dataset_path=job["dataset_path"],
-        error=job["error"],
-        created_at=job["created_at"],
-        completed_at=job["completed_at"],
-    )
+    return _status_response(download_jobs[job_id])
+
+
+def _require_download_job(job_id: str) -> str:
+    """Dependency: the job id, or a 404 before any stream starts."""
+    if job_id not in download_jobs:
+        raise HTTPException(404, f"Download job not found: {job_id}")
+    return job_id
+
+
+@router.get(
+    "/datasets/download/{job_id}/events",
+    response_class=EventSourceResponse,
+    responses={
+        401: error_response("Missing or invalid API key"),
+        404: error_response("Unknown download job"),
+    },
+)
+async def stream_download_events(
+    job_id: str = Depends(_require_download_job),
+) -> AsyncIterator[DownloadStatusResponse]:
+    """
+    Stream a dataset download job's status as Server-Sent Events.
+
+    The first event is the job's current status, each later event is a change, and the stream
+    ends after a terminal one (completed or failed). Every event is a ``DownloadStatusResponse``.
+    Use GET /datasets/download/{job_id} for a single read.
+    """
+
+    def snapshot() -> DownloadStatusResponse | None:
+        job = download_jobs.get(job_id)
+        return None if job is None else _status_response(job)
+
+    def is_terminal(event: DownloadStatusResponse) -> bool:
+        return event.status in _TERMINAL_STATUSES
+
+    async for event in stream_job_events(download_events, job_id, snapshot, is_terminal):
+        yield event
 
 
 @router.delete("/datasets/{dataset_name}", response_model=MessageResponse)
@@ -333,6 +394,7 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
     try:
         download_jobs[job_id]["status"] = DownloadJobStatus.RUNNING
         download_jobs[job_id]["message"] = "Downloading…"
+        publish_download_status(job_id)
 
         datasets_dir = _datasets_dir()
         datasets_dir.mkdir(parents=True, exist_ok=True)
@@ -365,6 +427,7 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
                 "completed_at": datetime.now(),
             }
         )
+        publish_download_status(job_id)
 
     except Exception as exc:
         logger.exception("URL download job %s failed", job_id)
@@ -376,6 +439,7 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
                 "completed_at": datetime.now(),
             }
         )
+        publish_download_status(job_id)
 
 
 async def _run_kaggle_download(
@@ -385,6 +449,7 @@ async def _run_kaggle_download(
     try:
         download_jobs[job_id]["status"] = DownloadJobStatus.RUNNING
         download_jobs[job_id]["message"] = "Downloading from Kaggle…"
+        publish_download_status(job_id)
 
         datasets_dir = _datasets_dir()
         datasets_dir.mkdir(parents=True, exist_ok=True)
@@ -420,6 +485,7 @@ async def _run_kaggle_download(
                 "completed_at": datetime.now(),
             }
         )
+        publish_download_status(job_id)
 
     except Exception as exc:
         logger.exception("Kaggle download job %s failed", job_id)
@@ -431,3 +497,4 @@ async def _run_kaggle_download(
                 "completed_at": datetime.now(),
             }
         )
+        publish_download_status(job_id)

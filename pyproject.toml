@@ -32,6 +32,7 @@ dev = [
     "pyright==1.1.414",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.3",
+    "openapi-spec-validator==0.9.0",
 ]
 
 e2e = [

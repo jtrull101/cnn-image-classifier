@@ -412,7 +412,19 @@ class TestRunTrainingJobBackground:
     ):
         """A score the trainer did not report is None, never a made-up 0."""
         job_id = "bg-typed"
-        training_module.training_jobs[job_id] = {"job_id": job_id, "status": "queued"}
+        training_module.training_jobs[job_id] = {
+            "job_id": job_id,
+            "status": "queued",
+            "progress": 0.0,
+            "current_epoch": None,
+            "total_epochs": 5,
+            "current_metrics": None,
+            "final_results": None,
+            "error": None,
+            "created_at": datetime.now(),
+            "started_at": None,
+            "completed_at": None,
+        }
         request = TrainingJobRequest(dataset_path=str(tmp_path), project_name="test")
         results = {"metrics": metrics, "model_path": model_path}
 
