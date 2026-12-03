@@ -15,7 +15,7 @@ import shutil
 import uuid
 import zipfile
 from collections.abc import AsyncIterator, Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -35,6 +35,7 @@ from img_classifier_api.openbao import (
 )
 from img_classifier_api.safe_download import DownloadRefused, download, parse_download_url
 from img_classifier_api.schemas import ErrorDetail, MessageResponse, error_response
+from img_classifier_api.timestamps import UtcDatetime
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +169,7 @@ class DownloadJobResponse(BaseModel):
     job_id: str
     status: DownloadJobStatus
     message: str
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class DownloadStatusResponse(BaseModel):
@@ -180,8 +181,8 @@ class DownloadStatusResponse(BaseModel):
     dataset_name: str | None
     dataset_path: str | None
     error: str | None
-    created_at: datetime
-    completed_at: datetime | None
+    created_at: UtcDatetime
+    completed_at: UtcDatetime | None
 
 
 # Open event streams, woken whenever a download job's status changes.
@@ -249,7 +250,7 @@ async def download_dataset_from_url(
     _safe_dataset_path(datasets_dir, _dataset_name_from_url(request.url, request.name))
 
     job_id = str(uuid.uuid4())
-    created_at = datetime.now()
+    created_at = datetime.now(UTC)
     download_jobs[job_id] = {
         "job_id": job_id,
         "status": DownloadJobStatus.QUEUED,
@@ -300,7 +301,7 @@ async def download_dataset_from_kaggle(
         raise HTTPException(503, detail=problem.model_dump(mode="json")) from None
 
     job_id = str(uuid.uuid4())
-    created_at = datetime.now()
+    created_at = datetime.now(UTC)
     download_jobs[job_id] = {
         "job_id": job_id,
         "status": DownloadJobStatus.QUEUED,
@@ -425,7 +426,7 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
                 "message": "Download completed successfully",
                 "dataset_name": dataset_name,
                 "dataset_path": str(final_path),
-                "completed_at": datetime.now(),
+                "completed_at": datetime.now(UTC),
             }
         )
         publish_download_status(job_id)
@@ -437,7 +438,7 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
                 "status": DownloadJobStatus.FAILED,
                 "message": None,
                 "error": str(exc),
-                "completed_at": datetime.now(),
+                "completed_at": datetime.now(UTC),
             }
         )
         publish_download_status(job_id)
@@ -483,7 +484,7 @@ async def _run_kaggle_download(
                 "message": "Kaggle download completed successfully",
                 "dataset_name": dataset_name,
                 "dataset_path": str(final_path),
-                "completed_at": datetime.now(),
+                "completed_at": datetime.now(UTC),
             }
         )
         publish_download_status(job_id)
@@ -495,7 +496,7 @@ async def _run_kaggle_download(
                 "status": DownloadJobStatus.FAILED,
                 "message": None,
                 "error": str(exc),
-                "completed_at": datetime.now(),
+                "completed_at": datetime.now(UTC),
             }
         )
         publish_download_status(job_id)

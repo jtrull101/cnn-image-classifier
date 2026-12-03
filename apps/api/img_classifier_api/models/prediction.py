@@ -11,6 +11,7 @@ from sqlalchemy import Column, DateTime, Float, Index, Integer, String, Text
 from sqlalchemy.sql import func
 
 from img_classifier_api.database import Base
+from img_classifier_api.timestamps import as_utc
 
 
 class PredictionHistory(Base):
@@ -66,7 +67,7 @@ class PredictionHistory(Base):
         timestamp_val = cast(Any, self.timestamp)
         return {
             "id": self.id,
-            "timestamp": timestamp_val.isoformat() if timestamp_val is not None else None,
+            "timestamp": as_utc(timestamp_val).isoformat() if timestamp_val is not None else None,
             "image_name": self.image_name,
             "image_hash": self.image_hash,
             "model_name": self.model_name,
