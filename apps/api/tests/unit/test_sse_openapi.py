@@ -1,10 +1,13 @@
 """Event-stream responses are rewritten to what OpenAPI 3.1 allows."""
 
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
+from fastapi.sse import EventSourceResponse
 
-from img_classifier_api.sse_openapi import downgrade_event_streams
+from img_classifier_api.sse_openapi import downgrade_event_streams, install
 
 pytestmark = pytest.mark.unit
 
@@ -72,3 +75,53 @@ def test_other_responses_are_left_alone(content: dict[str, Any]) -> None:
 def test_a_spec_without_paths_is_unchanged() -> None:
     """Nothing to rewrite is not an error."""
     assert downgrade_event_streams({}) == {}
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        pytest.param({}, id="no-properties"),
+        pytest.param({"properties": {}}, id="no-data"),
+    ],
+)
+def test_a_bare_item_schema_is_downgraded(item: dict[str, Any]) -> None:
+    """Missing levels of the item schema are not an error."""
+    response = _response(
+        downgrade_event_streams(_spec({"text/event-stream": {"itemSchema": item}}))
+    )
+
+    assert response["content"] == {"text/event-stream": _STRING_BODY}
+
+
+def test_every_operation_and_response_is_visited() -> None:
+    """A response with no body, or no responses at all, does not stop the rewrite of later ones."""
+    stream = {"text/event-stream": {"itemSchema": {}}}
+    spec = {
+        "paths": {
+            "/a": {"get": {}},
+            "/b": {"get": {"responses": {"204": {}, "200": {"content": stream}}}},
+        }
+    }
+
+    downgrade_event_streams(spec)
+
+    assert spec["paths"]["/b"]["get"]["responses"]["200"]["content"] == {
+        "text/event-stream": _STRING_BODY
+    }
+
+
+def test_install_downgrades_the_app_spec_once() -> None:
+    """The installed function returns the rewritten spec and keeps returning the cached one."""
+    app = FastAPI(title="t", version="1")
+
+    @app.get("/events", response_class=EventSourceResponse)
+    async def events() -> AsyncIterator[dict[str, str]]:
+        """A stream."""
+        yield {}
+
+    install(app)
+    first = app.openapi()
+
+    content = first["paths"]["/events"]["get"]["responses"]["200"]["content"]
+    assert content == {"text/event-stream": _STRING_BODY}
+    assert app.openapi() is first

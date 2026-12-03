@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from img_classifier_api.app import app
+from img_classifier_api.dataset_paths import datasets_dir as datasets_dir_path
 
 pytestmark = pytest.mark.unit
 
@@ -126,3 +127,15 @@ def test_only_https_downloads_are_accepted(datasets_dir: Path, url: str) -> None
         response = TestClient(app).post("/api/datasets/download/url", json={"url": url})
 
     assert response.status_code == 400
+
+
+@pytest.mark.parametrize("configured", [None, "", "   "], ids=["unset", "empty", "blank"])
+def test_the_default_datasets_directory(
+    monkeypatch: pytest.MonkeyPatch, configured: str | None
+) -> None:
+    """Without a working directory, datasets live under the user's data directory."""
+    monkeypatch.delenv("IMG_CLASSIFIER_WORKING_DIR", raising=False)
+    if configured is not None:
+        monkeypatch.setenv("IMG_CLASSIFIER_WORKING_DIR", configured)
+
+    assert datasets_dir_path() == Path.home() / ".local/share/img_classifier/datasets"

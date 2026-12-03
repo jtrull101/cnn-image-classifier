@@ -1,9 +1,12 @@
 """Downloads reach only public HTTPS hosts, on every redirect hop, within size and time limits."""
 
+import socket
+import ssl
 import time
 from collections.abc import Callable, Iterator
 from itertools import count
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -14,6 +17,7 @@ from img_classifier_api.safe_download import (
     Network,
     download,
     is_public_address,
+    resolve_host,
 )
 
 pytestmark = pytest.mark.unit
@@ -305,3 +309,142 @@ def test_invalid_limits_are_refused(name: str, value: str) -> None:
     """A bad limit stops the download instead of silently removing the bound."""
     with pytest.raises(DownloadRefused, match=name):
         DownloadLimits.from_environment({name: value})
+
+
+def test_the_size_limit_counts_all_chunks_together(tmp_path: Path) -> None:
+    """Chunks that are each small still add up to a refusal."""
+    chunked = _network(lambda r: httpx.Response(200, content=iter([b"x" * 600, b"x" * 600])))
+
+    with pytest.raises(DownloadRefused, match="size"):
+        download(_URL, tmp_path / "f", {}, _LIMITS, chunked)
+
+
+def test_a_chunk_arriving_exactly_at_the_deadline_is_kept(tmp_path: Path) -> None:
+    """The time limit is inclusive."""
+    ticks = iter([0.0, _LIMITS.max_seconds])
+
+    download(_URL, tmp_path / "f", {}, _LIMITS, _network(_ok, clock=lambda: next(ticks)))
+
+    assert (tmp_path / "f").read_bytes() == b"payload"
+
+
+def test_a_file_that_cannot_be_opened_reports_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cleaning up after a failed open does not replace the real error."""
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr("builtins.open", refuse)
+
+    with pytest.raises(PermissionError, match="read-only"):
+        download(_URL, tmp_path / "f", {}, _LIMITS, _network(_ok))
+
+
+@pytest.mark.parametrize(
+    ("url", "port"),
+    [
+        pytest.param(_URL, 443, id="default"),
+        pytest.param("https://files.example.com:8443/a", 8443, id="explicit"),
+    ],
+)
+def test_the_host_is_resolved_for_the_port_in_use(tmp_path: Path, url: str, port: int) -> None:
+    """The resolver is asked about the host and port the connection will use."""
+    asked: list[tuple[str, int]] = []
+
+    def resolve(host: str, wanted: int) -> list[str]:
+        asked.append((host, wanted))
+        return [_PUBLIC]
+
+    download(
+        url,
+        tmp_path / "f",
+        {},
+        _LIMITS,
+        Network(resolve=resolve, transport=httpx.MockTransport(_ok)),
+    )
+
+    assert asked == [("files.example.com", port)]
+
+
+@pytest.mark.parametrize("tls", [None, ssl.create_default_context()], ids=["system", "custom"])
+def test_the_client_is_configured_defensively(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tls: ssl.SSLContext | None
+) -> None:
+    """No automatic redirects, no environment proxy, verified TLS and a bounded wait."""
+    built: list[dict[str, object]] = []
+    real = httpx.Client
+
+    def record(**kwargs: Any) -> httpx.Client:
+        built.append({k: v for k, v in kwargs.items() if k != "transport"})
+        return real(**kwargs)
+
+    monkeypatch.setattr(httpx, "Client", record)
+    network = Network(resolve=lambda h, p: [_PUBLIC], tls=tls, transport=httpx.MockTransport(_ok))
+
+    download(_URL, tmp_path / "f", {}, _LIMITS, network)
+
+    assert built == [
+        {"follow_redirects": False, "timeout": 30.0, "trust_env": False, "verify": tls or True}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("url", "hosts", "message"),
+    [
+        ("https://[bad/a", {}, "Downloads must use an https URL with a host"),
+        ("https://exa mple.com:x/a", {}, "The download URL is not valid"),
+        ("http://files.example.com/a", {}, "Downloads must use an https URL with a host"),
+        ("https://u@files.example.com/a", {}, "The download URL must not contain credentials"),
+        (_URL, {"files.example.com": ["10.0.0.1"]}, "'files.example.com' is not a public host"),
+    ],
+)
+def test_refusals_say_why(
+    tmp_path: Path, url: str, hosts: dict[str, list[str]], message: str
+) -> None:
+    """The client is told which rule the URL broke."""
+    with pytest.raises(DownloadRefused) as caught:
+        download(url, tmp_path / "f", {}, _LIMITS, _network(_ok, hosts))
+
+    assert str(caught.value) == message
+
+
+def test_an_unresolvable_host_is_named(tmp_path: Path) -> None:
+    """The refusal says which host could not be resolved."""
+
+    def fail(host: str, port: int) -> list[str]:
+        raise OSError("nope")
+
+    with pytest.raises(DownloadRefused) as caught:
+        download(_URL, tmp_path / "f", {}, _LIMITS, Network(resolve=fail))
+
+    assert str(caught.value) == "Could not resolve 'files.example.com'"
+
+
+def test_the_system_resolver_asks_for_stream_addresses(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every address the system returns for the host and port is given back as text."""
+    asked: list[tuple[object, ...]] = []
+
+    def fake(host: str, port: int, type: int = 0) -> list[tuple[object, ...]]:
+        asked.append((host, port, type))
+        return [(0, 0, 0, "", (_PUBLIC, port)), (0, 0, 0, "", ("::1", port, 0, 0))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake)
+
+    assert resolve_host("files.example.com", 443) == [_PUBLIC, "::1"]
+    assert asked == [("files.example.com", 443, socket.SOCK_STREAM)]
+
+
+def test_fractional_limits_below_one_are_accepted() -> None:
+    """Any positive number is a limit."""
+    env = {"IMG_CLASSIFIER_MAX_DOWNLOAD_SECONDS": "0.5"}
+
+    assert DownloadLimits.from_environment(env).max_seconds == 0.5
+
+
+def test_limits_default_to_the_process_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without an explicit mapping the real environment is read."""
+    monkeypatch.setenv("IMG_CLASSIFIER_MAX_DOWNLOAD_BYTES", "7")
+
+    assert DownloadLimits.from_environment().max_bytes == 7

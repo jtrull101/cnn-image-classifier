@@ -66,3 +66,24 @@ typeCheckingMode = "basic"
 venvPath = "../.."
 venv = ".venv"
 pythonVersion = "3.12"
+
+# Mutation testing (`make mutation`). Run from this directory so module names match imports.
+[tool.mutmut]
+source_paths = ["img_classifier_api"]
+only_mutate = [
+    "img_classifier_api/dataset_paths.py",
+    "img_classifier_api/job_events.py",
+    "img_classifier_api/openbao.py",
+    "img_classifier_api/safe_download.py",
+    "img_classifier_api/sse_openapi.py",
+    "img_classifier_api/timestamps.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/unit/test_dataset_confinement.py",
+    "tests/unit/test_job_events.py",
+    "tests/unit/test_openbao.py",
+    "tests/unit/test_safe_download.py",
+    "tests/unit/test_sse_openapi.py",
+    "tests/unit/test_timestamp_offsets.py",
+]
+also_copy = ["alembic", "alembic.ini", "openapi.json"]
