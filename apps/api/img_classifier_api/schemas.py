@@ -32,6 +32,11 @@ def error_response(description: str) -> dict[str, Any]:
     }
 
 
+def html_or_json(model: type[BaseModel]) -> dict[str, Any]:
+    """Declare a 200 that is ``model`` as JSON, or an HTML fragment for HTMX requests."""
+    return {"model": model, "content": {"text/html": {"schema": {"type": "string"}}}}
+
+
 class MessageResponse(BaseModel):
     """Generic single-message response."""
 

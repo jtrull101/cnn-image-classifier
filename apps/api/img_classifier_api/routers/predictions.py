@@ -6,7 +6,7 @@ import hashlib
 import logging
 import os
 import uuid
-from typing import Annotated, Any
+from typing import Annotated
 
 import cv2
 import numpy as np
@@ -39,6 +39,30 @@ class ComparePredictionResponse(BaseModel):
 
     image_name: str
     predictions: dict[str, PredictionResponse]
+
+
+class BatchPredictionResult(BaseModel):
+    """A file of a batch that was classified."""
+
+    filename: str | None
+    prediction: PredictionResponse
+
+
+class BatchPredictionError(BaseModel):
+    """A file of a batch that could not be classified."""
+
+    filename: str | None
+    error: str
+
+
+class BatchPredictionResponse(BaseModel):
+    """Summary of a batch prediction."""
+
+    total: int
+    successful: int
+    failed: int
+    results: list[BatchPredictionResult]
+    errors: list[BatchPredictionError]
 
 
 router = APIRouter()
@@ -184,7 +208,7 @@ async def batch_predict(
     save_to_history: bool = True,
     user_session: str | None = None,
     db: Annotated[Session, Depends(get_db)],
-) -> dict[str, Any]:
+) -> BatchPredictionResponse:
     """Batch prediction endpoint with WebSocket progress updates.
 
     Args:
@@ -196,7 +220,7 @@ async def batch_predict(
         db: Database session (injected by FastAPI)
 
     Returns:
-        dict: Summary of batch predictions
+        BatchPredictionResponse: Summary of batch predictions
     """
     ws_manager = request.app.state.ws_manager
     total_files = len(files)
@@ -234,7 +258,7 @@ async def batch_predict(
                     },
                 )
 
-            results.append({"filename": file.filename, "prediction": result.model_dump()})
+            results.append(BatchPredictionResult(filename=file.filename, prediction=result))
 
             if ws_manager:
                 await ws_manager.send_batch_progress(
@@ -245,20 +269,20 @@ async def batch_predict(
                 )
         except Exception as e:
             logger.warning("Batch item %r failed: %s", file.filename, e, exc_info=True)
-            errors.append({"filename": file.filename, "error": str(e)})
+            errors.append(BatchPredictionError(filename=file.filename, error=str(e)))
 
     if ws_manager:
         await ws_manager.send_batch_progress(
             batch_id, total_files, total_files, "Batch processing complete"
         )
 
-    return {
-        "total": total_files,
-        "successful": len(results),
-        "failed": len(errors),
-        "results": results,
-        "errors": errors,
-    }
+    return BatchPredictionResponse(
+        total=total_files,
+        successful=len(results),
+        failed=len(errors),
+        results=results,
+        errors=errors,
+    )
 
 
 @router.post("/predict/compare", response_model=ComparePredictionResponse)

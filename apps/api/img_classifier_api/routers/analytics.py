@@ -15,6 +15,7 @@ from img_classifier_api.crud.predictions import get_analytics_summary
 from img_classifier_api.database import get_db
 from img_classifier_api.models.prediction import PredictionHistory
 from img_classifier_api.routers._constants import _HTMX_REQUEST_HEADER, _HTMX_REQUEST_VALUE
+from img_classifier_api.schemas import html_or_json
 
 
 class AnalyticsSummaryResponse(BaseModel):
@@ -38,7 +39,11 @@ _SUMMARY_TOP_N = 3  # Maximum rows shown per section in the HTMX summary widget
 router = APIRouter()
 
 
-@router.get("/analytics/summary", response_model=None)
+@router.get(
+    "/analytics/summary",
+    response_model=None,
+    responses={200: html_or_json(AnalyticsSummaryResponse)},
+)
 async def get_summary(
     request: Request,
     *,

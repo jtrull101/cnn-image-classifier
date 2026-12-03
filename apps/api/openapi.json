@@ -1,6 +1,49 @@
 {
   "components": {
     "schemas": {
+      "AnalyticsSummaryResponse": {
+        "description": "Analytics summary response.",
+        "properties": {
+          "average_confidence": {
+            "title": "Average Confidence",
+            "type": "number"
+          },
+          "average_confidence_by_model": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Average Confidence By Model",
+            "type": "object"
+          },
+          "predictions_by_class": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Predictions By Class",
+            "type": "object"
+          },
+          "predictions_by_model": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Predictions By Model",
+            "type": "object"
+          },
+          "total_predictions": {
+            "title": "Total Predictions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_predictions",
+          "predictions_by_model",
+          "predictions_by_class",
+          "average_confidence",
+          "average_confidence_by_model"
+        ],
+        "title": "AnalyticsSummaryResponse",
+        "type": "object"
+      },
       "ArchitectureComplexity": {
         "description": "Valid values for the architecture_complexity field.",
         "enum": [
@@ -39,6 +82,97 @@
           "models"
         ],
         "title": "AvailableModelsResponse",
+        "type": "object"
+      },
+      "BatchPredictionError": {
+        "description": "A file of a batch that could not be classified.",
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          }
+        },
+        "required": [
+          "filename",
+          "error"
+        ],
+        "title": "BatchPredictionError",
+        "type": "object"
+      },
+      "BatchPredictionResponse": {
+        "description": "Summary of a batch prediction.",
+        "properties": {
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/BatchPredictionError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/BatchPredictionResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "successful": {
+            "title": "Successful",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "successful",
+          "failed",
+          "results",
+          "errors"
+        ],
+        "title": "BatchPredictionResponse",
+        "type": "object"
+      },
+      "BatchPredictionResult": {
+        "description": "A file of a batch that was classified.",
+        "properties": {
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "prediction": {
+            "$ref": "#/components/schemas/PredictionResponse"
+          }
+        },
+        "required": [
+          "filename",
+          "prediction"
+        ],
+        "title": "BatchPredictionResult",
         "type": "object"
       },
       "Body_batch_predict_api_predict_batch_post": {
@@ -430,6 +564,97 @@
         "title": "ExportFormat",
         "type": "string"
       },
+      "ExportedPrediction": {
+        "description": "One record of the JSON history export.",
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "image_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Hash"
+          },
+          "image_name": {
+            "title": "Image Name",
+            "type": "string"
+          },
+          "image_thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Thumbnail"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "predicted_class": {
+            "title": "Predicted Class",
+            "type": "string"
+          },
+          "probabilities": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Probabilities",
+            "type": "object"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          },
+          "user_session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Session"
+          }
+        },
+        "required": [
+          "id",
+          "timestamp",
+          "image_name",
+          "image_hash",
+          "model_name",
+          "predicted_class",
+          "confidence",
+          "probabilities",
+          "image_thumbnail",
+          "user_session"
+        ],
+        "title": "ExportedPrediction",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -772,6 +997,38 @@
           "user_session"
         ],
         "title": "PredictionHistoryItem",
+        "type": "object"
+      },
+      "PredictionHistoryResponse": {
+        "description": "Response for paginated prediction history.",
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/PredictionHistoryItem"
+            },
+            "title": "Predictions",
+            "type": "array"
+          },
+          "skip": {
+            "title": "Skip",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "predictions",
+          "total",
+          "skip",
+          "limit"
+        ],
+        "title": "PredictionHistoryResponse",
         "type": "object"
       },
       "PredictionResponse": {
@@ -1588,7 +1845,14 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSummaryResponse"
+                }
+              },
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "Successful Response"
@@ -1993,7 +2257,14 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionHistoryResponse"
+                }
+              },
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "Successful Response"
@@ -2097,7 +2368,18 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExportedPrediction"
+                  },
+                  "title": "Response 200 Export History Api History Export Get",
+                  "type": "array"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "Successful Response"
@@ -2601,7 +2883,7 @@
     },
     "/api/predict/batch": {
       "post": {
-        "description": "Batch prediction endpoint with WebSocket progress updates.\n\nArgs:\n    request: FastAPI request object\n    files: List of image files to classify\n    model_name: Optional model name\n    save_to_history: Whether to save predictions to database\n    user_session: Optional user session identifier\n    db: Database session (injected by FastAPI)\n\nReturns:\n    dict: Summary of batch predictions",
+        "description": "Batch prediction endpoint with WebSocket progress updates.\n\nArgs:\n    request: FastAPI request object\n    files: List of image files to classify\n    model_name: Optional model name\n    save_to_history: Whether to save predictions to database\n    user_session: Optional user session identifier\n    db: Database session (injected by FastAPI)\n\nReturns:\n    BatchPredictionResponse: Summary of batch predictions",
         "operationId": "batch_predict_api_predict_batch_post",
         "parameters": [
           {
@@ -2662,9 +2944,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Batch Predict Api Predict Batch Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/BatchPredictionResponse"
                 }
               }
             },
