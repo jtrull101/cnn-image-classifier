@@ -12,7 +12,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from img_classifier_config import ArchitectureComplexity, DatasetDetector
 from img_classifier_training import HyperparameterSpace, OptimizerType, TrainingOrchestrator
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from img_classifier_api.schemas import MessageResponse
 
@@ -107,6 +107,41 @@ class TrainingJobResponse(BaseModel):
     created_at: datetime
 
 
+class TrainingMetrics(BaseModel):
+    """Scores of the epoch a running job has reached, as Keras reports them.
+
+    Every score is None when the trainer has not reported it.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    epoch: int | None = None
+    loss: float | None = None
+    accuracy: float | None = None
+    val_loss: float | None = None
+    val_accuracy: float | None = None
+
+
+class TrainingResults(BaseModel):
+    """Scores and saved model of a finished job.
+
+    ``accuracy`` and ``loss`` repeat the test-set scores. A score the trainer did not report is
+    None, never 0.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    accuracy: float | None = None
+    loss: float | None = None
+    train_accuracy: float | None = None
+    train_loss: float | None = None
+    val_accuracy: float | None = None
+    val_loss: float | None = None
+    test_accuracy: float | None = None
+    test_loss: float | None = None
+    model_path: str | None = None
+
+
 class TrainingStatusResponse(BaseModel):
     """Response with training job status."""
 
@@ -115,8 +150,8 @@ class TrainingStatusResponse(BaseModel):
     progress: float  # 0-100
     current_epoch: int | None
     total_epochs: int | None
-    current_metrics: dict[str, float] | None
-    final_results: dict[str, Any] | None
+    current_metrics: TrainingMetrics | None
+    final_results: TrainingResults | None
     error: str | None
     created_at: datetime
     started_at: datetime | None
@@ -334,6 +369,21 @@ async def cancel_training_job(job_id: str) -> MessageResponse:
     return MessageResponse(message="Training job cancelled successfully")
 
 
+def _final_results(metrics: dict[str, float], model_path: Path | None) -> TrainingResults:
+    """Build the typed results of a finished run; scores the trainer omitted stay None."""
+    return TrainingResults(
+        accuracy=metrics.get("accuracy"),
+        loss=metrics.get("loss"),
+        train_accuracy=metrics.get("train_accuracy"),
+        train_loss=metrics.get("train_loss"),
+        val_accuracy=metrics.get("val_accuracy"),
+        val_loss=metrics.get("val_loss"),
+        test_accuracy=metrics.get("test_accuracy"),
+        test_loss=metrics.get("test_loss"),
+        model_path=str(model_path) if model_path else None,
+    )
+
+
 async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
     """
     Background task to run training job.
@@ -411,14 +461,9 @@ async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
         training_jobs[job_id]["status"] = JobStatus.COMPLETED
         training_jobs[job_id]["progress"] = 100.0
         training_jobs[job_id]["completed_at"] = datetime.now()
-        training_jobs[job_id]["final_results"] = {
-            "accuracy": float(results["metrics"].get("accuracy", 0)),
-            "loss": float(results["metrics"].get("loss", 0)),
-            "train_accuracy": float(results["metrics"].get("train_accuracy", 0)),
-            "val_accuracy": float(results["metrics"].get("val_accuracy", 0)),
-            "test_accuracy": float(results["metrics"].get("test_accuracy", 0)),
-            "model_path": str(results["model_path"]) if results["model_path"] else None,
-        }
+        training_jobs[job_id]["final_results"] = _final_results(
+            results["metrics"], results["model_path"]
+        )
 
     except Exception as e:
         # Update job with error

@@ -63,3 +63,48 @@ def test_main_writes_or_checks_the_spec(
     assert main(args) == code
     if not check:
         assert target.read_text(encoding="utf-8") == render(app)
+
+
+def _schemas() -> dict[str, dict]:
+    """The component schemas FastAPI generates, which is JSON read from the app once."""
+    return app.openapi()["components"]["schemas"]
+
+
+def _reference(schema: dict) -> str | None:
+    """The schema name a property points at, whether directly or as ``X | None``."""
+    options = [schema, *schema.get("anyOf", [])]
+    refs = [option["$ref"].rsplit("/", 1)[-1] for option in options if "$ref" in option]
+    return refs[0] if refs else None
+
+
+@pytest.mark.parametrize(
+    ("field", "schema_name"),
+    [("current_metrics", "TrainingMetrics"), ("final_results", "TrainingResults")],
+)
+def test_training_status_fields_are_named_schemas(field: str, schema_name: str) -> None:
+    """Clients get typed models for training metrics, not loose JSON objects."""
+    assert _reference(_schemas()["TrainingStatusResponse"]["properties"][field]) == schema_name
+
+
+def _types(prop: dict) -> list[str]:
+    """The JSON types a property allows, sorted, for ``number | None`` style unions."""
+    return sorted(option["type"] for option in prop.get("anyOf", [prop]))
+
+
+@pytest.mark.parametrize(
+    ("schema_name", "not_scores"),
+    [("TrainingMetrics", {"epoch"}), ("TrainingResults", {"model_path"})],
+)
+def test_training_scores_are_nullable_numbers(schema_name: str, not_scores: set[str]) -> None:
+    """Every score is a number that may be missing, so a client never reads a made-up zero."""
+    properties = _schemas()[schema_name]["properties"]
+
+    scores = {name: _types(prop) for name, prop in properties.items() if name not in not_scores}
+
+    assert set(map(tuple, scores.values())) == {("null", "number")}
+
+
+@pytest.mark.parametrize("schema_name", ["TrainingMetrics", "TrainingResults"])
+def test_training_schemas_reject_unknown_keys(schema_name: str) -> None:
+    """The schemas are closed, so they describe exactly what the API sends."""
+    assert _schemas()[schema_name]["additionalProperties"] is False

@@ -1073,6 +1073,176 @@
         "title": "TrainingJobsListResponse",
         "type": "object"
       },
+      "TrainingMetrics": {
+        "additionalProperties": false,
+        "description": "Scores of the epoch a running job has reached, as Keras reports them.\n\nEvery score is None when the trainer has not reported it.",
+        "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch"
+          },
+          "loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss"
+          },
+          "val_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Val Accuracy"
+          },
+          "val_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Val Loss"
+          }
+        },
+        "title": "TrainingMetrics",
+        "type": "object"
+      },
+      "TrainingResults": {
+        "additionalProperties": false,
+        "description": "Scores and saved model of a finished job.\n\n``accuracy`` and ``loss`` repeat the test-set scores. A score the trainer did not report is\nNone, never 0.",
+        "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss"
+          },
+          "model_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Path"
+          },
+          "test_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Accuracy"
+          },
+          "test_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Loss"
+          },
+          "train_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Train Accuracy"
+          },
+          "train_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Train Loss"
+          },
+          "val_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Val Accuracy"
+          },
+          "val_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Val Loss"
+          }
+        },
+        "title": "TrainingResults",
+        "type": "object"
+      },
       "TrainingStatusResponse": {
         "description": "Response with training job status.",
         "properties": {
@@ -1107,16 +1277,12 @@
           "current_metrics": {
             "anyOf": [
               {
-                "additionalProperties": {
-                  "type": "number"
-                },
-                "type": "object"
+                "$ref": "#/components/schemas/TrainingMetrics"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Current Metrics"
+            ]
           },
           "error": {
             "anyOf": [
@@ -1132,14 +1298,12 @@
           "final_results": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/TrainingResults"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Final Results"
+            ]
           },
           "job_id": {
             "title": "Job Id",

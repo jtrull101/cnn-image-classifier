@@ -2,6 +2,7 @@
 
 from collections.abc import Generator
 from datetime import datetime
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -10,7 +11,7 @@ from img_classifier_config import DatasetConfig
 
 from img_classifier_api.app import app
 from img_classifier_api.routers import training as training_module
-from img_classifier_api.routers.training import JobStatus, TrainingJobRequest
+from img_classifier_api.routers.training import JobStatus, TrainingJobRequest, TrainingResults
 
 pytestmark = pytest.mark.unit
 
@@ -364,5 +365,65 @@ class TestRunTrainingJobBackground:
         job = training_module.training_jobs[job_id]
         assert job["status"] == JobStatus.COMPLETED
         assert job["progress"] == 100.0
-        assert job["final_results"]["model_path"] == str(tmp_path / "model.keras")
+        assert job["final_results"].model_path == str(tmp_path / "model.keras")
         assert job["completed_at"] is not None
+
+    @pytest.mark.parametrize(
+        ("metrics", "model_path", "expected"),
+        [
+            pytest.param(
+                {"accuracy": 0.9, "loss": 0.2, "test_accuracy": 0.9, "test_loss": 0.2},
+                Path("m.keras"),
+                TrainingResults(
+                    accuracy=0.9, loss=0.2, test_accuracy=0.9, test_loss=0.2, model_path="m.keras"
+                ),
+                id="only-test-scores",
+            ),
+            pytest.param(
+                {
+                    "accuracy": 0.9,
+                    "loss": 0.2,
+                    "train_accuracy": 0.95,
+                    "train_loss": 0.1,
+                    "val_accuracy": 0.93,
+                    "val_loss": 0.15,
+                    "test_accuracy": 0.9,
+                    "test_loss": 0.2,
+                },
+                None,
+                TrainingResults(
+                    accuracy=0.9,
+                    loss=0.2,
+                    train_accuracy=0.95,
+                    train_loss=0.1,
+                    val_accuracy=0.93,
+                    val_loss=0.15,
+                    test_accuracy=0.9,
+                    test_loss=0.2,
+                    model_path=None,
+                ),
+                id="every-score-and-no-saved-model",
+            ),
+            pytest.param({}, None, TrainingResults(), id="no-scores-stay-missing-not-zero"),
+        ],
+    )
+    async def test_final_results_are_typed_and_missing_scores_stay_none(
+        self, tmp_path, metrics, model_path, expected
+    ):
+        """A score the trainer did not report is None, never a made-up 0."""
+        job_id = "bg-typed"
+        training_module.training_jobs[job_id] = {"job_id": job_id, "status": "queued"}
+        request = TrainingJobRequest(dataset_path=str(tmp_path), project_name="test")
+        results = {"metrics": metrics, "model_path": model_path}
+
+        with (
+            patch("img_classifier_api.routers.training.DatasetDetector") as detector,
+            patch("img_classifier_api.routers.training.TrainingOrchestrator"),
+            patch("asyncio.to_thread", new_callable=AsyncMock) as mock_thread,
+        ):
+            detector.return_value.create_config.return_value = MagicMock(spec=DatasetConfig)
+            mock_thread.return_value = results
+
+            await training_module.run_training_job(job_id, request)
+
+        assert training_module.training_jobs[job_id]["final_results"] == expected
