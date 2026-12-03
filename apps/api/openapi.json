@@ -477,7 +477,7 @@
         "type": "string"
       },
       "KaggleDownloadRequest": {
-        "description": "Request to download a dataset from Kaggle using API credentials.",
+        "description": "Request to download a dataset from Kaggle; credentials come from OpenBao, not the client.",
         "properties": {
           "dataset": {
             "description": "Kaggle dataset identifier in the form 'owner/dataset-name'",
@@ -489,16 +489,6 @@
             "description": "Extract the downloaded ZIP archive",
             "title": "Extract",
             "type": "boolean"
-          },
-          "kaggle_key": {
-            "description": "Kaggle API key",
-            "title": "Kaggle Key",
-            "type": "string"
-          },
-          "kaggle_username": {
-            "description": "Kaggle username",
-            "title": "Kaggle Username",
-            "type": "string"
           },
           "name": {
             "anyOf": [
@@ -514,9 +504,7 @@
           }
         },
         "required": [
-          "dataset",
-          "kaggle_username",
-          "kaggle_key"
+          "dataset"
         ],
         "title": "KaggleDownloadRequest",
         "type": "object"
@@ -805,6 +793,35 @@
           "model_name"
         ],
         "title": "PredictionResponse",
+        "type": "object"
+      },
+      "SecretStoreErrorCode": {
+        "description": "Why the Kaggle credentials could not be obtained.",
+        "enum": [
+          "openbao_not_configured",
+          "openbao_unreachable",
+          "openbao_auth_failed",
+          "kaggle_secret_unavailable"
+        ],
+        "title": "SecretStoreErrorCode",
+        "type": "string"
+      },
+      "SecretStoreProblem": {
+        "description": "Body of a 503 when the Kaggle credentials cannot be read from OpenBao.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/SecretStoreErrorCode"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "SecretStoreProblem",
         "type": "object"
       },
       "SyncError": {
@@ -1612,7 +1629,7 @@
     },
     "/api/datasets/download/kaggle": {
       "post": {
-        "description": "Queue a dataset download from Kaggle using the Kaggle REST API.\n\nAuthenticates with Basic auth (``kaggle_username:kaggle_key``) against\n``https://www.kaggle.com/api/v1/datasets/download/<owner>/<dataset>``,\nequivalent to the ``curl`` command recommended in Kaggle's documentation.",
+        "description": "Queue a dataset download from Kaggle using the Kaggle REST API.\n\nThe Kaggle username and key are read from OpenBao when the request arrives, so a missing or\nunreachable secret store fails here with 503 instead of in the background. They authenticate\nwith Basic auth against\n``https://www.kaggle.com/api/v1/datasets/download/<owner>/<dataset>``.",
         "operationId": "download_dataset_from_kaggle_api_datasets_download_kaggle_post",
         "requestBody": {
           "content": {
@@ -1644,6 +1661,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretStoreProblem"
+                }
+              }
+            },
+            "description": "OpenBao credentials unavailable"
           }
         },
         "security": [

@@ -7,6 +7,16 @@ services:
       # Required: nginx lets clients that send their own key skip the sign-in, so the API must
       # check keys. Compose refuses to start without one.
       IMG_CLASSIFIER_API_KEY: ${IMG_CLASSIFIER_API_KEY:?Set IMG_CLASSIFIER_API_KEY in .env}
+      # Kaggle downloads read their credentials from OpenBao. Blank means not configured, and
+      # the download endpoint answers 503. See docs/KAGGLE.md.
+      IMG_CLASSIFIER_OPENBAO_ADDR: ${IMG_CLASSIFIER_OPENBAO_ADDR:-}
+      IMG_CLASSIFIER_OPENBAO_TOKEN: ${IMG_CLASSIFIER_OPENBAO_TOKEN:-}
+      IMG_CLASSIFIER_OPENBAO_ROLE_ID: ${IMG_CLASSIFIER_OPENBAO_ROLE_ID:-}
+      IMG_CLASSIFIER_OPENBAO_SECRET_ID: ${IMG_CLASSIFIER_OPENBAO_SECRET_ID:-}
+      IMG_CLASSIFIER_OPENBAO_KV_MOUNT: ${IMG_CLASSIFIER_OPENBAO_KV_MOUNT:-}
+      IMG_CLASSIFIER_OPENBAO_KAGGLE_SECRET_PATH: ${IMG_CLASSIFIER_OPENBAO_KAGGLE_SECRET_PATH:-}
+      IMG_CLASSIFIER_OPENBAO_CA_CERT: ${IMG_CLASSIFIER_OPENBAO_CA_CERT:-}
+      IMG_CLASSIFIER_OPENBAO_TIMEOUT_SECONDS: ${IMG_CLASSIFIER_OPENBAO_TIMEOUT_SECONDS:-}
     restart: unless-stopped
     expose:
       - "8000"

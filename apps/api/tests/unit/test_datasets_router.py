@@ -3,13 +3,18 @@
 import zipfile
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from img_classifier_api.app import app
+from img_classifier_api.openbao import (
+    KaggleCredentials,
+    SecretStoreError,
+    SecretStoreErrorCode,
+)
 from img_classifier_api.routers import datasets as datasets_module
 from img_classifier_api.routers.datasets import (
     DownloadUrlRequest,
@@ -184,15 +189,54 @@ class TestDownloadDatasetFromUrl:
 # ---------------------------------------------------------------------------
 
 
+_CREDENTIALS = KaggleCredentials(username="user", key="key123")
+
+
+def _vault_returns(credentials: KaggleCredentials = _CREDENTIALS):
+    """Patch the OpenBao lookup the Kaggle endpoint makes."""
+    return patch(
+        "img_classifier_api.routers.datasets.fetch_kaggle_credentials",
+        new=AsyncMock(return_value=credentials),
+    )
+
+
 class TestDownloadDatasetFromKaggle:
+    @pytest.mark.parametrize("code", list(SecretStoreErrorCode), ids=lambda c: c.value)
+    def test_503_with_typed_code_when_secret_store_fails(self, client, code):
+        failing = AsyncMock(side_effect=SecretStoreError(code, "fix it"))
+        with patch("img_classifier_api.routers.datasets.fetch_kaggle_credentials", new=failing):
+            response = client.post("/api/datasets/download/kaggle", json={"dataset": "o/d"})
+        assert (response.status_code, response.json()["detail"]) == (
+            503,
+            {"code": code.value, "message": "fix it"},
+        )
+        assert not any(
+            job["message"] == "Kaggle download queued"
+            for job in datasets_module.download_jobs.values()
+        )
+
+    def test_request_body_no_longer_accepts_credentials(self, client):
+        with _vault_returns(), patch("img_classifier_api.routers.datasets._run_kaggle_download"):
+            response = client.post(
+                "/api/datasets/download/kaggle", json={"dataset": "o/d", "kaggle_key": "x"}
+            )
+        assert response.status_code == 200
+        assert "kaggle_key" not in datasets_module.KaggleDownloadRequest.model_fields
+
+    def test_background_task_receives_the_vault_credentials(self, client):
+        with (
+            _vault_returns(),
+            patch("img_classifier_api.routers.datasets._run_kaggle_download") as run,
+        ):
+            client.post("/api/datasets/download/kaggle", json={"dataset": "o/d"})
+        assert run.call_args.args[2] == _CREDENTIALS
+
     def test_queues_job(self, client):
-        with patch("img_classifier_api.routers.datasets._run_kaggle_download"):
+        with _vault_returns(), patch("img_classifier_api.routers.datasets._run_kaggle_download"):
             response = client.post(
                 "/api/datasets/download/kaggle",
                 json={
                     "dataset": "owner/my-dataset",
-                    "kaggle_username": "user",
-                    "kaggle_key": "abc123",
                 },
             )
         assert response.status_code == 200
@@ -205,20 +249,16 @@ class TestDownloadDatasetFromKaggle:
             "/api/datasets/download/kaggle",
             json={
                 "dataset": "nodash",
-                "kaggle_username": "user",
-                "kaggle_key": "abc123",
             },
         )
         assert response.status_code == 400
 
     def test_job_stored_in_memory(self, client):
-        with patch("img_classifier_api.routers.datasets._run_kaggle_download"):
+        with _vault_returns(), patch("img_classifier_api.routers.datasets._run_kaggle_download"):
             response = client.post(
                 "/api/datasets/download/kaggle",
                 json={
                     "dataset": "owner/dataset",
-                    "kaggle_username": "u",
-                    "kaggle_key": "k",
                 },
             )
         job_id = response.json()["job_id"]
@@ -441,8 +481,6 @@ class TestRunKaggleDownload:
         datasets_dir.mkdir()
         request = KaggleDownloadRequest(
             dataset="neuroimaging/alzheimers",
-            kaggle_username="user",
-            kaggle_key="key123",
         )
 
         def fake_download(url: str, dest: Path, headers: dict) -> None:
@@ -455,7 +493,7 @@ class TestRunKaggleDownload:
             patch("img_classifier_api.routers.datasets._datasets_dir", return_value=datasets_dir),
             patch("img_classifier_api.routers.datasets._download_file", side_effect=fake_download),
         ):
-            await datasets_module._run_kaggle_download(job_id, request)
+            await datasets_module._run_kaggle_download(job_id, request, _CREDENTIALS)
 
         job = datasets_module.download_jobs[job_id]
         assert job["status"] == "completed"
@@ -477,8 +515,6 @@ class TestRunKaggleDownload:
 
         request = KaggleDownloadRequest(
             dataset="owner/dataset",
-            kaggle_username="user",
-            kaggle_key="key",
         )
 
         with (
@@ -488,7 +524,7 @@ class TestRunKaggleDownload:
                 side_effect=RuntimeError("auth failed"),
             ),
         ):
-            await datasets_module._run_kaggle_download(job_id, request)
+            await datasets_module._run_kaggle_download(job_id, request, _CREDENTIALS)
 
         job = datasets_module.download_jobs[job_id]
         assert job["status"] == "failed"
@@ -528,17 +564,15 @@ class TestRunKaggleDownload:
 
         request = KaggleDownloadRequest(
             dataset="owner/ds",
-            kaggle_username="alice",
-            kaggle_key="secret",
         )
 
         with (
             patch("img_classifier_api.routers.datasets._datasets_dir", return_value=datasets_dir),
             patch("img_classifier_api.routers.datasets._download_file", side_effect=fake_download),
         ):
-            await datasets_module._run_kaggle_download(job_id, request)
+            await datasets_module._run_kaggle_download(job_id, request, _CREDENTIALS)
 
         auth = captured_headers.get("Authorization", "")
         assert auth.startswith("Basic ")
         decoded = base64.b64decode(auth[len("Basic ") :]).decode()
-        assert decoded == "alice:secret"
+        assert decoded == "user:key123"
