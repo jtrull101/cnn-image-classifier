@@ -2,7 +2,7 @@
 
 Supports downloading datasets from:
 - Any direct URL (GitHub release assets, etc.)
-- Kaggle via the Kaggle REST API (username + key authentication)
+- Kaggle via the Kaggle REST API (credentials read from OpenBao)
 
 Downloaded archives (ZIP) are automatically extracted.
 """
@@ -26,6 +26,12 @@ from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, Field
 
 from img_classifier_api.job_events import JobEventHub, stream_job_events
+from img_classifier_api.openbao import (
+    KaggleCredentials,
+    SecretStoreError,
+    SecretStoreErrorCode,
+    fetch_kaggle_credentials,
+)
 from img_classifier_api.schemas import ErrorDetail, MessageResponse, error_response
 
 logger = logging.getLogger(__name__)
@@ -151,15 +157,20 @@ class DownloadUrlRequest(BaseModel):
 
 
 class KaggleDownloadRequest(BaseModel):
-    """Request to download a dataset from Kaggle using API credentials."""
+    """Request to download a dataset from Kaggle; credentials come from OpenBao, not the client."""
 
     dataset: str = Field(
         ..., description="Kaggle dataset identifier in the form 'owner/dataset-name'"
     )
-    kaggle_username: str = Field(..., description="Kaggle username")
-    kaggle_key: str = Field(..., description="Kaggle API key")
     name: str | None = Field(None, description="Dataset name (defaults to Kaggle dataset slug)")
     extract: bool = Field(True, description="Extract the downloaded ZIP archive")
+
+
+class SecretStoreProblem(BaseModel):
+    """Body of a 503 when the Kaggle credentials cannot be read from OpenBao."""
+
+    code: SecretStoreErrorCode
+    message: str
 
 
 class DownloadJobResponse(BaseModel):
@@ -261,19 +272,31 @@ async def download_dataset_from_url(
     )
 
 
-@router.post("/datasets/download/kaggle", response_model=DownloadJobResponse)
+@router.post(
+    "/datasets/download/kaggle",
+    response_model=DownloadJobResponse,
+    responses={
+        503: {"model": SecretStoreProblem, "description": "OpenBao credentials unavailable"}
+    },
+)
 async def download_dataset_from_kaggle(
     request: KaggleDownloadRequest,
     background_tasks: BackgroundTasks,
 ) -> DownloadJobResponse:
     """Queue a dataset download from Kaggle using the Kaggle REST API.
 
-    Authenticates with Basic auth (``kaggle_username:kaggle_key``) against
-    ``https://www.kaggle.com/api/v1/datasets/download/<owner>/<dataset>``,
-    equivalent to the ``curl`` command recommended in Kaggle's documentation.
+    The Kaggle username and key are read from OpenBao when the request arrives, so a missing or
+    unreachable secret store fails here with 503 instead of in the background. They authenticate
+    with Basic auth against
+    ``https://www.kaggle.com/api/v1/datasets/download/<owner>/<dataset>``.
     """
     if "/" not in request.dataset:
         raise HTTPException(400, "dataset must be in the format 'owner/dataset-name'")
+    try:
+        credentials = await fetch_kaggle_credentials()
+    except SecretStoreError as error:
+        problem = SecretStoreProblem(code=error.code, message=error.message)
+        raise HTTPException(503, detail=problem.model_dump(mode="json")) from None
 
     job_id = str(uuid.uuid4())
     created_at = datetime.now()
@@ -287,7 +310,7 @@ async def download_dataset_from_kaggle(
         "created_at": created_at,
         "completed_at": None,
     }
-    background_tasks.add_task(_run_kaggle_download, job_id, request)
+    background_tasks.add_task(_run_kaggle_download, job_id, request, credentials)
     return DownloadJobResponse(
         job_id=job_id,
         status=DownloadJobStatus.QUEUED,
@@ -419,7 +442,9 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
         publish_download_status(job_id)
 
 
-async def _run_kaggle_download(job_id: str, request: KaggleDownloadRequest) -> None:
+async def _run_kaggle_download(
+    job_id: str, request: KaggleDownloadRequest, credentials: KaggleCredentials
+) -> None:
     """Background task: download a dataset from Kaggle."""
     try:
         download_jobs[job_id]["status"] = DownloadJobStatus.RUNNING
@@ -433,8 +458,8 @@ async def _run_kaggle_download(job_id: str, request: KaggleDownloadRequest) -> N
         dataset_name = request.name or slug
         url = f"https://www.kaggle.com/api/v1/datasets/download/{owner}/{slug}"
 
-        credentials = f"{request.kaggle_username}:{request.kaggle_key}"
-        encoded = base64.b64encode(credentials.encode()).decode()
+        pair = f"{credentials.username}:{credentials.key}"
+        encoded = base64.b64encode(pair.encode()).decode()
         headers = {"Authorization": f"Basic {encoded}"}
 
         zip_filename = f"{slug}.zip"

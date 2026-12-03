@@ -298,30 +298,7 @@
                         >
                         <p class="text-xs text-base-content/40 mt-1">Format: <code>owner/dataset-name</code></p>
                     </div>
-                    <div>
-                        <label class="block text-sm font-medium text-base-content mb-1" for="kg-user">
-                            Kaggle username <span class="text-error">*</span>
-                        </label>
-                        <input
-                            id="kg-user"
-                            type="text"
-                            class="w-full px-3 py-2 border border-base-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                            placeholder="username"
-                            x-model="kaggleForm.kaggle_username"
-                        >
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-base-content mb-1" for="kg-key">
-                            Kaggle API key <span class="text-error">*</span>
-                        </label>
-                        <input
-                            id="kg-key"
-                            type="password"
-                            class="w-full px-3 py-2 border border-base-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                            placeholder="••••••••••••••••"
-                            x-model="kaggleForm.kaggle_key"
-                        >
-                    </div>
+                    <p class="text-xs text-base-content/40">Kaggle credentials are read from the server's secret store (OpenBao).</p>
                     <div>
                         <label class="block text-sm font-medium text-base-content mb-1" for="kg-name">
                             Dataset name (optional)
@@ -340,7 +317,7 @@
                     </label>
                     <button
                         class="btn btn-primary w-full"
-                        :disabled="!kaggleForm.dataset.trim() || !kaggleForm.kaggle_username.trim() || !kaggleForm.kaggle_key.trim() || kaggleSubmitting"
+                        :disabled="!kaggleForm.dataset.trim() || kaggleSubmitting"
                         @click="downloadFromKaggle()"
                     >
                         <span x-show="!kaggleSubmitting">Queue Kaggle Download</span>
@@ -412,7 +389,7 @@ function datasetManagerPage() {
         urlForm: { url: "", name: "", authorization: "", extract: true },
         urlSubmitting: false,
 
-        kaggleForm: { dataset: "", kaggle_username: "", kaggle_key: "", name: "", extract: true },
+        kaggleForm: { dataset: "", name: "", extract: true },
         kaggleSubmitting: false,
 
         get totalItems() {
@@ -484,14 +461,11 @@ function datasetManagerPage() {
         },
 
         async downloadFromKaggle() {
-            if (!this.kaggleForm.dataset.trim() || !this.kaggleForm.kaggle_username.trim()
-                    || !this.kaggleForm.kaggle_key.trim() || this.kaggleSubmitting) return;
+            if (!this.kaggleForm.dataset.trim() || this.kaggleSubmitting) return;
             this.kaggleSubmitting = true;
             try {
                 const body = {
                     dataset: this.kaggleForm.dataset.trim(),
-                    kaggle_username: this.kaggleForm.kaggle_username.trim(),
-                    kaggle_key: this.kaggleForm.kaggle_key.trim(),
                     extract: this.kaggleForm.extract,
                 };
                 if (this.kaggleForm.name.trim()) body.name = this.kaggleForm.name.trim();
@@ -499,7 +473,7 @@ function datasetManagerPage() {
                 const job = await window.utils.api.post("/api/datasets/download/kaggle", body);
                 this.allJobs = [job, ...this.allJobs];
                 this.activeJobs = [job, ...this.activeJobs];
-                this.kaggleForm = { dataset: "", kaggle_username: "", kaggle_key: "", name: "", extract: true };
+                this.kaggleForm = { dataset: "", name: "", extract: true };
                 this.showAlert("Kaggle download queued! Polling for progress…", "info");
                 this.pollJob(job.job_id);
             } catch (e) {
