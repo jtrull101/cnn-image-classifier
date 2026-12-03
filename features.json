@@ -205,5 +205,17 @@
       "apps/api/tests/integration/test_live_api.py"
     ],
     "notes": ""
+  },
+  {
+    "id": "typed-training-metrics",
+    "title": "Typed training metrics in the OpenAPI spec",
+    "status": "done",
+    "plan": "plans/typed-training-metrics/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_training_router.py",
+      "apps/api/tests/unit/test_openapi_spec.py",
+      "tests/integration/test_api_training_job.py"
+    ],
+    "notes": ""
   }
 ]
