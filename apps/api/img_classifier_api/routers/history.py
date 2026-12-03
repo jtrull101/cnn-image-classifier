@@ -27,7 +27,7 @@ from img_classifier_api.routers._constants import (
     _MEDIA_TYPE_CSV,
     _MEDIA_TYPE_JSON,
 )
-from img_classifier_api.schemas import ExportFormat, MessageResponse
+from img_classifier_api.schemas import ExportFormat, MessageResponse, html_or_json
 from img_classifier_api.timestamps import UtcDatetime
 
 _TIMESTAMP_FORMAT = "%b %d, %Y %I:%M %p"
@@ -41,6 +41,21 @@ class PredictionHistoryItem(BaseModel):
 
     id: int
     timestamp: UtcDatetime
+    image_name: str
+    image_hash: str | None
+    model_name: str
+    predicted_class: str
+    confidence: float
+    probabilities: dict[str, float]
+    image_thumbnail: str | None
+    user_session: str | None
+
+
+class ExportedPrediction(BaseModel):
+    """One record of the JSON history export."""
+
+    id: int
+    timestamp: UtcDatetime | None
     image_name: str
     image_hash: str | None
     model_name: str
@@ -90,7 +105,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.get("/history", response_model=None)
+@router.get(
+    "/history",
+    response_model=None,
+    responses={200: html_or_json(PredictionHistoryResponse)},
+)
 async def get_history(
     request: Request,
     *,
@@ -185,7 +204,15 @@ async def get_history(
     )
 
 
-@router.get("/history/export")
+@router.get(
+    "/history/export",
+    responses={
+        200: {
+            "model": list[ExportedPrediction],
+            "content": {_MEDIA_TYPE_CSV: {"schema": {"type": "string"}}},
+        }
+    },
+)
 async def export_history(
     *,
     export_format: Annotated[ExportFormat, Query(description="Export format")] = ExportFormat.JSON,

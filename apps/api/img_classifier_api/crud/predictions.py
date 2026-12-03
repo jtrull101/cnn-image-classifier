@@ -4,13 +4,14 @@ import csv
 import io
 import json
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from img_classifier_api.models.prediction import PredictionHistory
 from img_classifier_api.schemas import ExportFormat
+from img_classifier_api.timestamps import as_utc
 
 
 def create_prediction(db: Session, prediction_data: dict[str, Any]) -> PredictionHistory:
@@ -184,7 +185,9 @@ def export_predictions(
             writer.writerow(
                 {
                     "id": pred.id,
-                    "timestamp": pred.timestamp.isoformat() if pred.timestamp is not None else "",
+                    "timestamp": as_utc(cast(datetime, pred.timestamp)).isoformat()
+                    if pred.timestamp is not None
+                    else "",
                     "image_name": pred.image_name,
                     "model_name": pred.model_name,
                     "predicted_class": pred.predicted_class,

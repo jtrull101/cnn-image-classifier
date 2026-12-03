@@ -18,6 +18,7 @@ _NAIVE = datetime(2026, 1, 2, 3, 4, 5)
 _MODELS: dict[str, type[BaseModel]] = {
     "DownloadJobResponse": datasets.DownloadJobResponse,
     "DownloadStatusResponse": datasets.DownloadStatusResponse,
+    "ExportedPrediction": history.ExportedPrediction,
     "PredictionHistoryItem": history.PredictionHistoryItem,
     "TrainingJobResponse": training.TrainingJobResponse,
     "TrainingStatusResponse": training.TrainingStatusResponse,
