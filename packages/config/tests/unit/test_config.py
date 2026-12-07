@@ -60,7 +60,7 @@ class TestBaseConfig:
         assert self.config.data_path is not None
         assert self.config.models_dir == self.config.working_dir / "models"
         assert self.config.logs_dir == self.config.working_dir / "logs"
-        assert self.config.cache_dir == self.config.data_path / "cache"
+        assert self.config.cache_dir == self.config.working_dir / "cache"
 
     @pytest.mark.smoke
     def test_create_directories(self):

@@ -98,7 +98,7 @@ def mock_config(isolated_tmp_dir):
     config.dataset_zip_id = None
     config.models_dir = isolated_tmp_dir / "models"
     config.logs_dir = isolated_tmp_dir / "logs"
-    config.cache_dir = isolated_tmp_dir / "data" / "cache"
+    config.cache_dir = isolated_tmp_dir / "cache"
     config.num_classes = 4
     config.class_names = ["class1", "class2", "class3", "class4"]
     config.input_shape = (128, 128, 3)

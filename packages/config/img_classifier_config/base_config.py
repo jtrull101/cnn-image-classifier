@@ -92,15 +92,10 @@ class BaseConfig(BaseSettings):
     def cache_dir(self) -> Path:
         """Get the cache directory for pickled data.
 
-        Requires data_path to be set (typically via DatasetConfig.model_post_init).
-        Raises RuntimeError if called before data_path is initialised.
+        Lives under working_dir, not data_path, so it never shows up as a class folder
+        inside the dataset.
         """
-        if self.data_path is None:
-            raise RuntimeError(
-                "cache_dir is unavailable: data_path has not been set. "
-                "Ensure model_post_init has been called or pass dataset_path to the config."
-            )
-        return self.data_path / "cache"
+        return self.working_dir / "cache"
 
     def create_directories(self) -> None:
         """Create all necessary directories."""
