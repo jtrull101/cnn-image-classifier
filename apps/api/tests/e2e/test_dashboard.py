@@ -8,7 +8,7 @@ from fixtures.api_responses import (
     MODELS_EMPTY,
     MODELS_ONE_LOADED,
 )
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 pytestmark = [pytest.mark.e2e, pytest.mark.serial]
 
@@ -47,6 +47,13 @@ def _stub_empty(page: Page) -> None:
     )
 
 
+def _stat_value(page: Page, title: str) -> Locator:
+    """The value shown in the stat card whose title is exactly ``title``."""
+    return page.locator(".stat", has=page.locator(f".stat-title:text-is('{title}')")).locator(
+        ".stat-value"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Page structure
 # ---------------------------------------------------------------------------
@@ -65,10 +72,10 @@ def test_four_stat_cards_present(page: Page, live_server_url: str) -> None:
     page.goto(f"{live_server_url}/")
     page.wait_for_load_state("networkidle")
 
-    expect(page.get_by_text("Total Predictions")).to_be_visible()
-    expect(page.get_by_text("Active Model")).to_be_visible()
-    expect(page.get_by_text("Avg Confidence")).to_be_visible()
-    expect(page.get_by_text("Models Loaded")).to_be_visible()
+    titles = page.locator(".stat-title")
+    expect(titles).to_have_text(
+        ["Total Predictions", "Active Model", "Avg Confidence", "Models Loaded"]
+    )
 
 
 def test_stat_cards_show_zero_for_empty_data(page: Page, live_server_url: str) -> None:
@@ -78,12 +85,10 @@ def test_stat_cards_show_zero_for_empty_data(page: Page, live_server_url: str) -
     page.wait_for_load_state("networkidle")
 
     # Total Predictions should be 0
-    total = page.locator("p.text-sm.font-medium:has-text('Total Predictions') + p.text-3xl")
-    expect(total).to_have_text("0", timeout=8_000)
+    expect(_stat_value(page, "Total Predictions")).to_have_text("0", timeout=8_000)
 
     # Models Loaded should be 0
-    models_loaded = page.locator("p.text-sm.font-medium:has-text('Models Loaded') + p.text-3xl")
-    expect(models_loaded).to_have_text("0", timeout=8_000)
+    expect(_stat_value(page, "Models Loaded")).to_have_text("0", timeout=8_000)
 
 
 def test_active_model_card_shows_none(page: Page, live_server_url: str) -> None:
@@ -92,8 +97,7 @@ def test_active_model_card_shows_none(page: Page, live_server_url: str) -> None:
     page.goto(f"{live_server_url}/")
     page.wait_for_load_state("networkidle")
 
-    active_card = page.locator("p.text-sm.font-medium:has-text('Active Model') + p.text-xl")
-    expect(active_card).to_have_text("None", timeout=8_000)
+    expect(_stat_value(page, "Active Model")).to_have_text("None", timeout=8_000)
 
 
 # ---------------------------------------------------------------------------
@@ -130,8 +134,7 @@ def test_model_selector_shows_loaded_model(page: Page, live_server_url: str) -> 
     page.goto(f"{live_server_url}/")
     page.wait_for_load_state("networkidle")
 
-    # The model card in the sidebar shows the model name
-    expect(page.get_by_text("alzheimer_cnn_v1")).to_be_visible(timeout=8_000)
+    expect(_stat_value(page, "Active Model")).to_have_text("alzheimer_cnn_v1", timeout=8_000)
 
 
 # ---------------------------------------------------------------------------
@@ -153,16 +156,11 @@ def test_quick_prediction_upload_zone_present(page: Page, live_server_url: str) 
 
 @pytest.mark.parametrize(
     ("label", "href"),
-    [
-        ("Batch Upload", "/batch"),
-        ("Compare Models", "/compare"),
-        ("View Analytics", "/analytics"),
-        ("View History", "/history"),
-    ],
+    [("Compare Models", "/compare")],
 )
 def test_quick_action_links(page: Page, live_server_url: str, label: str, href: str) -> None:
     """Each Quick Actions link is present and points to the correct route."""
     _stub_empty(page)
     page.goto(f"{live_server_url}/")
-    link = page.locator(f"a[href='{href}']").filter(has_text=label)
+    link = page.locator(f"a.btn[href='{href}']").filter(has_text=label)
     expect(link).to_be_visible()

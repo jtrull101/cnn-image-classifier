@@ -60,12 +60,12 @@ def test_navbar_renders_on_page(page: Page, live_server_url: str, path: str) -> 
 def test_active_nav_link_has_highlight_class(
     page: Page, live_server_url: str, path: str, link_href: str
 ) -> None:
-    """The nav link matching the current page has bg-primary-100 in its class."""
+    """The nav link matching the current page has bg-primary/10 in its class."""
     _stub_models_empty(page)
     page.goto(f"{live_server_url}{path}")
     # The active link is the desktop-nav anchor with the exact href
     active_link = page.locator(f"nav .hidden.md\\:flex a[href='{link_href}']")
-    expect(active_link).to_have_class(re.compile(r"bg-primary-100"))
+    expect(active_link).to_have_class(re.compile(r"bg-primary/10"))
 
 
 # ---------------------------------------------------------------------------

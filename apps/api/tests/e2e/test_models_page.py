@@ -65,13 +65,14 @@ def test_empty_state_shows_no_models_text(page: Page, live_server_url: str) -> N
 def test_loaded_model_card_shows_name(page: Page, live_server_url: str) -> None:
     """The model card displays the model name."""
     _goto_models(page, live_server_url, MODELS_ONE_LOADED)
-    expect(page.get_by_text("alzheimer_cnn_v1")).to_be_visible(timeout=8_000)
+    expect(page.locator(".model-card h3")).to_have_text("alzheimer_cnn_v1", timeout=8_000)
 
 
 def test_loaded_model_card_shows_num_classes(page: Page, live_server_url: str) -> None:
     """The model card displays class count."""
     _goto_models(page, live_server_url, MODELS_ONE_LOADED)
-    expect(page.get_by_text("4")).to_be_visible(timeout=8_000)
+    classes = page.locator(".model-card div:has(> span:text-is('Classes:'))")
+    expect(classes).to_have_text(re.compile(r"Classes:\s*4"), timeout=8_000)
 
 
 def test_loaded_model_card_shows_accuracy(page: Page, live_server_url: str) -> None:
@@ -91,7 +92,7 @@ def test_loaded_model_card_shows_input_shape(page: Page, live_server_url: str) -
 def test_active_model_has_active_badge(page: Page, live_server_url: str) -> None:
     """The current active model's card displays the '✓ Active' badge."""
     _goto_models(page, live_server_url, MODELS_ONE_LOADED)
-    expect(page.get_by_text("✓ Active")).to_be_visible(timeout=8_000)
+    expect(page.locator(".model-card .badge")).to_have_text("Active", timeout=8_000)
 
 
 def test_activate_button_disabled_for_current_model(page: Page, live_server_url: str) -> None:
@@ -173,7 +174,7 @@ def test_unload_button_opens_confirmation_dialog(page: Page, live_server_url: st
     # Dialog should show the model name in bold
     dialog_text = page.locator("text=Unload Model?")
     expect(dialog_text).to_be_visible(timeout=4_000)
-    expect(page.get_by_text("alzheimer_cnn_v1", exact=False)).to_be_visible()
+    expect(page.locator("strong[x-text='confirmUnloadName']")).to_have_text("alzheimer_cnn_v1")
 
 
 def test_cancel_button_dismisses_unload_dialog(page: Page, live_server_url: str) -> None:
