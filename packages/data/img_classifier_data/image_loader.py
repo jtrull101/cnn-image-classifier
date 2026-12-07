@@ -90,6 +90,7 @@ class ImageDataLoader(BaseDataLoader):
         extracted_path = self.config.data_path / self.config.dataset_name
         if not extracted_path.exists():
             if not zip_path.exists():
+                self._reject_flat_layout()
                 logger.warning("Dataset zip not found at %s", zip_path)
                 return False
 
@@ -103,6 +104,23 @@ class ImageDataLoader(BaseDataLoader):
             organize_dataset(extracted_path, self.config.data_path)
 
         return True
+
+    def _reject_flat_layout(self) -> None:
+        """Raise when the dataset holds class folders but no train/test folders.
+
+        Raises:
+            ValueError: naming the layout the loader expects.
+        """
+        if self.config.data_path is None:
+            raise RuntimeError("data_path should be set")
+        has_split = (self.config.train_path or self.config.data_path / "train").exists() or (
+            self.config.test_path or self.config.data_path / "test"
+        ).exists()
+        if not has_split and self.get_categories(self.config.data_path):
+            raise ValueError(
+                f"{self.config.data_path} has no 'train' and 'test' folders. "
+                "Arrange it as train/<class>/<image> and test/<class>/<image>."
+            )
 
     def _get_cache_path(self, train: bool) -> tuple[Path, Path]:
         """Get cache file paths for X and y data.
