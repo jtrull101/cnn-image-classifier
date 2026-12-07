@@ -176,7 +176,7 @@ def test_predict_result_shows_class_name(page: Page, live_server_url: str, tmp_p
     page.select_option("select", value="alzheimer_cnn_v1")
     page.locator("button:has-text('Classify Image')").click()
 
-    expect(page.get_by_text("NonDemented")).to_be_visible(timeout=10_000)
+    expect(page.locator("p.text-4xl")).to_have_text("NonDemented", timeout=10_000)
 
 
 def test_predict_result_shows_confidence_bar(page: Page, live_server_url: str, tmp_path) -> None:
@@ -215,10 +215,11 @@ def test_predict_result_shows_probability_rows(page: Page, live_server_url: str,
     page.locator("button:has-text('Classify Image')").click()
 
     # Wait for result to render
-    expect(page.get_by_text("NonDemented")).to_be_visible(timeout=10_000)
+    expect(page.locator("p.text-4xl")).to_have_text("NonDemented", timeout=10_000)
 
-    for class_name in PREDICTION_RESULT["probabilities"]:
-        expect(page.get_by_text(class_name)).to_be_visible(timeout=4_000)
+    labels = page.locator("span.w-32")
+    expect(labels).to_have_count(len(PREDICTION_RESULT["probabilities"]), timeout=4_000)
+    assert set(labels.all_inner_texts()) == set(PREDICTION_RESULT["probabilities"])
 
 
 def test_classify_another_clears_result(page: Page, live_server_url: str, tmp_path) -> None:
@@ -236,7 +237,7 @@ def test_classify_another_clears_result(page: Page, live_server_url: str, tmp_pa
     _upload_test_image(page, tmp_path)
     page.select_option("select", value="alzheimer_cnn_v1")
     page.locator("button:has-text('Classify Image')").click()
-    expect(page.get_by_text("NonDemented")).to_be_visible(timeout=10_000)
+    expect(page.locator("p.text-4xl")).to_have_text("NonDemented", timeout=10_000)
 
     page.locator("button:has-text('Classify another image')").click()
     expect(page.locator(".card").filter(has_text="Result")).to_be_hidden(timeout=4_000)
