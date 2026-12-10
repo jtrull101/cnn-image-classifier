@@ -176,14 +176,14 @@
     "status": "done",
     "plan": "plans/openapi-spec/plan.md",
     "tests": [
-      "apps/api/tests/unit/test_openapi_spec.py"
+      "apps/api/tests/unit/test_openapi_spec.py", "apps/api/tests/unit/test_typed_responses.py"
     ],
-    "notes": "Three routes still have untyped responses; tracked in the plan"
+    "notes": ""
   },
   {
     "id": "remove-suppressions",
     "title": "Remove lint, type and test warning suppressions",
-    "status": "in-progress",
+    "status": "blocked",
     "plan": "plans/remove-suppressions/plan.md",
     "tests": [
       "apps/api/tests/unit/test_database.py"
@@ -211,12 +211,12 @@
   {
     "id": "require-python-3-12",
     "title": "Require Python 3.12 or later",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/require-python-3-12/plan.md",
     "tests": [
       "tests/unit/test_renovate_config.py"
     ],
-    "notes": "Merge waits on removing the required Python 3.11 check from branch protection."
+    "notes": ""
   },
   {
     "id": "security-dependency-updates",

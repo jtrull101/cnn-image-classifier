@@ -5,7 +5,7 @@ Goal: let Renovate raise `numpy` to 2.5, which needs Python 3.12, without ignore
 - [x] `requires-python = ">=3.12,<3.14"` in every package; relock.
 - [x] CI smoke matrix 3.12 and 3.13; Pyright 3.12; docs and Renovate description updated.
 - [x] ADR 0006 supersedes ADR 0003.
-- [ ] Remove the required check "Smoke Tests - Python 3.11" from `main`'s branch protection (needs the user's approval), then merge.
+- [x] Remove the required check "Smoke Tests - Python 3.11" from `main`'s branch protection, then merge.
 
 Decisions:
 
