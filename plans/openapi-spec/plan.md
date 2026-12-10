@@ -5,7 +5,7 @@ Goal: clients generate SDKs from a committed spec that can't drift from the app 
 - [x] `img_classifier_api.openapi_spec` renders the spec as stable JSON and writes or checks it.
 - [x] `make openapi` writes `apps/api/openapi.json`.
 - [x] `test_openapi_spec.py` fails when the committed spec is out of date.
-- [ ] Typed response models for `/api/analytics/summary`, `/api/history` and `/api/history/export` (follow-up).
+- [x] Typed response models for `/api/analytics/summary`, `/api/history` and `/api/history/export`.
 
 Decisions: the drift check is a unit test rather than a separate CI step, so `make check` and every
 workflow that runs the suite enforce it (2026-12-02).
