@@ -9,7 +9,7 @@ classifier can run alone against its own throwaway Keycloak.
 - [x] Local Keycloak (compose override, dev realm, generated certificates).
 - [x] Tests against real Keycloak, nginx and oauth2-proxy.
 - [x] Docs, ADR 0010, `.env.example`, OpenAPI spec, mutation scope.
-- [ ] Merge only when the user says so: Health Scan AI still calls the API with `X-API-Key`.
+- [x] Merge as a hard cutover, with no window that also accepts the key (user, 2026-12-10).
 - [ ] Add the classifier clients to the Health Scan AI realm once it is on their `main`.
 
 Decisions (user, 2026-12-10):

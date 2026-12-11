@@ -141,10 +141,10 @@
   {
     "id": "keycloak-jwt",
     "title": "Replace the API key with Keycloak tokens",
-    "status": "in_progress",
+    "status": "blocked",
     "plan": "plans/keycloak-jwt/plan.md",
     "tests": ["apps/api/tests/unit/test_auth.py", "tests/integration/test_nginx_sso.py", "tests/integration/test_keycloak_stack.py"],
-    "notes": "Do not merge until Health Scan AI can send tokens, or the user says so."
+    "notes": "Shipped. The classifier clients wait for the Health Scan AI realm to reach its main."
   },
   {
     "id": "keycloak-sso",
