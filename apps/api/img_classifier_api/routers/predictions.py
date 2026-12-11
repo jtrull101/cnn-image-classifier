@@ -174,7 +174,7 @@ async def predict_image(
         raise
     except Exception as e:
         logger.exception("Prediction failed")
-        raise HTTPException(500, f"Prediction error: {e!s}") from e
+        raise HTTPException(500, "Prediction failed") from e
 
     if save_to_history:
         info = request.app.state.model_manager.get_info(model_name)

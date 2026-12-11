@@ -137,6 +137,16 @@
     "notes": "The web UI sends no key on any request, so it only works with authentication off."
   },
   {
+    "id": "hide-internal-errors",
+    "title": "Keep internal error text away from API clients",
+    "status": "done",
+    "plan": "plans/hide-internal-errors/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_error_leaks.py"
+    ],
+    "notes": "404 details and the allowed-directories 403 are not covered."
+  },
+  {
     "id": "job-events-sse",
     "title": "Job events over Server-Sent Events",
     "status": "done",

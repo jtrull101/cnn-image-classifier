@@ -102,6 +102,8 @@ class SyncResponse(BaseModel):
 
 logger = logging.getLogger(__name__)
 
+_SYNC_ERROR = "Could not be saved"
+
 router = APIRouter()
 
 
@@ -303,11 +305,13 @@ async def sync_history(
             create_prediction(db, pred_data)
             synced += 1
 
-        except (ValueError, SQLAlchemyError) as e:
+        except (ValueError, SQLAlchemyError):
             logger.exception(
                 "Failed to sync prediction '%s'", pred_data.get("image_name", "unknown")
             )
-            errors.append({"prediction": pred_data.get("image_name", "unknown"), "error": str(e)})
+            errors.append(
+                {"prediction": pred_data.get("image_name", "unknown"), "error": _SYNC_ERROR}
+            )
 
     return SyncResponse(
         message="Sync completed",
