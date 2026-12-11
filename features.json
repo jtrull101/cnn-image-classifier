@@ -1,5 +1,16 @@
 [
   {
+    "id": "archive-extraction-limit",
+    "title": "Limit what a downloaded dataset archive may unpack to",
+    "status": "done",
+    "plan": "plans/archive-extraction-limit/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_safe_extract.py",
+      "apps/api/tests/unit/test_datasets_router.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fastapi-ui-enhancement",
     "title": "Full-featured web UI for the classifier API",
     "status": "planned",
