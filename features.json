@@ -139,15 +139,23 @@
     "notes": ""
   },
   {
+    "id": "keycloak-jwt",
+    "title": "Replace the API key with Keycloak tokens",
+    "status": "blocked",
+    "plan": "plans/keycloak-jwt/plan.md",
+    "tests": ["apps/api/tests/unit/test_auth.py", "tests/integration/test_nginx_sso.py", "tests/integration/test_keycloak_stack.py"],
+    "notes": "Shipped. The classifier clients wait for the Health Scan AI realm to reach its main."
+  },
+  {
     "id": "keycloak-sso",
     "title": "Keycloak sign-in and role-gated model creation",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/keycloak-sso/plan.md",
     "tests": [
       "tests/integration/test_nginx_sso.py",
       "tests/unit/test_compose_sso.py"
     ],
-    "notes": "Not yet run against a real Keycloak and oauth2-proxy."
+    "notes": "Superseded in part by keycloak-jwt."
   },
   {
     "id": "major-dependency-upgrades",

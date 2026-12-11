@@ -1,72 +1,86 @@
 # Keycloak sign-in
 
-With Docker Compose, people sign in through Keycloak and nginx decides what they may do by role.
-Scripts keep using the API key.
+Every `/api` request and the `/ws` WebSocket need an access token issued by Keycloak
+([ADR 10](adr/0010-keycloak-tokens-replace-the-api-key.md)). Browsers sign in through oauth2-proxy;
+scripts and services use client credentials.
 
 ```mermaid
 flowchart LR
     Browser -->|HTTPS| nginx
-    Script -->|X-API-Key| nginx
+    Script -->|Bearer token| nginx
     nginx -->|auth subrequest| oauth2-proxy
     oauth2-proxy -->|OIDC| Keycloak
-    nginx -->|adds X-API-Key| API
+    nginx -->|Bearer token| API
+    API -->|signing keys| Keycloak
 ```
+
+A request with its own bearer token skips the login on `/api` and `/ws` only; web pages always need
+a session. nginx only authenticates. The API checks the token's signature, issuer, audience and expiry, and
+decides by role.
 
 ## Roles
 
 | Role (default name) | Allows |
 |---|---|
 | `classifier-user` | Opening the app, predictions, history, analytics, reading models, datasets and jobs, the progress WebSocket |
-| `classifier-creator` | Everything above, plus any non-GET request under `/api/training`, `/api/datasets` and `/api/models` (start training, download or delete datasets, load, activate or unload models) |
+| `classifier-creator` | Everything above, plus any non-GET request under `/api/training`, `/api/datasets` and `/api/models` |
 
-`/health` needs no sign-in. Change the names with `IMG_CLASSIFIER_USER_ROLE` and
+`/health` needs no token. Change the names with `IMG_CLASSIFIER_USER_ROLE` and
 `IMG_CLASSIFIER_CREATOR_ROLE`.
 
-## Set up Keycloak
+## Run it alone, with its own Keycloak
 
-Any realm works.
+`make up-local` creates certificates and random secrets (`keycloak/local.env`) and starts the app
+with a throwaway Keycloak. Open `https://localhost` and sign in as `viewer` or `creator` with
+`IMG_CLASSIFIER_LOCAL_PASSWORD` from that file. Trust `nginx/certs/cert.pem` and
+`keycloak/certs/ca.crt`. `make down-local` removes it and its data.
 
-1. Create a client: OpenID Connect, client authentication on (confidential), standard flow on.
-   Valid redirect URI: `<public URL>/oauth2/callback`.
-2. Create the two client roles above.
-3. Add a mapper to the client's dedicated scope: type *User Client Role*, client the one you
-   created, token claim name `roles`, multivalued, add to ID token and access token.
-4. Give people the roles, directly or through groups.
+A script gets a token like this:
+
+```bash
+curl --cacert keycloak/certs/ca.crt \
+  -u "cnn-image-classifier-service:$SERVICE_CLIENT_SECRET" -d grant_type=client_credentials \
+  https://localhost:8443/realms/cnn-image-classifier-local/protocol/openid-connect/token
+```
+
+and sends `Authorization: Bearer <access_token>`. Tokens last five minutes.
+
+## Use a shared Keycloak
+
+The shared realm is Health Scan AI's; add the classifier's clients to its realm file. The local
+realm, `keycloak/cnn-image-classifier-local-realm.json`, shows what is needed:
+
+| Client | Purpose |
+|---|---|
+| `cnn-image-classifier` | Bearer only. Holds the roles and is the audience of access tokens |
+| `cnn-image-classifier-ui` | Confidential, standard flow, PKCE S256. Redirect URI `<public URL>/oauth2/callback` |
+| `cnn-image-classifier-service` | Service account for scripts and services |
+
+Give each `fullScopeAllowed: false`, scope mappings for the classifier's roles only, a client-role
+mapper to a multivalued `roles` claim, and an audience mapper for `cnn-image-classifier`. Without
+the first two, another app's audience can end up in a token.
 
 ## Configure the app
 
-Copy `.env.example` to `.env` and set the `IMG_CLASSIFIER_OIDC_*`, `IMG_CLASSIFIER_PUBLIC_URL` and
-`IMG_CLASSIFIER_API_KEY` values, then `make up`. Compose refuses to start when one is missing.
+Copy `.env.example` to `.env`, set the values below, then `make up`.
 
 | Variable | Value |
 |---|---|
-| `IMG_CLASSIFIER_OIDC_ISSUER_URL` | The realm URL as Keycloak advertises it, for example `https://keycloak.example.com/realms/main` |
-| `IMG_CLASSIFIER_OIDC_CLIENT_ID`, `..._CLIENT_SECRET` | From step 1 |
+| `IMG_CLASSIFIER_OIDC_ISSUER_URL` | The realm URL as Keycloak advertises it, `https://…/realms/<realm>` |
+| `IMG_CLASSIFIER_OIDC_JWKS_URL` | Only if the API reaches Keycloak at another address than the issuer |
+| `IMG_CLASSIFIER_OIDC_CA_CERT` | Path inside the API container of a private CA, mounted by you |
+| `IMG_CLASSIFIER_OIDC_AUDIENCE` | Default `cnn-image-classifier` |
+| `IMG_CLASSIFIER_OIDC_CLIENT_ID`, `..._CLIENT_SECRET` | The `-ui` client |
 | `IMG_CLASSIFIER_OIDC_COOKIE_SECRET` | 32 random bytes, base64url |
 | `IMG_CLASSIFIER_PUBLIC_URL` | Where users open the app, no trailing slash |
-| `IMG_CLASSIFIER_API_KEY` | Held by nginx for signed-in users; scripts send it themselves |
 
-## Public or private network
+oauth2-proxy and the API must reach Keycloak from their containers, and the browser must reach it
+too. When those addresses differ, follow `docker-compose.keycloak.yml`: it skips discovery and sets
+the login, token and key URLs separately. A private CA also goes to oauth2-proxy through
+`OAUTH2_PROXY_PROVIDER_CA_FILES`.
 
-oauth2-proxy must reach the issuer URL from inside its container, and the browser must reach it
-too, because Keycloak serves the login page.
+## Running without Keycloak
 
-- **Public Keycloak:** use its public URL.
-- **Private network:** use a name both can resolve. Give the container the name with
-  `extra_hosts` or a shared compose network in a `docker-compose.override.yml`, and set Keycloak's
-  hostname so its issuer matches that URL.
-- **Different internal and public addresses:** set `OAUTH2_PROXY_SKIP_OIDC_DISCOVERY=true` with
-  `OAUTH2_PROXY_LOGIN_URL` (public) and `OAUTH2_PROXY_REDEEM_URL` and `OAUTH2_PROXY_OIDC_JWKS_URL`
-  (internal) in the override file.
-
-## Scripts and services
-
-A request that carries its own `X-API-Key` skips the sign-in and goes straight to the API, which
-checks the key. This is why compose requires `IMG_CLASSIFIER_API_KEY`: without it the API would
-accept those requests unauthenticated. nginx drops any `X-Auth-Request-User` such a client sends.
-
-## What nginx checks
-
-The role checks live in `nginx/templates/default.conf.template`, and
-`tests/integration/test_nginx_sso.py` runs that file in a real nginx. The API itself only checks the
-key, so nginx must stay the only way in: the `api` and `oauth2-proxy` services publish no ports.
+`IMG_CLASSIFIER_AUTH_DISABLED=true` turns authentication off, for development and tests only.
+Without it the API refuses to start unless an issuer is configured. The web pages get their token
+from nginx, so a bare API (`apps/api/run_api.py`) needs this switch to serve them.

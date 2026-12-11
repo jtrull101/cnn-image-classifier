@@ -48,7 +48,14 @@ class Handler(BaseHTTPRequestHandler):
         if allowed and not allowed & set(ROLES[session]):
             self._reply(403, {})
             return
-        self._reply(202, {"X-Auth-Request-User": session})
+        self._reply(
+            202,
+            {
+                "X-Auth-Request-User": session,
+                "X-Auth-Request-Access-Token": f"token-of-{session}",
+                "Set-Cookie": f"_oauth2_proxy_0=refreshed-{session}; Path=/",
+            },
+        )
 
     def _reply(self, status: int, headers: dict[str, str]) -> None:
         """Send an empty response with the given headers."""

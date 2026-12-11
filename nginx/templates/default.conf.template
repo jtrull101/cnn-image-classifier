@@ -1,9 +1,9 @@
 # Rendered by the nginx image: ${IMG_CLASSIFIER_*} variables come from the environment, and every
 # other $variable is nginx's own (NGINX_ENVSUBST_FILTER limits the substitution).
 #
-# Browser traffic signs in through oauth2-proxy (Keycloak OIDC). nginx adds the API key itself, so
-# the browser never holds it. Clients that send their own X-API-Key skip the login and are judged
-# by the API alone, which is only safe while IMG_CLASSIFIER_API_KEY is set (compose requires it).
+# nginx only authenticates: browsers sign in through oauth2-proxy (Keycloak OIDC) and nginx forwards
+# their access token. Clients that send their own bearer token skip the login on /api and /ws only,
+# where the API checks every token and decides by role what it may do.
 
 upstream api {
     server api:8000;
@@ -11,6 +11,20 @@ upstream api {
 
 upstream oauth2_proxy {
     server oauth2-proxy:4180;
+}
+
+# Cookies of a refreshed session; add_header skips the empty ones.
+map $session $session_cookie {
+    ""      "";
+    default "_oauth2_proxy=$session; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax";
+}
+map $session_0 $session_cookie_0 {
+    ""      "";
+    default "_oauth2_proxy_0=$session_0; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax";
+}
+map $session_1 $session_cookie_1 {
+    ""      "";
+    default "_oauth2_proxy_1=$session_1; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax";
 }
 
 # Redirect all HTTP to HTTPS
@@ -32,6 +46,12 @@ server {
     ssl_session_cache   shared:SSL:10m;
     ssl_session_timeout 10m;
 
+    # Session cookies carry Keycloak's tokens, so headers are large
+    large_client_header_buffers 4 16k;
+    proxy_buffer_size           16k;
+    proxy_buffers               8 16k;
+    proxy_busy_buffers_size     32k;
+
     # Login, callback and sign-out endpoints of oauth2-proxy
     location /oauth2/ {
         proxy_pass         http://oauth2_proxy;
@@ -41,20 +61,10 @@ server {
         proxy_set_header   X-Auth-Request-Redirect $request_uri;
     }
 
-    # Auth subrequests. oauth2-proxy answers 401 without a session and 403 without an allowed role.
-    location = /_auth_user {
+    # Auth subrequest. 401 without a session, 403 without one of the classifier's roles.
+    location = /_auth {
         internal;
-        proxy_pass              http://oauth2_proxy/oauth2/auth?allowed_groups=${IMG_CLASSIFIER_USER_ROLE};
-        proxy_pass_request_body off;
-        proxy_set_header        Content-Length "";
-        proxy_set_header        Host $host;
-        proxy_set_header        X-Forwarded-Proto $scheme;
-        proxy_set_header        X-Forwarded-Uri $request_uri;
-    }
-
-    location = /_auth_creator {
-        internal;
-        proxy_pass              http://oauth2_proxy/oauth2/auth?allowed_groups=${IMG_CLASSIFIER_CREATOR_ROLE};
+        proxy_pass              http://oauth2_proxy/oauth2/auth?allowed_groups=${IMG_CLASSIFIER_USER_ROLE},${IMG_CLASSIFIER_CREATOR_ROLE};
         proxy_pass_request_body off;
         proxy_set_header        Content-Length "";
         proxy_set_header        Host $host;
@@ -74,15 +84,18 @@ server {
         proxy_set_header        X-Auth-Request-Redirect $request_uri;
     }
 
-    # Clients that bring their own X-API-Key: the header reaches the API unchanged
+    # Clients with their own bearer token: the header reaches the API unchanged
     location @machine {
         proxy_pass         http://api;
+        proxy_http_version 1.1;
+        proxy_set_header   Upgrade $http_upgrade;
+        proxy_set_header   Connection $http_connection;
         proxy_set_header   Host $host;
         proxy_set_header   X-Real-IP $remote_addr;
         proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header   X-Forwarded-Proto $scheme;
         proxy_set_header   X-Auth-Request-User "";
-        proxy_read_timeout 60s;
+        proxy_read_timeout 86400s;
     }
 
     # Container and load balancer health checks
@@ -92,82 +105,85 @@ server {
         proxy_set_header   X-Forwarded-Proto $scheme;
     }
 
-    # Anything that creates or removes models, datasets or training jobs needs the creator role.
-    # Reads stay with the user role; other methods continue in /_creator/, which checks the role.
-    location ~ ^/api/(training|datasets|models)(/|$) {
-        error_page 401 = @login;
-        error_page 418 = @machine;
-        if ($http_x_api_key != "") { return 418; }
-        if ($request_method !~ ^(GET|HEAD)$) { rewrite ^ /_creator$uri last; }
-
-        auth_request     /_auth_user;
-        auth_request_set $auth_user $upstream_http_x_auth_request_user;
-
-        proxy_pass         http://api;
-        proxy_set_header   Host $host;
-        proxy_set_header   X-Real-IP $remote_addr;
-        proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
-        proxy_set_header   X-API-Key ${IMG_CLASSIFIER_API_KEY};
-        proxy_set_header   X-Auth-Request-User $auth_user;
-        proxy_read_timeout 60s;
-    }
-
-    location /_creator/ {
-        internal;
-        error_page 401 = @login;
-
-        auth_request     /_auth_creator;
-        auth_request_set $auth_user $upstream_http_x_auth_request_user;
-
-        rewrite            ^/_creator(/.*)$ $1 break;
-        proxy_pass         http://api;
-        proxy_set_header   Host $host;
-        proxy_set_header   X-Real-IP $remote_addr;
-        proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
-        proxy_set_header   X-API-Key ${IMG_CLASSIFIER_API_KEY};
-        proxy_set_header   X-Auth-Request-User $auth_user;
-        proxy_read_timeout 60s;
-    }
-
     # WebSocket for real-time training progress
     location /ws {
         error_page 401 = @login;
         error_page 418 = @machine;
-        if ($http_x_api_key != "") { return 418; }
+        if ($http_authorization ~* "^Bearer ") { return 418; }
 
-        auth_request     /_auth_user;
-        auth_request_set $auth_user $upstream_http_x_auth_request_user;
+        auth_request     /_auth;
+        auth_request_set $auth_user  $upstream_http_x_auth_request_user;
+        auth_request_set $auth_token $upstream_http_x_auth_request_access_token;
+        # A refreshed session arrives on the auth subrequest, split in parts when it is large
+        auth_request_set $session   $upstream_cookie__oauth2_proxy;
+        auth_request_set $session_0 $upstream_cookie__oauth2_proxy_0;
+        auth_request_set $session_1 $upstream_cookie__oauth2_proxy_1;
+        add_header Set-Cookie $session_cookie;
+        add_header Set-Cookie $session_cookie_0;
+        add_header Set-Cookie $session_cookie_1;
 
-        proxy_pass             http://api;
         proxy_http_version     1.1;
         proxy_set_header       Upgrade $http_upgrade;
         proxy_set_header       Connection "upgrade";
-        proxy_set_header       Host $host;
-        proxy_set_header       X-Real-IP $remote_addr;
-        proxy_set_header       X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header       X-Forwarded-Proto $scheme;
-        proxy_set_header       X-API-Key ${IMG_CLASSIFIER_API_KEY};
-        proxy_set_header       X-Auth-Request-User $auth_user;
         proxy_read_timeout     86400s;
-    }
-
-    # Pages and the rest of the API need the user role
-    location / {
-        error_page 401 = @login;
-        error_page 418 = @machine;
-        if ($http_x_api_key != "") { return 418; }
-
-        auth_request     /_auth_user;
-        auth_request_set $auth_user $upstream_http_x_auth_request_user;
 
         proxy_pass         http://api;
         proxy_set_header   Host $host;
         proxy_set_header   X-Real-IP $remote_addr;
         proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header   X-Forwarded-Proto $scheme;
-        proxy_set_header   X-API-Key ${IMG_CLASSIFIER_API_KEY};
+        proxy_set_header   Authorization "Bearer $auth_token";
+        proxy_set_header   X-Auth-Request-User $auth_user;
+    }
+
+    # The API: scripts bring their own token, browsers their session
+    location /api/ {
+        error_page 401 = @login;
+        error_page 418 = @machine;
+        if ($http_authorization ~* "^Bearer ") { return 418; }
+
+        auth_request     /_auth;
+        auth_request_set $auth_user  $upstream_http_x_auth_request_user;
+        auth_request_set $auth_token $upstream_http_x_auth_request_access_token;
+        # A refreshed session arrives on the auth subrequest, split in parts when it is large
+        auth_request_set $session   $upstream_cookie__oauth2_proxy;
+        auth_request_set $session_0 $upstream_cookie__oauth2_proxy_0;
+        auth_request_set $session_1 $upstream_cookie__oauth2_proxy_1;
+        add_header Set-Cookie $session_cookie;
+        add_header Set-Cookie $session_cookie_0;
+        add_header Set-Cookie $session_cookie_1;
+
+        proxy_pass         http://api;
+        proxy_set_header   Host $host;
+        proxy_set_header   X-Real-IP $remote_addr;
+        proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   Authorization "Bearer $auth_token";
+        proxy_set_header   X-Auth-Request-User $auth_user;
+        proxy_read_timeout 60s;
+    }
+
+    # Web pages are for signed-in browsers only: nothing behind them checks a token
+    location / {
+        error_page 401 = @login;
+
+        auth_request     /_auth;
+        auth_request_set $auth_user  $upstream_http_x_auth_request_user;
+        auth_request_set $auth_token $upstream_http_x_auth_request_access_token;
+        # A refreshed session arrives on the auth subrequest, split in parts when it is large
+        auth_request_set $session   $upstream_cookie__oauth2_proxy;
+        auth_request_set $session_0 $upstream_cookie__oauth2_proxy_0;
+        auth_request_set $session_1 $upstream_cookie__oauth2_proxy_1;
+        add_header Set-Cookie $session_cookie;
+        add_header Set-Cookie $session_cookie_0;
+        add_header Set-Cookie $session_cookie_1;
+
+        proxy_pass         http://api;
+        proxy_set_header   Host $host;
+        proxy_set_header   X-Real-IP $remote_addr;
+        proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   Authorization "Bearer $auth_token";
         proxy_set_header   X-Auth-Request-User $auth_user;
         proxy_read_timeout 60s;
     }

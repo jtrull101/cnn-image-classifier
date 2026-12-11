@@ -59,7 +59,6 @@ def test_the_export_declares_both_formats() -> None:
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """A client whose database holds one stored prediction."""
-    monkeypatch.delenv("IMG_CLASSIFIER_API_KEY", raising=False)
     engine = create_engine(f"sqlite:///{tmp_path}/p.db", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     factory = sessionmaker(engine)

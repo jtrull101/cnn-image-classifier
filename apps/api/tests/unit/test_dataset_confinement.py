@@ -18,7 +18,6 @@ _ROUTES = ["/api/training/dataset-info", "/api/training/start"]
 def datasets_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A datasets directory under a temporary working directory, with a sibling outside it."""
     monkeypatch.setenv("IMG_CLASSIFIER_WORKING_DIR", str(tmp_path))
-    monkeypatch.delenv("IMG_CLASSIFIER_API_KEY", raising=False)
     inside = tmp_path / "datasets"
     (inside / "mine" / "cats").mkdir(parents=True)
     (tmp_path / "private" / "salaries").mkdir(parents=True)

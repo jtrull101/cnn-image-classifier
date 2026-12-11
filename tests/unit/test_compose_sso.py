@@ -41,8 +41,7 @@ def test_only_nginx_publishes_ports() -> None:
 @pytest.mark.parametrize(
     ("service", "variable"),
     [
-        ("api", "IMG_CLASSIFIER_API_KEY"),
-        ("nginx", "IMG_CLASSIFIER_API_KEY"),
+        ("api", "IMG_CLASSIFIER_OIDC_ISSUER_URL"),
         ("oauth2-proxy", "OAUTH2_PROXY_CLIENT_SECRET"),
         ("oauth2-proxy", "OAUTH2_PROXY_COOKIE_SECRET"),
         ("oauth2-proxy", "OAUTH2_PROXY_CLIENT_ID"),
@@ -80,3 +79,18 @@ def test_secure_cookie_and_pkce_are_on() -> None:
         "true",
         "S256",
     )
+
+
+def test_no_service_takes_a_static_api_key() -> None:
+    """Tokens are the only credential."""
+    assert "API_KEY" not in _COMPOSE.read_text(encoding="utf-8")
+
+
+def test_the_session_is_renewed_before_the_access_token_expires() -> None:
+    """oauth2-proxy forwards the token and refreshes it inside Keycloak's five minutes."""
+    environment = _services()["oauth2-proxy"]["environment"]
+
+    assert (
+        environment["OAUTH2_PROXY_PASS_ACCESS_TOKEN"],
+        environment["OAUTH2_PROXY_COOKIE_REFRESH"],
+    ) == ("true", "4m")

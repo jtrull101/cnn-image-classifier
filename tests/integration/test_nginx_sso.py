@@ -1,4 +1,4 @@
-"""The nginx edge must enforce Keycloak roles and keep the API key out of the browser.
+"""The nginx edge must sign browsers in and forward each caller's own token to the API.
 
 nginx runs with the repository's own config template. Only the services around it are stand-ins:
 one for oauth2-proxy (the login and role check) and one for the API, which echoes what it got.
@@ -25,10 +25,9 @@ pytestmark = [pytest.mark.integration, pytest.mark.xdist_group("sso_nginx")]
 _ROOT = Path(__file__).parents[2]
 _STUBS = Path(__file__).parent / "sso_stubs"
 _TEMPLATE = _ROOT / "nginx" / "templates" / "default.conf.template"
-_API_KEY = "edge-injected-key"
 _USER_ROLE = "classifier-user"
 _CREATOR_ROLE = "classifier-creator"
-_CLIENT_KEY = "machine-client-key"
+_CLIENT_TOKEN = "Bearer a-script-token"
 _HTTPS_PORT = 443
 _HTTP_PORT = 80
 _STARTUP_TIMEOUT = 60
@@ -97,13 +96,12 @@ def _stub(stack: ExitStack, network: Network, alias: str, script: str) -> None:
 
 
 def _nginx(network: Network, cert: Path, key: Path) -> DockerContainer:
-    """Configure nginx with the repo's template and the edge's role and key settings."""
+    """Configure nginx with the repo's template and the edge's role settings."""
     # Docker would create a missing mount source as a root-owned directory, which then lingers.
     assert _TEMPLATE.is_file(), f"missing {_TEMPLATE}"
     return (
         DockerContainer(_nginx_image())
         .with_network(network)
-        .with_env("IMG_CLASSIFIER_API_KEY", _API_KEY)
         .with_env("IMG_CLASSIFIER_USER_ROLE", _USER_ROLE)
         .with_env("IMG_CLASSIFIER_CREATOR_ROLE", _CREATOR_ROLE)
         .with_env("NGINX_ENVSUBST_FILTER", "^IMG_CLASSIFIER_")
@@ -137,12 +135,10 @@ def _request(
     method: str,
     path: str,
     session: str | None = None,
-    api_key: str | None = None,
     extra_headers: dict[str, str] | None = None,
 ) -> httpx.Response:
     """Send one request through nginx, verifying its certificate, without following redirects."""
-    headers = {} if api_key is None else {"X-API-Key": api_key}
-    headers.update(extra_headers or {})
+    headers = dict(extra_headers or {})
     if session is not None:
         headers["Cookie"] = f"session={session}"
     with httpx.Client(
@@ -158,25 +154,17 @@ def _request(
     [
         pytest.param(None, "GET", "/", _FOUND, id="anonymous-page-goes-to-login"),
         pytest.param("outsider", "GET", "/", _FORBIDDEN, id="user-without-role-is-refused"),
-        pytest.param("viewer", "GET", "/api/models", _OK, id="viewer-reads-models"),
-        pytest.param("viewer", "POST", "/api/predict", _OK, id="viewer-predicts"),
-        pytest.param("viewer", "GET", "/api/training/jobs", _OK, id="viewer-lists-jobs"),
-        pytest.param("viewer", "POST", "/api/training/start", _FORBIDDEN, id="viewer-cannot-train"),
-        pytest.param("creator", "POST", "/api/training/start", _OK, id="creator-trains"),
-        pytest.param("viewer", "DELETE", "/api/datasets/x", _FORBIDDEN, id="viewer-cannot-delete"),
-        pytest.param("creator", "DELETE", "/api/datasets/x", _OK, id="creator-deletes-dataset"),
-        pytest.param("viewer", "POST", "/api/models/load", _FORBIDDEN, id="viewer-cannot-load"),
-        pytest.param("creator", "POST", "/api/datasets/download/url", _OK, id="creator-downloads"),
-        pytest.param("outsider", "POST", "/api/predict", _FORBIDDEN, id="outsider-cannot-predict"),
+        pytest.param("viewer", "GET", "/api/models", _OK, id="viewer-is-let-through"),
+        pytest.param("creator", "POST", "/api/training/start", _OK, id="creator-is-let-through"),
         pytest.param(None, "POST", "/api/training/start", _FOUND, id="anonymous-cannot-train"),
         pytest.param("viewer", "GET", "/ws", _OK, id="viewer-opens-progress-socket"),
         pytest.param(None, "GET", "/ws", _FOUND, id="anonymous-socket-goes-to-login"),
     ],
 )
-def test_roles_decide_access(
+def test_only_signed_in_users_with_a_role_get_through(
     edge: _Edge, session: str | None, method: str, path: str, status: int
 ) -> None:
-    """Each user reaches only what their Keycloak roles allow."""
+    """nginx authenticates; what each role may do is the API's decision."""
     assert _request(edge, method, path, session).status_code == status
 
 
@@ -190,36 +178,49 @@ def test_login_starts_the_oidc_flow_and_remembers_the_requested_page(edge: _Edge
     )
 
 
-def test_signed_in_requests_carry_the_edge_key_to_the_api(edge: _Edge) -> None:
-    """The API sees the key nginx holds, so the browser never needs it."""
-    body = _request(edge, "GET", "/api/models", "viewer").json()
+@pytest.mark.parametrize("path", ["/api/models", "/ws"])
+def test_signed_in_requests_carry_the_users_token_to_the_api(edge: _Edge, path: str) -> None:
+    """The browser holds only a session cookie; nginx adds the user's own token."""
+    body = _request(edge, "GET", path, "viewer").json()
 
-    assert (body["api_key"], body["user"]) == (_API_KEY, "viewer")
-
-
-def test_edge_key_replaces_one_the_browser_sent_with_an_empty_value(edge: _Edge) -> None:
-    """An empty X-API-Key header is not a machine client: it still needs a login."""
-    assert _request(edge, "GET", "/api/models", api_key="").status_code == _FOUND
+    assert (body["authorization"], body["user"]) == ("Bearer token-of-viewer", "viewer")
 
 
-def test_machine_client_key_goes_to_the_api_unchanged(edge: _Edge) -> None:
-    """A script that brings its own key skips the login; the API alone judges that key."""
-    body = _request(edge, "POST", "/api/training/start", api_key=_CLIENT_KEY).json()
+def test_a_refreshed_session_cookie_reaches_the_browser(edge: _Edge) -> None:
+    """Tokens expire, so oauth2-proxy renews the session during the auth subrequest."""
+    cookies = _request(edge, "GET", "/api/models", "viewer").headers.get_list("set-cookie")
 
-    assert body["api_key"] == _CLIENT_KEY
+    assert [cookie.split(";")[0] for cookie in cookies] == ["_oauth2_proxy_0=refreshed-viewer"]
 
 
-def test_machine_client_cannot_pass_itself_off_as_a_signed_in_user(edge: _Edge) -> None:
-    """The user header comes from oauth2-proxy only; a client's copy never reaches the API."""
+def test_a_client_with_its_own_token_goes_to_the_api_unchanged(edge: _Edge) -> None:
+    """A script skips the login; the API alone judges its token."""
     body = _request(
         edge,
-        "GET",
-        "/api/models",
-        api_key=_CLIENT_KEY,
-        extra_headers={"X-Auth-Request-User": "admin"},
+        "POST",
+        "/api/training/start",
+        extra_headers={"Authorization": _CLIENT_TOKEN, "X-Auth-Request-User": "admin"},
     ).json()
 
-    assert body["user"] is None
+    assert (body["authorization"], body["user"]) == (_CLIENT_TOKEN, None)
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{"X-API-Key": "old-key"}, {"Authorization": "Basic dXNlcjpwdw=="}],
+    ids=["old-api-key", "basic-auth"],
+)
+def test_other_credentials_do_not_skip_the_login(edge: _Edge, headers: dict[str, str]) -> None:
+    """Only a bearer token marks a client that signs in by itself."""
+    assert _request(edge, "GET", "/api/models", extra_headers=headers).status_code == _FOUND
+
+
+@pytest.mark.parametrize("path", ["/", "/predict", "/models-ui", "/apifoo"])
+def test_a_bearer_header_does_not_open_the_web_pages(edge: _Edge, path: str) -> None:
+    """Only the API judges tokens, so a header nobody checks must not get past the login."""
+    response = _request(edge, "GET", path, extra_headers={"Authorization": "Bearer junk"})
+
+    assert response.status_code == _FOUND
 
 
 def test_health_needs_no_login(edge: _Edge) -> None:

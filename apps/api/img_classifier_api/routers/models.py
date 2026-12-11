@@ -5,10 +5,9 @@ import logging
 import os
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from img_classifier_api.auth import require_api_key
 from img_classifier_api.schemas import (
     AvailableModelsResponse,
     LoadModelResponse,
@@ -83,9 +82,7 @@ class LoadModelRequest(BaseModel):
     model_name: str | None = Field(None, description="Optional custom name for the model")
 
 
-@router.post(
-    "/models/load", dependencies=[Depends(require_api_key)], response_model=LoadModelResponse
-)
+@router.post("/models/load", response_model=LoadModelResponse)
 async def load_model_endpoint(
     request_body: LoadModelRequest, request: Request
 ) -> LoadModelResponse:
@@ -152,7 +149,6 @@ async def get_model_info(model_name: str, request: Request) -> ModelInfo:
 
 @router.post(
     "/models/{model_name}/activate",
-    dependencies=[Depends(require_api_key)],
     response_model=MessageResponse,
 )
 async def activate_model(model_name: str, request: Request) -> MessageResponse:
@@ -178,7 +174,6 @@ async def activate_model(model_name: str, request: Request) -> MessageResponse:
 
 @router.delete(
     "/models/{model_name}",
-    dependencies=[Depends(require_api_key)],
     response_model=MessageResponse,
 )
 async def unload_model(model_name: str, request: Request) -> MessageResponse:

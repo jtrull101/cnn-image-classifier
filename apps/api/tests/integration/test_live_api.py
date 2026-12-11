@@ -13,7 +13,6 @@ import subprocess
 
 import httpx
 import pytest
-from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
 # One xdist group keeps these on one worker, so the session-scoped image is built and started once.
@@ -64,49 +63,15 @@ class TestImageRuntime:
 
 
 class TestHealth:
-    def test_health_returns_200(self, anon: httpx.Client) -> None:
-        resp = anon.get("/health")
+    def test_health_returns_200(self, client: httpx.Client) -> None:
+        resp = client.get("/health")
         assert resp.status_code == 200
 
-    def test_health_response_schema(self, anon: httpx.Client) -> None:
-        data = anon.get("/health").json()
+    def test_health_response_schema(self, client: httpx.Client) -> None:
+        data = client.get("/health").json()
         assert data["status"] == "healthy"
         assert isinstance(data["models_loaded"], int)
         assert "current_model" in data
-
-
-# ---------------------------------------------------------------------------
-# Authentication
-# ---------------------------------------------------------------------------
-
-
-class TestAuthentication:
-    def test_missing_key_returns_401(self, anon: httpx.Client) -> None:
-        resp = anon.get("/api/models")
-        assert resp.status_code == 401
-
-    def test_wrong_key_returns_401(self, wrong_key: httpx.Client) -> None:
-        resp = wrong_key.get("/api/models")
-        assert resp.status_code == 401
-
-    def test_valid_key_returns_200(self, authed: httpx.Client) -> None:
-        resp = authed.get("/api/models")
-        assert resp.status_code == 200
-
-    def test_health_no_auth_required(self, anon: httpx.Client) -> None:
-        resp = anon.get("/health")
-        assert resp.status_code == 200
-
-    def test_home_page_no_auth_required(self, anon: httpx.Client) -> None:
-        resp = anon.get("/")
-        assert resp.status_code == 200
-        assert "text/html" in resp.headers.get("content-type", "")
-
-    def test_401_includes_www_authenticate_header(self, anon: httpx.Client) -> None:
-        resp = anon.get("/api/models")
-        assert resp.status_code == 401
-        assert "WWW-Authenticate" in resp.headers
-        assert resp.headers["WWW-Authenticate"] == "ApiKey"
 
 
 # ---------------------------------------------------------------------------
@@ -115,26 +80,26 @@ class TestAuthentication:
 
 
 class TestModelManagement:
-    def test_list_models_returns_at_least_one_model(self, authed: httpx.Client) -> None:
-        data = authed.get("/api/models").json()
+    def test_list_models_returns_at_least_one_model(self, client: httpx.Client) -> None:
+        data = client.get("/api/models").json()
         assert len(data["models"]) >= 1
 
-    def test_current_model_is_set(self, authed: httpx.Client) -> None:
-        data = authed.get("/api/models").json()
+    def test_current_model_is_set(self, client: httpx.Client) -> None:
+        data = client.get("/api/models").json()
         assert data["current_model"] is not None
         assert len(data["current_model"]) > 0
 
-    def test_get_model_info_by_name(self, authed: httpx.Client) -> None:
-        current = authed.get("/api/models").json()["current_model"]
-        resp = authed.get(f"/api/models/{current}")
+    def test_get_model_info_by_name(self, client: httpx.Client) -> None:
+        current = client.get("/api/models").json()["current_model"]
+        resp = client.get(f"/api/models/{current}")
         assert resp.status_code == 200
         data = resp.json()
         assert "name" in data
         assert "num_classes" in data
         assert "input_shape" in data
 
-    def test_get_nonexistent_model_returns_404(self, authed: httpx.Client) -> None:
-        resp = authed.get("/api/models/does_not_exist")
+    def test_get_nonexistent_model_returns_404(self, client: httpx.Client) -> None:
+        resp = client.get("/api/models/does_not_exist")
         assert resp.status_code == 404
 
 
@@ -144,15 +109,15 @@ class TestModelManagement:
 
 
 class TestPredictions:
-    def test_predict_valid_image_returns_200(self, authed: httpx.Client, test_jpeg: bytes) -> None:
-        resp = authed.post(
+    def test_predict_valid_image_returns_200(self, client: httpx.Client, test_jpeg: bytes) -> None:
+        resp = client.post(
             "/api/predict",
             files={"file": ("test.jpg", test_jpeg, "image/jpeg")},
         )
         assert resp.status_code == 200
 
-    def test_predict_response_schema(self, authed: httpx.Client, test_jpeg: bytes) -> None:
-        data = authed.post(
+    def test_predict_response_schema(self, client: httpx.Client, test_jpeg: bytes) -> None:
+        data = client.post(
             "/api/predict",
             files={"file": ("test.jpg", test_jpeg, "image/jpeg")},
         ).json()
@@ -162,20 +127,20 @@ class TestPredictions:
         assert isinstance(data["probabilities"], dict)
         assert isinstance(data["model_name"], str)
 
-    def test_predict_probabilities_sum_to_one(self, authed: httpx.Client, test_jpeg: bytes) -> None:
-        data = authed.post(
+    def test_predict_probabilities_sum_to_one(self, client: httpx.Client, test_jpeg: bytes) -> None:
+        data = client.post(
             "/api/predict",
             files={"file": ("test.jpg", test_jpeg, "image/jpeg")},
         ).json()
         total = sum(data["probabilities"].values())
         assert abs(total - 1.0) < 0.01
 
-    def test_predict_without_file_returns_422(self, authed: httpx.Client) -> None:
-        resp = authed.post("/api/predict")
+    def test_predict_without_file_returns_422(self, client: httpx.Client) -> None:
+        resp = client.post("/api/predict")
         assert resp.status_code == 422
 
-    def test_predict_non_image_returns_400(self, authed: httpx.Client) -> None:
-        resp = authed.post(
+    def test_predict_non_image_returns_400(self, client: httpx.Client) -> None:
+        resp = client.post(
             "/api/predict",
             files={"file": ("test.txt", b"hello world", "text/plain")},
         )
@@ -188,31 +153,31 @@ class TestPredictions:
 
 
 class TestSecurity:
-    def test_oversized_file_returns_413(self, authed: httpx.Client) -> None:
+    def test_oversized_file_returns_413(self, client: httpx.Client) -> None:
         # 11 MB > 10 MB default limit
         big_payload = b"\xff\xd8\xff" + b"\x00" * (11 * 1024 * 1024)
-        resp = authed.post(
+        resp = client.post(
             "/api/predict",
             files={"file": ("big.jpg", big_payload, "image/jpeg")},
         )
         assert resp.status_code == 413
 
-    def test_path_traversal_returns_403(self, authed: httpx.Client) -> None:
-        resp = authed.post(
+    def test_path_traversal_returns_403(self, client: httpx.Client) -> None:
+        resp = client.post(
             "/api/models/load",
             json={"model_path": "../../etc/passwd"},
         )
         assert resp.status_code == 403
 
-    def test_garbage_bytes_as_image_returns_400(self, authed: httpx.Client) -> None:
-        resp = authed.post(
+    def test_garbage_bytes_as_image_returns_400(self, client: httpx.Client) -> None:
+        resp = client.post(
             "/api/predict",
             files={"file": ("garbage.jpg", b"not-an-image", "image/jpeg")},
         )
         assert resp.status_code == 400
 
-    def test_empty_content_type_returns_400(self, authed: httpx.Client) -> None:
-        resp = authed.post(
+    def test_empty_content_type_returns_400(self, client: httpx.Client) -> None:
+        resp = client.post(
             "/api/predict",
             files={"file": ("test.bin", b"\x00" * 100, "")},
         )
@@ -225,26 +190,26 @@ class TestSecurity:
 
 
 class TestHistory:
-    def test_history_endpoint_returns_200(self, authed: httpx.Client) -> None:
-        resp = authed.get("/api/history")
+    def test_history_endpoint_returns_200(self, client: httpx.Client) -> None:
+        resp = client.get("/api/history")
         assert resp.status_code == 200
 
-    def test_predict_increments_history(self, authed: httpx.Client, test_jpeg: bytes) -> None:
+    def test_predict_increments_history(self, client: httpx.Client, test_jpeg: bytes) -> None:
         # Make a prediction so there is at least one record.
-        predict_resp = authed.post(
+        predict_resp = client.post(
             "/api/predict",
             files={"file": ("incr.jpg", test_jpeg, "image/jpeg")},
         )
         assert predict_resp.status_code == 200
 
-        history_resp = authed.get("/api/history")
+        history_resp = client.get("/api/history")
         assert history_resp.status_code == 200
         data = history_resp.json()
         # Response has either a `total` field or a non-empty predictions list.
         assert data.get("total", len(data.get("predictions", []))) >= 1
 
-    def test_history_export_returns_json(self, authed: httpx.Client) -> None:
-        resp = authed.get("/api/history/export?export_format=json")
+    def test_history_export_returns_json(self, client: httpx.Client) -> None:
+        resp = client.get("/api/history/export?export_format=json")
         assert resp.status_code == 200
         assert "application/json" in resp.headers.get("content-type", "")
 
@@ -259,28 +224,13 @@ _WEBSOCKET_TIMEOUT_SECONDS = 10
 class TestWebSocket:
     """FastAPI's test client skips the server's WebSocket library, so these use the real server."""
 
-    def test_ping_is_answered_with_pong(self, api_server: tuple[str, str]) -> None:
-        base_url, api_key = api_server
+    def test_ping_is_answered_with_pong(self, api_server: str) -> None:
         # Plaintext only reaches the throwaway local test container.
-        url = f"{base_url.replace('http://', 'ws://')}/ws?client_id=live-test"
-        with connect(
-            url,
-            additional_headers={"X-API-Key": api_key},
-            open_timeout=_WEBSOCKET_TIMEOUT_SECONDS,
-        ) as websocket:
+        url = f"{api_server.replace('http://', 'ws://')}/ws?client_id=live-test"
+        with connect(url, open_timeout=_WEBSOCKET_TIMEOUT_SECONDS) as websocket:
             welcome = json.loads(websocket.recv(timeout=_WEBSOCKET_TIMEOUT_SECONDS))
             websocket.send(json.dumps({"type": "ping", "timestamp": 1}))
             reply = json.loads(websocket.recv(timeout=_WEBSOCKET_TIMEOUT_SECONDS))
 
         assert (welcome["type"], welcome["client_id"]) == ("connected", "live-test")
         assert reply == {"type": "pong", "timestamp": 1}
-
-    def test_connection_without_key_is_refused(self, api_server: tuple[str, str]) -> None:
-        base_url, _ = api_server
-        # Plaintext only reaches the throwaway local test container.
-        url = f"{base_url.replace('http://', 'ws://')}/ws"
-
-        with pytest.raises(InvalidStatus) as refused:
-            connect(url, open_timeout=_WEBSOCKET_TIMEOUT_SECONDS)
-
-        assert refused.value.response.status_code == httpx.codes.FORBIDDEN

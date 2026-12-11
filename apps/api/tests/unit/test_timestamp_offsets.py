@@ -98,7 +98,6 @@ def test_new_jobs_report_utc_times(
 ) -> None:
     """The creation time of a new job says it is UTC and is the current time."""
     monkeypatch.setenv("IMG_CLASSIFIER_WORKING_DIR", str(tmp_path))
-    monkeypatch.delenv("IMG_CLASSIFIER_API_KEY", raising=False)
     (tmp_path / "datasets" / "mine").mkdir(parents=True)
     before = datetime.now(UTC)
 

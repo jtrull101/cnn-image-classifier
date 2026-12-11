@@ -27,6 +27,7 @@ dependencies = [
     "websockets==17.4",
     "sqlalchemy==2.1.9",
     "alembic==1.20.1",
+    "pyjwt[crypto]==2.15.1",
 ]
 
 [tool.uv.sources]
@@ -71,6 +72,7 @@ pythonVersion = "3.12"
 [tool.mutmut]
 source_paths = ["img_classifier_api"]
 only_mutate = [
+    "img_classifier_api/auth.py",
     "img_classifier_api/dataset_paths.py",
     "img_classifier_api/job_events.py",
     "img_classifier_api/openbao.py",
@@ -79,6 +81,7 @@ only_mutate = [
     "img_classifier_api/timestamps.py",
 ]
 pytest_add_cli_args_test_selection = [
+    "tests/unit/test_auth.py",
     "tests/unit/test_dataset_confinement.py",
     "tests/unit/test_job_events.py",
     "tests/unit/test_openbao.py",

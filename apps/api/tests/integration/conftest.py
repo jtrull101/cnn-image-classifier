@@ -67,7 +67,6 @@ _REPO_ROOT = Path(__file__).parents[4]  # …/alz-mri-neural-network
 _DOCKERFILE = "apps/api/Dockerfile"
 _IMAGE_TAG = "img-classifier-api:test"
 _CONTAINER_PORT = 8000
-_TEST_API_KEY = "test-secret-key-for-integration"
 _STARTUP_TIMEOUT = 150  # seconds — TF + Keras model load can take 30–90 s
 _HEALTH_REQUEST_TIMEOUT = 5  # seconds
 _STARTUP_MESSAGE = b"Application startup complete"  # uvicorn logs it once the lifespan finished
@@ -188,17 +187,16 @@ def built_image() -> Generator[str]:
 @pytest.fixture(scope="session")
 def api_server(
     built_image: str,
-) -> Generator[tuple[str, str]]:
-    """Start the API container and wait until it is healthy.
+) -> Generator[str]:
+    """Start the API container, wait until it is healthy and yield its base URL.
 
-    Yields ``(base_url, api_key)`` so tests can construct their own clients
-    or use the pre-configured helpers below.
+    Authentication is off here; test_keycloak_stack.py exercises it against a real Keycloak.
     """
     from testcontainers.core.container import DockerContainer
 
     container: DockerContainer = (
         DockerContainer(built_image)
-        .with_env("IMG_CLASSIFIER_API_KEY", _TEST_API_KEY)
+        .with_env("IMG_CLASSIFIER_AUTH_DISABLED", "true")
         .with_env("IMG_CLASSIFIER_MODEL_DIR", "/app/apps/api/img_classifier_api/static")
         .with_exposed_ports(_CONTAINER_PORT)
     )
@@ -215,41 +213,16 @@ def api_server(
             stdout, stderr = container.get_logs()
             logs = (stdout + stderr).decode("utf-8", errors="replace")[-3000:]
             pytest.fail(f"{exc}\n\n--- container logs ---\n{logs}")
-        yield base_url, _TEST_API_KEY
+        yield base_url
     finally:
         container.stop()
 
 
 @pytest.fixture(scope="session")
-def authed(api_server: tuple[str, str]) -> Generator[httpx.Client]:
-    """httpx.Client with correct API key header."""
-    base_url, api_key = api_server
-    with httpx.Client(
-        base_url=base_url,
-        headers={"X-API-Key": api_key},
-        timeout=30,
-    ) as client:
-        yield client
-
-
-@pytest.fixture(scope="session")
-def anon(api_server: tuple[str, str]) -> Generator[httpx.Client]:
-    """httpx.Client with no authentication headers."""
-    base_url, _ = api_server
-    with httpx.Client(base_url=base_url, timeout=30) as client:
-        yield client
-
-
-@pytest.fixture(scope="session")
-def wrong_key(api_server: tuple[str, str]) -> Generator[httpx.Client]:
-    """httpx.Client with a deliberately incorrect API key."""
-    base_url, _ = api_server
-    with httpx.Client(
-        base_url=base_url,
-        headers={"X-API-Key": "totally-wrong-key"},
-        timeout=30,
-    ) as client:
-        yield client
+def client(api_server: str) -> Generator[httpx.Client]:
+    """An HTTP client of the running container."""
+    with httpx.Client(base_url=api_server, timeout=30) as session:
+        yield session
 
 
 @pytest.fixture(scope="module")

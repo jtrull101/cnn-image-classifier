@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from img_classifier_config import DatasetConfig
+from oidc_tokens import USER_ROLE, Signer
 
 from img_classifier_api.app import app
 from img_classifier_api.job_events import JobEventHub
@@ -23,7 +24,9 @@ from img_classifier_api.routers.training import JobStatus, TrainingJobRequest
 
 pytestmark = pytest.mark.unit
 
-_API_KEY = "events-test-key"
+_SIGNER = Signer.generate()
+_FORBIDDEN = 403
+_OK = 200
 _OK, _UNAUTHORIZED, _NOT_FOUND = 200, 401, 404
 _TOTAL_EPOCHS = 4
 _EVENT_END = b"\n\n"
@@ -107,9 +110,9 @@ class _Stream:
 
 
 @asynccontextmanager
-async def _open(path: str, api_key: str | None = _API_KEY) -> AsyncIterator[_Stream]:
-    """Open a stream with the API key header and close it afterwards."""
-    stream = _Stream(path, {} if api_key is None else {"X-API-Key": api_key})
+async def _open(path: str, token: str | None = None) -> AsyncIterator[_Stream]:
+    """Open a stream, with a bearer token if given, and close it afterwards."""
+    stream = _Stream(path, {} if token is None else {"Authorization": f"Bearer {token}"})
     await stream.start()
     try:
         yield stream
@@ -118,9 +121,8 @@ async def _open(path: str, api_key: str | None = _API_KEY) -> AsyncIterator[_Str
 
 
 @pytest.fixture(autouse=True)
-def _clean_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Start every test with the API key on and no jobs."""
-    monkeypatch.setenv("IMG_CLASSIFIER_API_KEY", _API_KEY)
+def _clean_state() -> Iterator[None]:
+    """Start every test with no jobs."""
     training_module.training_jobs.clear()
     datasets_module.download_jobs.clear()
     yield
@@ -194,22 +196,29 @@ async def test_unknown_job_is_404_before_any_stream_starts(
 
 
 @_ENDPOINTS
-@pytest.mark.parametrize("api_key", [None, "wrong-key"], ids=["missing-key", "wrong-key"])
-async def test_events_need_the_api_key(
+@pytest.mark.parametrize(
+    ("roles", "status"),
+    [(None, _UNAUTHORIZED), ((), _FORBIDDEN), ((USER_ROLE,), _OK)],
+    ids=["no-token->401", "no-role->403", "user-token->200"],
+)
+async def test_events_need_a_users_token(
+    monkeypatch: pytest.MonkeyPatch,
     template: str,
     register: Callable,
     publish: Callable,
     running: str,
     done: str,
-    api_key: str | None,
+    roles: tuple[str, ...] | None,
+    status: int,
 ) -> None:
-    """The streams use the same X-API-Key check as every other /api route."""
+    """The streams check the token like every other /api route."""
+    _SIGNER.trust(monkeypatch)
     register("job")
 
-    async with _open(template.format("job"), api_key) as stream:
-        await stream.body()
-
-    assert stream.status == _UNAUTHORIZED
+    async with _open(template.format("job"), None if roles is None else _SIGNER.token(*roles)) as (
+        stream
+    ):
+        assert stream.status == status
 
 
 @_ENDPOINTS

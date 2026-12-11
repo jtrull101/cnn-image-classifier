@@ -27,7 +27,8 @@ staging. Python 3.12 to 3.13.
 - `make test-e2e` runs the Playwright browser tests (`make install-playwright` first); CI runs them.
 - `make openapi` regenerates `apps/api/openapi.json`, the committed spec clients generate SDKs from.
   Run it with any route or schema change; a unit test fails while it is out of date.
-- `make up` and `make down` start and stop the Docker Compose stack.
+- `make up` and `make down` start and stop the Docker Compose stack. `make up-local` adds a throwaway
+  Keycloak, to run the classifier on its own.
   `uv run python apps/api/run_api.py` runs the API without Docker.
 - A single file: `uv run pytest path/to/test_file.py -v`.
 
@@ -55,14 +56,15 @@ staging. Python 3.12 to 3.13.
 
 ## API Conventions
 
-- When `IMG_CLASSIFIER_API_KEY` is set, requests need an `X-API-Key` header. When it is unset,
-  authentication is off.
+- `/api` requests need a Keycloak access token (`Authorization: Bearer`). Changing models, datasets
+  or training jobs needs the creator role. `IMG_CLASSIFIER_AUTH_DISABLED=true` turns this off for
+  development and tests. See `docs/SSO.md`.
 - `/health` needs no authentication.
-- `/ws` is the WebSocket for real-time training progress. It needs the same `X-API-Key` header and
-  closes the connection with code 1008 without it.
+- `/ws` is the WebSocket for real-time training progress. It needs the same token and closes the
+  connection with code 1008 without it.
 - `GET /api/training/jobs/{job_id}/events` and `GET /api/datasets/download/{job_id}/events` stream a
   job's status as Server-Sent Events: the current state, each change, then a terminal event
-  (completed, failed, or for training also cancelled). They need the same `X-API-Key` and answer 404
+  (completed, failed, or for training also cancelled). They need the same token and answer 404
   for an unknown job. Clients should use them instead of polling the status routes.
 - Client-supplied dataset paths and names must stay inside the datasets directory
   (`dataset_paths.confine`), and client-supplied URLs are fetched only through `safe_download`.
@@ -70,7 +72,7 @@ staging. Python 3.12 to 3.13.
 
 ## Configuration and Security
 
-- Copy `.env.example` to `.env`. Key variables: `IMG_CLASSIFIER_API_KEY`,
+- Copy `.env.example` to `.env`. Key variables: `IMG_CLASSIFIER_OIDC_ISSUER_URL`,
   `IMG_CLASSIFIER_MODEL_DIR`, `IMG_CLASSIFIER_WORKING_DIR` and `IMG_CLASSIFIER_MAX_UPLOAD_BYTES`.
   Never commit `.env` or other secrets.
 - Do not commit model weights unless intended; put them in `apps/api/static` if needed.

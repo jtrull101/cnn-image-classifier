@@ -207,7 +207,11 @@ jobs:
         cache-to: type=gha,mode=max
 
     - name: Start container
-      run: docker run -d --name api-ci -p 8000:8000 cnn-image-classifier:ci
+      # The server refuses to start without an issuer; /health never contacts it.
+      run: >-
+        docker run -d --name api-ci -p 8000:8000
+        -e IMG_CLASSIFIER_OIDC_ISSUER_URL=https://keycloak.invalid/realms/ci
+        cnn-image-classifier:ci
 
     - name: Wait for /health
       run: |

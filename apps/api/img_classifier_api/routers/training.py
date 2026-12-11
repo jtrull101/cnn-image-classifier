@@ -399,7 +399,6 @@ def _require_training_job(job_id: str) -> str:
     "/training/jobs/{job_id}/events",
     response_class=EventSourceResponse,
     responses={
-        401: error_response("Missing or invalid API key"),
         404: error_response("Unknown training job"),
     },
 )
