@@ -143,7 +143,11 @@
     "title": "Replace the API key with Keycloak tokens",
     "status": "blocked",
     "plan": "plans/keycloak-jwt/plan.md",
-    "tests": ["apps/api/tests/unit/test_auth.py", "tests/integration/test_nginx_sso.py", "tests/integration/test_keycloak_stack.py"],
+    "tests": [
+      "apps/api/tests/unit/test_auth.py",
+      "tests/integration/test_nginx_sso.py",
+      "tests/integration/test_keycloak_stack.py"
+    ],
     "notes": "Shipped. The classifier clients wait for the Health Scan AI realm to reach its main."
   },
   {
@@ -184,7 +188,8 @@
     "status": "done",
     "plan": "plans/openapi-spec/plan.md",
     "tests": [
-      "apps/api/tests/unit/test_openapi_spec.py", "apps/api/tests/unit/test_typed_responses.py"
+      "apps/api/tests/unit/test_openapi_spec.py",
+      "apps/api/tests/unit/test_typed_responses.py"
     ],
     "notes": ""
   },
@@ -236,6 +241,18 @@
       "apps/api/tests/integration/test_live_api.py"
     ],
     "notes": ""
+  },
+  {
+    "id": "security-scanning",
+    "title": "Scan for secrets, vulnerable dependencies and insecure code",
+    "status": "done",
+    "plan": "plans/security-scanning/plan.md",
+    "tests": [
+      "tests/unit/test_workflows.py::test_pipeline_runs_the_security_scan",
+      "tests/unit/test_makefile.py::test_check_includes_the_security_scan",
+      "packages/data/tests/unit/test_data_loaders.py::TestImageDataLoaderCacheErrors"
+    ],
+    "notes": "Required-check setting awaits the owner."
   },
   {
     "id": "typed-training-metrics",
