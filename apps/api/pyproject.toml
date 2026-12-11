@@ -27,6 +27,7 @@ dependencies = [
     "websockets==17.4",
     "sqlalchemy==2.1.9",
     "alembic==1.20.1",
+    "pyjwt[crypto]==2.15.1",
 ]
 
 [tool.uv.sources]

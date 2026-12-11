@@ -139,6 +139,14 @@
     "notes": ""
   },
   {
+    "id": "keycloak-jwt",
+    "title": "Replace the API key with Keycloak tokens",
+    "status": "in_progress",
+    "plan": "plans/keycloak-jwt/plan.md",
+    "tests": ["apps/api/tests/unit/test_auth.py"],
+    "notes": "Do not merge until Health Scan AI can send tokens, or the user says so."
+  },
+  {
     "id": "keycloak-sso",
     "title": "Keycloak sign-in and role-gated model creation",
     "status": "in_progress",

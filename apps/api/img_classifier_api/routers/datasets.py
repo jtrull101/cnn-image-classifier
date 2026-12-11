@@ -345,7 +345,6 @@ def _require_download_job(job_id: str) -> str:
     "/datasets/download/{job_id}/events",
     response_class=EventSourceResponse,
     responses={
-        401: error_response("Missing or invalid API key"),
         404: error_response("Unknown download job"),
     },
 )

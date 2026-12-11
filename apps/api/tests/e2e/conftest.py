@@ -56,7 +56,7 @@ def live_server_url(tmp_path_factory: pytest.TempPathFactory) -> Generator[str]:
     """Start a real uvicorn server once for the entire e2e test session.
 
     * Points IMG_CLASSIFIER_MODEL_DIR at a fresh temp dir → "no model loaded" state.
-    * Unsets IMG_CLASSIFIER_API_KEY → auth disabled (dev mode).
+    * Sets IMG_CLASSIFIER_AUTH_DISABLED, so no tokens are needed.
     * IMG_CLASSIFIER_WORKING_DIR is also pointed at the temp dir to avoid
       writing to the real user home directory.
     """
@@ -69,7 +69,7 @@ def live_server_url(tmp_path_factory: pytest.TempPathFactory) -> Generator[str]:
     # _default_model_dirs() which reads IMG_CLASSIFIER_MODEL_DIR.
     os.environ["IMG_CLASSIFIER_MODEL_DIR"] = str(model_dir)
     os.environ["IMG_CLASSIFIER_WORKING_DIR"] = str(tmp_root)
-    os.environ.pop("IMG_CLASSIFIER_API_KEY", None)
+    os.environ["IMG_CLASSIFIER_AUTH_DISABLED"] = "true"
 
     import uvicorn
 

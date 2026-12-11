@@ -32,10 +32,15 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from img_classifier_api.auth import require_api_key, require_websocket_api_key
+from img_classifier_api.auth import (
+    load_oidc_settings,
+    require_creator_for_writes,
+    require_user,
+    require_websocket_user,
+)
 from img_classifier_api.database import init_db
 from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
-from img_classifier_api.schemas import HealthCheckResponse, ModelInfo
+from img_classifier_api.schemas import HealthCheckResponse, ModelInfo, error_response
 from img_classifier_api.sse_openapi import install as install_sse_openapi
 from img_classifier_api.websocket_manager import manager as ws_manager
 
@@ -285,6 +290,8 @@ model_manager = ModelManager()
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """Lifespan context manager for startup and shutdown events."""
+    if load_oidc_settings(os.environ) is None:
+        logger.warning("Authentication is disabled; do not expose this server")
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
@@ -313,15 +320,29 @@ app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 app.state.model_manager = model_manager
 app.state.ws_manager = ws_manager
 
-# All /api routes are protected by API key auth (disabled when IMG_CLASSIFIER_API_KEY is unset)
-_api_deps = [Depends(require_api_key)]
+# All /api routes need a Keycloak token (see auth.py). Models, datasets and training jobs also need
+# the creator role to change anything.
+_AUTH_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: error_response("Missing or invalid bearer token"),
+    403: error_response("The token's roles do not allow this"),
+    503: error_response("The identity provider is unavailable"),
+}
 
-app.include_router(models.router, prefix="/api", tags=["models"], dependencies=_api_deps)
-app.include_router(predictions.router, prefix="/api", tags=["predictions"], dependencies=_api_deps)
-app.include_router(history.router, prefix="/api", tags=["history"], dependencies=_api_deps)
-app.include_router(analytics.router, prefix="/api", tags=["analytics"], dependencies=_api_deps)
-app.include_router(training.router, prefix="/api", tags=["training"], dependencies=_api_deps)
-app.include_router(datasets.router, prefix="/api", tags=["datasets"], dependencies=_api_deps)
+for _module, _tag, _requirement in (
+    (models, "models", require_creator_for_writes),
+    (predictions, "predictions", require_user),
+    (history, "history", require_user),
+    (analytics, "analytics", require_user),
+    (training, "training", require_creator_for_writes),
+    (datasets, "datasets", require_creator_for_writes),
+):
+    app.include_router(
+        _module.router,
+        prefix="/api",
+        tags=[_tag],
+        dependencies=[Depends(_requirement)],
+        responses=_AUTH_RESPONSES,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -391,7 +412,7 @@ async def training_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request=request, name="training.html", context={})
 
 
-@app.websocket("/ws", dependencies=[Depends(require_websocket_api_key)])
+@app.websocket("/ws", dependencies=[Depends(require_websocket_user)])
 async def websocket_endpoint(websocket: WebSocket) -> None:
     """WebSocket endpoint for real-time communication."""
     client_id = websocket.query_params.get("client_id")
