@@ -34,6 +34,7 @@ from img_classifier_api.openbao import (
     fetch_kaggle_credentials,
 )
 from img_classifier_api.safe_download import DownloadRefused, download, parse_download_url
+from img_classifier_api.safe_extract import ExtractionLimits, extract_zip
 from img_classifier_api.schemas import ErrorDetail, MessageResponse, error_response
 from img_classifier_api.timestamps import UtcDatetime
 
@@ -79,10 +80,12 @@ def _download_file(url: str, destination: Path, headers: dict[str, str]) -> None
     download(url, destination, headers)
 
 
-def _extract_zip(zip_path: Path, extract_to: Path) -> None:
-    """Extract *zip_path* into *extract_to* (run in a thread)."""
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        zf.extractall(extract_to)
+def _unpack_download(zip_path: Path, extract_to: Path) -> None:
+    """Unpack a downloaded ZIP within the limits and remove it, also when that fails."""
+    try:
+        extract_zip(zip_path, extract_to, ExtractionLimits.from_environment())
+    finally:
+        zip_path.unlink()
 
 
 def _dataset_name_from_url(url: str, override: str | None) -> str:
@@ -412,9 +415,7 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
 
         if request.extract and zipfile.is_zipfile(download_path):
             extract_dir = datasets_dir / dataset_name
-            extract_dir.mkdir(exist_ok=True)
-            await asyncio.to_thread(_extract_zip, download_path, extract_dir)
-            download_path.unlink()
+            await asyncio.to_thread(_unpack_download, download_path, extract_dir)
             final_path = extract_dir
         else:
             final_path = download_path
@@ -470,9 +471,7 @@ async def _run_kaggle_download(
 
         if request.extract and zipfile.is_zipfile(download_path):
             extract_dir = datasets_dir / dataset_name
-            extract_dir.mkdir(exist_ok=True)
-            await asyncio.to_thread(_extract_zip, download_path, extract_dir)
-            download_path.unlink()
+            await asyncio.to_thread(_unpack_download, download_path, extract_dir)
             final_path = extract_dir
         else:
             final_path = download_path

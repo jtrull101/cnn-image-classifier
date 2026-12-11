@@ -15,6 +15,8 @@ services:
       # Dataset download limits; blank means the defaults. See docs/DATASET_SAFETY.md.
       IMG_CLASSIFIER_MAX_DOWNLOAD_BYTES: ${IMG_CLASSIFIER_MAX_DOWNLOAD_BYTES:-}
       IMG_CLASSIFIER_MAX_DOWNLOAD_SECONDS: ${IMG_CLASSIFIER_MAX_DOWNLOAD_SECONDS:-}
+      IMG_CLASSIFIER_MAX_EXTRACT_BYTES: ${IMG_CLASSIFIER_MAX_EXTRACT_BYTES:-}
+      IMG_CLASSIFIER_MAX_EXTRACT_ENTRIES: ${IMG_CLASSIFIER_MAX_EXTRACT_ENTRIES:-}
       # Kaggle downloads read their credentials from OpenBao. Blank means not configured, and
       # the download endpoint answers 503. See docs/KAGGLE.md.
       IMG_CLASSIFIER_OPENBAO_ADDR: ${IMG_CLASSIFIER_OPENBAO_ADDR:-}
