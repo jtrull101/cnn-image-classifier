@@ -27,6 +27,17 @@ services:
       IMG_CLASSIFIER_OPENBAO_KAGGLE_SECRET_PATH: ${IMG_CLASSIFIER_OPENBAO_KAGGLE_SECRET_PATH:-}
       IMG_CLASSIFIER_OPENBAO_CA_CERT: ${IMG_CLASSIFIER_OPENBAO_CA_CERT:-}
       IMG_CLASSIFIER_OPENBAO_TIMEOUT_SECONDS: ${IMG_CLASSIFIER_OPENBAO_TIMEOUT_SECONDS:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 4g
+    pids_limit: 512
+    # The root filesystem is read-only: data lives on volumes, scratch space in memory
+    volumes:
+      - api-data:/app/apps/api/data
+      - api-share:/home/app/.local/share/img_classifier
+    tmpfs:
+      - /tmp
     restart: unless-stopped
     expose:
       - "8000"
@@ -58,6 +69,11 @@ services:
       OAUTH2_PROXY_EMAIL_DOMAINS: "*"
     expose:
       - "4180"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 128
     restart: unless-stopped
 
   nginx:
@@ -75,4 +91,22 @@ services:
     depends_on:
       - api
       - oauth2-proxy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 128
+    # Its entrypoint starts as root, binds ports 80 and 443 and changes to the nginx user. Root reads
+    # the private key, which stays mode 600 on the host, through DAC_READ_SEARCH.
+    cap_add: [CHOWN, DAC_READ_SEARCH, NET_BIND_SERVICE, SETGID, SETUID]
+    # Written at startup: the rendered config, caches and the pid file
+    tmpfs:
+      - /etc/nginx/conf.d
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
     restart: unless-stopped
+
+volumes:
+  api-data:
+  api-share:
