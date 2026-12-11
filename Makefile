@@ -1,4 +1,4 @@
-.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs
+.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks security check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs docs docs-serve
 
 INSTALL_UV_CMD := bash scripts/install_uv.sh
 INSTALL_HOOKS_CMD := bash scripts/install_hooks.sh
@@ -149,7 +149,16 @@ mutation: ## Mutation-test the API's guarded modules; fails if any mutant goes u
 	cd apps/api && uv run mutmut export-cicd-stats
 	uv run python scripts/check_mutation.py
 
-check: test-image ## Format, lint, type check and test
+security: ## Scan for secrets, vulnerable dependencies and insecure code
+	@bash scripts/security.sh
+
+docs: ## Build the documentation site; broken links fail
+	uv run mkdocs build --strict
+
+docs-serve: ## Serve the documentation site locally
+	uv run mkdocs serve
+
+check: test-image security docs ## Format, lint, type check, scan, build docs and test
 	@$(PRE_COMMIT_CMD)
 
 # Package-specific tests

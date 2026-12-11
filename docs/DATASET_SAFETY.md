@@ -24,4 +24,16 @@ The datasets directory is `$IMG_CLASSIFIER_WORKING_DIR/datasets`, or
 | `IMG_CLASSIFIER_MAX_DOWNLOAD_SECONDS` (default 3600) | job `failed`, partial file removed |
 
 `HTTP_PROXY` and `HTTPS_PROXY` are ignored for dataset downloads, because a proxy would resolve
-the host again without these checks. Extracted archive size is not limited.
+the host again without these checks.
+
+## Extraction
+
+A ZIP is checked before anything is written. A refused or damaged one fails the job and is removed.
+
+| Rule | Result when broken |
+|---|---|
+| Contents at most `IMG_CLASSIFIER_MAX_EXTRACT_BYTES` (default 20 GiB) | job `failed` |
+| At most `IMG_CLASSIFIER_MAX_EXTRACT_ENTRIES` (default 1000000) files and folders | job `failed` |
+| Contents fit the free disk space | job `failed` |
+
+Jobs running at the same time each check the free space on their own.

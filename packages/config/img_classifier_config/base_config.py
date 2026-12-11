@@ -90,7 +90,7 @@ class BaseConfig(BaseSettings):
 
     @property
     def cache_dir(self) -> Path:
-        """Get the cache directory for pickled data.
+        """Get the cache directory for the processed image arrays.
 
         Lives under working_dir, not data_path, so it never shows up as a class folder
         inside the dataset.

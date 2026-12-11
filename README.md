@@ -137,9 +137,7 @@ model = orchestrator.run(plot=True)
 ### Documentation
 
 - **[Quick Start Guide](docs/QUICK_START.md)** - 5-minute tutorial
-- **[Complete Documentation](docs/GENERALIZED_SYSTEM.md)** - Full system guide
-- **[Migration Guide](docs/MIGRATION_GUIDE.md)** - From Alzheimer's to generalized
-- **[Transformation Summary](docs/TRANSFORMATION_SUMMARY.md)** - What's new
+- **[Documentation site](docs/index.md)** - Build it with `make docs`
 - **[Examples](examples_generalized_system.py)** - Code examples
 
 ### Dataset Requirements
@@ -292,6 +290,7 @@ make test-coverage  # Full coverage reports
 make lint           # Ruff lint
 make format         # Ruff format
 make typecheck      # Pyright
+make security       # Secrets, dependency and code scan (needs gitleaks)
 make up             # Start the Docker Compose stack (needs a Keycloak, see docs/SSO.md)
 make up-local       # Same, with its own throwaway Keycloak
 make check          # Run all checks

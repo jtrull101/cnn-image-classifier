@@ -576,3 +576,40 @@ class TestRunKaggleDownload:
         assert auth.startswith("Basic ")
         decoded = base64.b64decode(auth[len("Basic ") :]).decode()
         assert decoded == "user:key123"
+
+
+@pytest.mark.parametrize("source", ["url", "kaggle"])
+async def test_an_oversized_archive_fails_the_job_and_leaves_nothing(
+    datasets_dir: Path, monkeypatch: pytest.MonkeyPatch, source: str
+) -> None:
+    """Neither the archive nor a half-made dataset stays on disk."""
+    monkeypatch.setenv("IMG_CLASSIFIER_MAX_EXTRACT_BYTES", "5")
+
+    def _fake_download(url: str, destination: Path, headers: dict[str, str]) -> None:
+        with zipfile.ZipFile(destination, "w") as archive:
+            archive.writestr("image.jpg", b"123456")
+
+    datasets_module.download_jobs["job"] = {
+        "job_id": "job",
+        "status": "queued",
+        "message": None,
+        "dataset_name": None,
+        "dataset_path": None,
+        "error": None,
+        "created_at": datetime.now(),
+        "completed_at": None,
+    }
+    with patch.object(datasets_module, "_download_file", side_effect=_fake_download):
+        if source == "url":
+            request = DownloadUrlRequest(url="https://example.com/big.zip")
+            await datasets_module._run_url_download("job", request)
+        else:
+            await datasets_module._run_kaggle_download(
+                "job",
+                KaggleDownloadRequest(dataset="owner/big"),
+                KaggleCredentials(username="user", key="key"),
+            )
+
+    job = datasets_module.download_jobs["job"]
+    assert (job["status"], job["error"]) == ("failed", "The archive unpacks to more than 5 bytes")
+    assert list(datasets_dir.iterdir()) == []

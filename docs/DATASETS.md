@@ -240,10 +240,7 @@ make download-datasets
 
 ## Related Documentation
 
-- [README.md](../README.md) - Quick start guide
 - [ARCHITECTURE.md](ARCHITECTURE.md) - System architecture
-- [GENERALIZED_SYSTEM.md](GENERALIZED_SYSTEM.md) - Training with any dataset
-- [TESTING.md](TESTING.md) - Testing guide
 
 ## Questions?
 
