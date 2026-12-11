@@ -1,7 +1,6 @@
 """Image data loader implementation."""
 
 import logging
-import pickle
 from pathlib import Path
 
 import cv2
@@ -132,8 +131,8 @@ class ImageDataLoader(BaseDataLoader):
             Tuple of (X_cache_path, y_cache_path)
         """
         split = "train" if train else "test"
-        x_path = self.config.cache_dir / f"X_data_{split}.pkl"
-        y_path = self.config.cache_dir / f"y_data_{split}.pkl"
+        x_path = self.config.cache_dir / f"X_data_{split}.npy"
+        y_path = self.config.cache_dir / f"y_data_{split}.npy"
         return x_path, y_path
 
     def _load_from_cache(self, train: bool) -> tuple[np.ndarray, np.ndarray] | None:
@@ -151,9 +150,9 @@ class ImageDataLoader(BaseDataLoader):
             try:
                 logger.info("Loading %s data from cache...", "train" if train else "test")
                 with open(x_path, "rb") as f:
-                    X = pickle.load(f)
+                    X = np.load(f, allow_pickle=False)
                 with open(y_path, "rb") as f:
-                    y = pickle.load(f)
+                    y = np.load(f, allow_pickle=False)
                 return X, y
             except Exception:
                 logger.exception("Error loading from cache")
@@ -174,9 +173,9 @@ class ImageDataLoader(BaseDataLoader):
 
         try:
             with open(x_path, "wb") as f:
-                pickle.dump(X, f)
+                np.save(f, X, allow_pickle=False)
             with open(y_path, "wb") as f:
-                pickle.dump(y, f)
+                np.save(f, y, allow_pickle=False)
             logger.info("Data cached successfully")
         except Exception:
             logger.exception("Error saving to cache")
