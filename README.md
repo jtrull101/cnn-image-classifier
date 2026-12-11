@@ -292,6 +292,7 @@ make test-coverage  # Full coverage reports
 make lint           # Ruff lint
 make format         # Ruff format
 make typecheck      # Pyright
+make security       # Secrets, dependency and code scan (needs gitleaks)
 make up             # Start the Docker Compose stack (needs a Keycloak, see docs/SSO.md)
 make up-local       # Same, with its own throwaway Keycloak
 make check          # Run all checks

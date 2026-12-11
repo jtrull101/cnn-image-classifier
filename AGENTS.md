@@ -18,7 +18,8 @@ staging. Python 3.12 to 3.13.
 
 - `make help` lists every target. A target appears there when its rule has a `## description`.
 - `make sync` installs all dependency groups. `make build` builds every package and the app.
-- `make format`, `make lint` and `make typecheck` run Ruff and Pyright.
+- `make format`, `make lint` and `make typecheck` run Ruff and Pyright. `make security` runs gitleaks,
+  pip-audit and semgrep (needs `gitleaks` installed and network access).
 - `make check` runs format, lint, type check and tests.
 - `make test` runs the test suite. Scoped targets: `make test-api`, `test-config`, `test-utils`,
   `test-data`, `test-models`, `test-training` and `test-cli`.

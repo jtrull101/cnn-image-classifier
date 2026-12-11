@@ -179,3 +179,8 @@ def test_install_playwright_explains_what_to_do_without_apt_get(tmp_path: Path) 
     result, _ = _install_playwright(tmp_path, apt_get=None)
 
     assert (result.returncode, "apt-get not found" in result.stdout) == (0, True)
+
+
+def test_check_includes_the_security_scan() -> None:
+    """The full check scans for secrets, vulnerable dependencies and insecure code too."""
+    assert "security" in _TARGETS["check"].split("##")[0].split()
