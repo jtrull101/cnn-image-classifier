@@ -126,6 +126,16 @@
     "notes": ""
   },
   {
+    "id": "fix-upload-limit-config",
+    "title": "Fail fast on an invalid upload limit",
+    "status": "done",
+    "plan": "plans/fix-upload-limit-config/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_upload_limit.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-websocket-authentication",
     "title": "Require the API key on the WebSocket endpoint",
     "status": "done",
