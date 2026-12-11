@@ -184,6 +184,17 @@
     "notes": ""
   },
   {
+    "id": "mkdocs-site",
+    "title": "Documentation site built with MkDocs Material",
+    "status": "done",
+    "plan": "plans/mkdocs-site/plan.md",
+    "tests": [
+      "tests/unit/test_docs_nav.py",
+      "tests/unit/test_workflows.py::test_pipeline_builds_the_documentation"
+    ],
+    "notes": "Material for MkDocs reaches end of life on 2027-05-05."
+  },
+  {
     "id": "mutation-testing",
     "title": "Mutation testing of guarded API modules",
     "status": "done",

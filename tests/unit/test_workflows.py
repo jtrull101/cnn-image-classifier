@@ -36,3 +36,10 @@ def test_pipeline_runs_the_security_scan() -> None:
 
     assert any(step.get("run") == "make security" for step in steps)
     assert pipeline["jobs"]["security"]["steps"][0]["with"] == {"fetch-depth": 0}
+
+
+def test_pipeline_builds_the_documentation() -> None:
+    """Broken links and missing pages fail the build."""
+    pipeline = yaml.safe_load((_WORKFLOWS[0].parent / "ci-pipeline.yml").read_text("utf-8"))
+
+    assert any(step.get("run") == "make docs" for step in pipeline["jobs"]["docs"]["steps"])
