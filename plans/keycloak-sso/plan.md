@@ -9,7 +9,7 @@ creator role can create or delete models, datasets and training jobs.
 - [x] Unit tests on the compose file.
 - [x] Mutation check on the nginx config: five mutants, one survived, test added.
 - [x] Docs (`docs/SSO.md`) and ADR 0007.
-- [ ] End-to-end run against a real Keycloak and real oauth2-proxy (not done: the tests stand in for both).
+- [x] End-to-end run against a real Keycloak and real oauth2-proxy (`tests/integration/test_keycloak_stack.py`).
 
 Decisions:
 

@@ -1,14 +1,16 @@
 """The API accepts only tokens its Keycloak issued, and checks the role each route needs."""
 
 import time
+import uuid
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
 from jwt import PyJWKClient, PyJWKClientConnectionError
-from oidc_tokens import AUDIENCE, CREATOR_ROLE, ISSUER, KEY_ID, USER_ROLE, Signer
+from oidc_tokens import AUDIENCE, CREATOR_ROLE, ISSUER, KEY_ID, USER_ROLE, Signer, write_ca
 from starlette.websockets import WebSocketDisconnect
 
 from img_classifier_api.app import app
@@ -21,6 +23,7 @@ _OTHER_SIGNER = Signer.generate()
 _NOW = int(time.time())
 _READ = "/api/models"
 _WRITE = "/api/models/missing"
+_ISSUER_REFUSED = "IMG_CLASSIFIER_OIDC_ISSUER_URL must be an https:// URL"
 
 
 @pytest.fixture(autouse=True)
@@ -64,7 +67,7 @@ def test_a_token_that_is_not_ours_is_refused(client: TestClient, token: str) -> 
     """Every defect in a token gives 401 with a Bearer challenge."""
     response = client.get(_READ, headers=_bearer(token))
 
-    assert response.status_code == 401
+    assert (response.status_code, response.json()["detail"]) == (401, "Invalid or expired token")
     assert response.headers["WWW-Authenticate"] == "Bearer"
 
 
@@ -80,7 +83,9 @@ def test_a_request_without_a_bearer_token_is_refused(
     client: TestClient, headers: dict[str, str]
 ) -> None:
     """Only a bearer token authenticates."""
-    assert client.get(_READ, headers=headers).status_code == 401
+    response = client.get(_READ, headers=headers)
+
+    assert (response.status_code, response.json()["detail"]) == (401, "Missing bearer token")
 
 
 @pytest.mark.parametrize(
@@ -94,7 +99,9 @@ def test_a_request_without_a_bearer_token_is_refused(
         pytest.param("DELETE", _WRITE, [CREATOR_ROLE], 404, id="creator-deletes-model->404"),
         pytest.param("DELETE", "/api/datasets/x", [USER_ROLE], 403, id="user-dataset->403"),
         pytest.param("DELETE", "/api/training/jobs/x", [USER_ROLE], 403, id="user-training->403"),
-        pytest.param("DELETE", "/api/history/999999", [USER_ROLE], 404, id="user-history->404"),
+        pytest.param(
+            "POST", "/api/predict", [USER_ROLE], 422, id="user-predicts-without-file->422"
+        ),
     ],
 )
 def test_the_role_decides_what_a_valid_token_may_do(
@@ -104,6 +111,9 @@ def test_the_role_decides_what_a_valid_token_may_do(
     response = client.request(method, path, headers=_bearer(_SIGNER.token(*roles)))
 
     assert response.status_code == status
+    if status == 403:
+        assert response.json()["detail"] == "Your roles do not allow this"
+        assert "WWW-Authenticate" not in response.headers
 
 
 @pytest.mark.parametrize(
@@ -141,11 +151,14 @@ def test_unreachable_signing_keys_give_503_not_access(
         raise PyJWKClientConnectionError("connection refused")
 
     monkeypatch.setattr(PyJWKClient, "fetch_data", _down)
-    monkeypatch.setenv("IMG_CLASSIFIER_OIDC_JWKS_URL", "https://down.test/certs")
+    monkeypatch.setenv("IMG_CLASSIFIER_OIDC_JWKS_URL", f"https://down.test/{uuid.uuid4()}")
 
     response = client.get(_READ, headers=_bearer(_SIGNER.token(USER_ROLE)))
 
-    assert response.status_code == 503
+    assert (response.status_code, response.json()["detail"]) == (
+        503,
+        "The identity provider is unavailable",
+    )
     assert "connection refused" not in response.text
 
 
@@ -167,6 +180,9 @@ def test_a_websocket_with_a_users_token_connects(client: TestClient) -> None:
         pytest.param({}, id="none->1008"),
         pytest.param(_bearer("not-a-jwt"), id="garbage->1008"),
         pytest.param(_bearer(_SIGNER.token()), id="no-role->1008"),
+        pytest.param(
+            {"Authorization": f"Basic {_SIGNER.token(USER_ROLE)}"}, id="wrong-scheme->1008"
+        ),
     ],
 )
 def test_a_websocket_without_access_is_closed(client: TestClient, headers: dict[str, str]) -> None:
@@ -181,25 +197,38 @@ def test_a_websocket_without_access_is_closed(client: TestClient, headers: dict[
 
 
 @pytest.mark.parametrize(
-    "environment",
+    ("environment", "message"),
     [
-        pytest.param({}, id="nothing-set->error"),
-        pytest.param({"IMG_CLASSIFIER_OIDC_ISSUER_URL": "  "}, id="blank-issuer->error"),
-        pytest.param({"IMG_CLASSIFIER_OIDC_ISSUER_URL": "http://kc/realms/x"}, id="plain->error"),
+        pytest.param({}, _ISSUER_REFUSED, id="nothing-set->error"),
+        pytest.param(
+            {"IMG_CLASSIFIER_OIDC_ISSUER_URL": "  "}, _ISSUER_REFUSED, id="blank-issuer->error"
+        ),
+        pytest.param(
+            {"IMG_CLASSIFIER_OIDC_ISSUER_URL": "http://kc/realms/x"},
+            _ISSUER_REFUSED,
+            id="plain->error",
+        ),
         pytest.param(
             {
                 "IMG_CLASSIFIER_OIDC_ISSUER_URL": ISSUER,
                 "IMG_CLASSIFIER_OIDC_JWKS_URL": "http://kc/certs",
             },
+            "IMG_CLASSIFIER_OIDC_JWKS_URL must be an https:// URL",
             id="plain-jwks->error",
         ),
-        pytest.param({"IMG_CLASSIFIER_AUTH_DISABLED": "yes"}, id="not-true->error"),
+        pytest.param(
+            {"IMG_CLASSIFIER_AUTH_DISABLED": "yes"},
+            "IMG_CLASSIFIER_AUTH_DISABLED must be 'true' or unset",
+            id="not-true->error",
+        ),
     ],
 )
-def test_incomplete_settings_are_refused(environment: dict[str, str]) -> None:
+def test_incomplete_settings_are_refused(environment: dict[str, str], message: str) -> None:
     """Nothing short of an explicit opt-out turns authentication off."""
-    with pytest.raises(AuthConfigurationError):
+    with pytest.raises(AuthConfigurationError) as refused:
         load_oidc_settings(environment)
+
+    assert str(refused.value) == message
 
 
 def test_settings_default_to_the_keycloak_key_endpoint() -> None:
@@ -223,3 +252,61 @@ def test_the_server_refuses_to_start_unconfigured(monkeypatch: pytest.MonkeyPatc
 
     with pytest.raises(AuthConfigurationError), TestClient(app):
         pass
+
+
+def test_a_flood_of_unknown_keys_does_not_flood_keycloak(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Forged key IDs are refused without fetching the key set for each one."""
+    fetches: list[None] = []
+
+    def _counting(self: PyJWKClient) -> dict[str, Any]:
+        fetches.append(None)
+        # What a real fetch records, and what the refresh cooldown is measured from
+        self._last_successful_fetch = time.monotonic()
+        return _SIGNER.jwks()
+
+    monkeypatch.setattr(PyJWKClient, "fetch_data", _counting)
+    monkeypatch.setenv("IMG_CLASSIFIER_OIDC_JWKS_URL", f"https://flood.test/{uuid.uuid4()}")
+    forged = [
+        jwt.encode({"iss": ISSUER}, "x" * 32, algorithm="HS256", headers={"kid": f"forged-{n}"})
+        for n in range(200)
+    ]
+
+    statuses = {client.get(_READ, headers=_bearer(token)).status_code for token in forged}
+
+    assert statuses == {401}
+    assert len(fetches) == 1
+
+
+def test_only_rs256_is_accepted_even_if_the_key_set_offers_more(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The accepted algorithm is ours to choose, not the key endpoint's."""
+    monkeypatch.setattr(PyJWKClient, "fetch_data", lambda self: _SIGNER.jwks("RS512"))
+    monkeypatch.setenv("IMG_CLASSIFIER_OIDC_JWKS_URL", f"https://rs512.test/{uuid.uuid4()}")
+    token = _SIGNER.token(USER_ROLE, algorithm="RS512")
+
+    assert client.get(_READ, headers=_bearer(token)).status_code == 401
+
+
+def test_the_configured_private_ca_verifies_the_key_endpoint(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Keys from a Keycloak with a private certificate are fetched trusting that CA."""
+    ca_file = write_ca(tmp_path, "Private test CA")
+    trusted: list[str] = []
+
+    def _recording(self: PyJWKClient) -> dict[str, Any]:
+        assert self.ssl_context is not None
+        for certificate in self.ssl_context.get_ca_certs():
+            trusted.extend(value for part in certificate["subject"] for _, value in part)
+        return _SIGNER.jwks()
+
+    monkeypatch.setattr(PyJWKClient, "fetch_data", _recording)
+    monkeypatch.setenv("IMG_CLASSIFIER_OIDC_JWKS_URL", f"https://ca.test/{uuid.uuid4()}")
+    monkeypatch.setenv("IMG_CLASSIFIER_OIDC_CA_CERT", str(ca_file))
+
+    response = client.get(_READ, headers=_bearer(_SIGNER.token(USER_ROLE)))
+
+    assert (response.status_code, "Private test CA" in trusted) == (200, True)

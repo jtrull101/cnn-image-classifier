@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 import jwt
 from fastapi import HTTPException, Request, Security, WebSocket, WebSocketException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security.utils import get_authorization_scheme_param
 from jwt import PyJWKClient, PyJWKClientConnectionError
 from starlette.concurrency import run_in_threadpool
 
@@ -34,6 +35,8 @@ _REQUIRED_CLAIMS = ["exp", "iss", "aud"]
 _JWKS_TIMEOUT_SECONDS = 5.0
 _READ_METHODS = frozenset({"GET", "HEAD"})
 _BEARER = "bearer"
+_AUTHORIZATION_HEADER = "Authorization"
+_CHALLENGE_HEADERS = {"WWW-Authenticate": "Bearer"}
 
 _bearer_header = HTTPBearer(auto_error=False, description="Access token issued by Keycloak")
 _Credentials = Annotated[HTTPAuthorizationCredentials | None, Security(_bearer_header)]
@@ -140,11 +143,11 @@ def _may(roles: frozenset[str], settings: OidcSettings, *, write: bool) -> bool:
 
 def _refuse(code: int, detail: str) -> HTTPException:
     """An HTTP refusal, with the Bearer challenge on 401."""
-    headers = {"WWW-Authenticate": "Bearer"} if code == status.HTTP_401_UNAUTHORIZED else None
+    headers = _CHALLENGE_HEADERS if code == status.HTTP_401_UNAUTHORIZED else None
     return HTTPException(status_code=code, detail=detail, headers=headers)
 
 
-def _authorize(credentials: HTTPAuthorizationCredentials | None, *, write: bool) -> None:
+def _authorize(credentials: HTTPAuthorizationCredentials | None, *, write: bool = False) -> None:
     """Let the request through, or raise 401, 403 or 503."""
     settings = load_oidc_settings(os.environ)
     if settings is None:
@@ -168,7 +171,7 @@ def require_user(credentials: _Credentials = None) -> None:
 
     Synchronous so that fetching signing keys runs in the thread pool, not on the event loop.
     """
-    _authorize(credentials, write=False)
+    _authorize(credentials)
 
 
 def require_creator_for_writes(request: Request, credentials: _Credentials = None) -> None:
@@ -185,13 +188,13 @@ async def require_websocket_user(websocket: WebSocket) -> None:
     Raises:
         WebSocketException 1008: the connection is closed before it is accepted.
     """
-    scheme, _, token = websocket.headers.get("Authorization", "").partition(" ")
+    scheme, token = get_authorization_scheme_param(websocket.headers.get(_AUTHORIZATION_HEADER))
     credentials = (
         HTTPAuthorizationCredentials(scheme=scheme, credentials=token)
         if scheme.lower() == _BEARER and token
         else None
     )
     try:
-        await run_in_threadpool(_authorize, credentials, write=False)
+        await run_in_threadpool(_authorize, credentials)
     except HTTPException:
         raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION) from None

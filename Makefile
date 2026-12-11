@@ -1,4 +1,4 @@
-.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down certs docker-up docker-down docker-logs
+.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs
 
 INSTALL_UV_CMD := bash scripts/install_uv.sh
 INSTALL_HOOKS_CMD := bash scripts/install_hooks.sh
@@ -125,6 +125,15 @@ docker-up: certs ## Build and start the Compose stack
 
 docker-down: ## Stop the Compose stack
 	docker compose down
+
+LOCAL_COMPOSE := docker compose --env-file keycloak/local.env -f docker-compose.yml -f docker-compose.keycloak.yml
+
+up-local: certs ## Start the stack with its own throwaway Keycloak (testing the classifier alone)
+	@bash scripts/generate-local-env.sh keycloak/local.env
+	$(LOCAL_COMPOSE) up --build -d
+
+down-local: ## Stop the local Keycloak stack and drop its data
+	$(LOCAL_COMPOSE) down --volumes
 
 docker-logs: ## Follow Compose logs
 	docker compose logs -f

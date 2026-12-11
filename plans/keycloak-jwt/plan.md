@@ -3,12 +3,12 @@
 Goal: the API accepts only Keycloak-issued JWTs, from the same realm as Health Scan AI, and the
 classifier can run alone against its own throwaway Keycloak.
 
-- [ ] Failing tests for token validation: signature, expiry, issuer, audience, role, key endpoint down.
-- [ ] API validates bearer tokens on HTTP and WebSocket; roles enforced per route.
-- [ ] nginx forwards the signed-in user's token; scripts send their own.
-- [ ] Local Keycloak (compose override, dev realm, generated certificates).
-- [ ] Tests against real Keycloak, nginx and oauth2-proxy.
-- [ ] Docs, ADR 0010, `.env.example`, OpenAPI spec, mutation scope.
+- [x] Failing tests for token validation: signature, expiry, issuer, audience, role, key endpoint down.
+- [x] API validates bearer tokens on HTTP and WebSocket; roles enforced per route.
+- [x] nginx forwards the signed-in user's token; scripts send their own.
+- [x] Local Keycloak (compose override, dev realm, generated certificates).
+- [x] Tests against real Keycloak, nginx and oauth2-proxy.
+- [x] Docs, ADR 0010, `.env.example`, OpenAPI spec, mutation scope.
 - [ ] Merge only when the user says so: Health Scan AI still calls the API with `X-API-Key`.
 - [ ] Add the classifier clients to the Health Scan AI realm once it is on their `main`.
 

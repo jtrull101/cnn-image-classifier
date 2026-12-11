@@ -1,0 +1,191 @@
+{
+  "realm": "cnn-image-classifier-local",
+  "enabled": true,
+  "sslRequired": "all",
+  "accessTokenLifespan": 300,
+  "roles": {
+    "client": {
+      "cnn-image-classifier": [
+        {
+          "name": "classifier-user"
+        },
+        {
+          "name": "classifier-creator"
+        }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "cnn-image-classifier",
+      "description": "The API: holds the roles and is the audience of access tokens. Never signs in.",
+      "enabled": true,
+      "bearerOnly": true
+    },
+    {
+      "clientId": "cnn-image-classifier-ui",
+      "description": "Browser sign-in through oauth2-proxy",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${IMG_CLASSIFIER_OIDC_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "${IMG_CLASSIFIER_PUBLIC_URL}/oauth2/callback"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "fullScopeAllowed": false,
+      "protocolMappers": [
+        {
+          "name": "api-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "cnn-image-classifier",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "true"
+          }
+        },
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "cnn-image-classifier",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "cnn-image-classifier-service",
+      "description": "Scripts and services (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${IMG_CLASSIFIER_SERVICE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "protocolMappers": [
+        {
+          "name": "api-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "cnn-image-classifier",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "true"
+          }
+        },
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "cnn-image-classifier",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "clientScopeMappings": {
+    "cnn-image-classifier": [
+      {
+        "client": "cnn-image-classifier-ui",
+        "roles": [
+          "classifier-user",
+          "classifier-creator"
+        ]
+      },
+      {
+        "client": "cnn-image-classifier-service",
+        "roles": [
+          "classifier-user",
+          "classifier-creator"
+        ]
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "viewer",
+      "enabled": true,
+      "email": "viewer@example.test",
+      "emailVerified": false,
+      "firstName": "viewer",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${IMG_CLASSIFIER_LOCAL_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "cnn-image-classifier": [
+          "classifier-user"
+        ]
+      }
+    },
+    {
+      "username": "creator",
+      "enabled": true,
+      "email": "creator@example.test",
+      "emailVerified": true,
+      "firstName": "creator",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${IMG_CLASSIFIER_LOCAL_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "cnn-image-classifier": [
+          "classifier-user",
+          "classifier-creator"
+        ]
+      }
+    },
+    {
+      "username": "outsider",
+      "enabled": true,
+      "email": "outsider@example.test",
+      "emailVerified": true,
+      "firstName": "outsider",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${IMG_CLASSIFIER_LOCAL_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "service-account-cnn-image-classifier-service",
+      "enabled": true,
+      "serviceAccountClientId": "cnn-image-classifier-service",
+      "clientRoles": {
+        "cnn-image-classifier": [
+          "classifier-user",
+          "classifier-creator"
+        ]
+      }
+    }
+  ]
+}

@@ -34,6 +34,5 @@ def test_a_navbar_link_does_not_lead_to_a_missing_page(
     path: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Following a link from any page never gives 404."""
-    monkeypatch.delenv("IMG_CLASSIFIER_API_KEY", raising=False)
 
     assert TestClient(app).get(path).status_code == 200

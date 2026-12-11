@@ -1,4 +1,4 @@
-"""Stands in for the API: echoes what nginx forwarded, so tests can see the key it sent."""
+"""Stands in for the API: echoes what nginx forwarded, so tests can see the token it sent."""
 
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,7 +16,7 @@ class Handler(BaseHTTPRequestHandler):
             {
                 "method": self.command,
                 "path": self.path,
-                "api_key": self.headers.get("X-API-Key"),
+                "authorization": self.headers.get("Authorization"),
                 "user": self.headers.get("X-Auth-Request-User"),
             }
         ).encode()

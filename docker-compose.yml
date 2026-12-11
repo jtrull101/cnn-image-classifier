@@ -4,9 +4,14 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     environment:
-      # Required: nginx lets clients that send their own key skip the sign-in, so the API must
-      # check keys. Compose refuses to start without one.
-      IMG_CLASSIFIER_API_KEY: ${IMG_CLASSIFIER_API_KEY:?Set IMG_CLASSIFIER_API_KEY in .env}
+      # Every /api request needs a token of this realm; see docs/SSO.md.
+      IMG_CLASSIFIER_OIDC_ISSUER_URL: ${IMG_CLASSIFIER_OIDC_ISSUER_URL:?Set IMG_CLASSIFIER_OIDC_ISSUER_URL in .env}
+      # Where to fetch signing keys when that differs from the issuer's own address
+      IMG_CLASSIFIER_OIDC_JWKS_URL: ${IMG_CLASSIFIER_OIDC_JWKS_URL:-}
+      IMG_CLASSIFIER_OIDC_AUDIENCE: ${IMG_CLASSIFIER_OIDC_AUDIENCE:-}
+      IMG_CLASSIFIER_OIDC_CA_CERT: ${IMG_CLASSIFIER_OIDC_CA_CERT:-}
+      IMG_CLASSIFIER_USER_ROLE: ${IMG_CLASSIFIER_USER_ROLE:-classifier-user}
+      IMG_CLASSIFIER_CREATOR_ROLE: ${IMG_CLASSIFIER_CREATOR_ROLE:-classifier-creator}
       # Dataset download limits; blank means the defaults. See docs/DATASET_SAFETY.md.
       IMG_CLASSIFIER_MAX_DOWNLOAD_BYTES: ${IMG_CLASSIFIER_MAX_DOWNLOAD_BYTES:-}
       IMG_CLASSIFIER_MAX_DOWNLOAD_SECONDS: ${IMG_CLASSIFIER_MAX_DOWNLOAD_SECONDS:-}
@@ -42,6 +47,11 @@ services:
       OAUTH2_PROXY_COOKIE_SECURE: "true"
       OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
       OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      # nginx forwards the user's access token to the API; renew it before Keycloak's 5 minutes end
+      OAUTH2_PROXY_PASS_ACCESS_TOKEN: "true"
+      OAUTH2_PROXY_COOKIE_REFRESH: 4m
+      # Access is decided by role, so an unverified e-mail address must not block sign-in
+      OAUTH2_PROXY_OIDC_EMAIL_CLAIM: sub
       # Access is decided by role, not e-mail domain
       OAUTH2_PROXY_EMAIL_DOMAINS: "*"
     expose:
@@ -51,7 +61,6 @@ services:
   nginx:
     image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
     environment:
-      IMG_CLASSIFIER_API_KEY: ${IMG_CLASSIFIER_API_KEY:?Set IMG_CLASSIFIER_API_KEY in .env}
       IMG_CLASSIFIER_USER_ROLE: ${IMG_CLASSIFIER_USER_ROLE:-classifier-user}
       IMG_CLASSIFIER_CREATOR_ROLE: ${IMG_CLASSIFIER_CREATOR_ROLE:-classifier-creator}
       NGINX_ENVSUBST_FILTER: ^IMG_CLASSIFIER_
@@ -60,7 +69,7 @@ services:
       - "443:443"
     volumes:
       - ./nginx/templates/default.conf.template:/etc/nginx/templates/default.conf.template:ro
-      - ./nginx/certs:/etc/nginx/certs:ro
+      - ${IMG_CLASSIFIER_TLS_CERTS_DIR:-./nginx/certs}:/etc/nginx/certs:ro
     depends_on:
       - api
       - oauth2-proxy
