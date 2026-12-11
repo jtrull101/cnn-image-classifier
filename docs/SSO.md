@@ -14,7 +14,8 @@ flowchart LR
     API -->|signing keys| Keycloak
 ```
 
-nginx only authenticates. The API checks the token's signature, issuer, audience and expiry, and
+A request with its own bearer token skips the login on `/api` and `/ws` only; web pages always need
+a session. nginx only authenticates. The API checks the token's signature, issuer, audience and expiry, and
 decides by role.
 
 ## Roles

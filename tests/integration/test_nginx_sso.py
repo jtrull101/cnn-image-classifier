@@ -215,6 +215,14 @@ def test_other_credentials_do_not_skip_the_login(edge: _Edge, headers: dict[str,
     assert _request(edge, "GET", "/api/models", extra_headers=headers).status_code == _FOUND
 
 
+@pytest.mark.parametrize("path", ["/", "/predict", "/models-ui", "/apifoo"])
+def test_a_bearer_header_does_not_open_the_web_pages(edge: _Edge, path: str) -> None:
+    """Only the API judges tokens, so a header nobody checks must not get past the login."""
+    response = _request(edge, "GET", path, extra_headers={"Authorization": "Bearer junk"})
+
+    assert response.status_code == _FOUND
+
+
 def test_health_needs_no_login(edge: _Edge) -> None:
     """Container health checks and load balancers call /health without credentials."""
     assert _request(edge, "GET", "/health").status_code == _OK
