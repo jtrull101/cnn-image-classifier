@@ -58,12 +58,12 @@ class DownloadLimits:
         """
         values = os.environ if env is None else env
         return cls(
-            max_bytes=int(_positive(values, _MAX_BYTES_VAR, _DEFAULT_MAX_BYTES, int)),
-            max_seconds=_positive(values, _MAX_SECONDS_VAR, _DEFAULT_MAX_SECONDS, float),
+            max_bytes=int(positive_setting(values, _MAX_BYTES_VAR, _DEFAULT_MAX_BYTES, int)),
+            max_seconds=positive_setting(values, _MAX_SECONDS_VAR, _DEFAULT_MAX_SECONDS, float),
         )
 
 
-def _positive(
+def positive_setting(
     values: Mapping[str, str], name: str, default: float, parse: Callable[[str], float]
 ) -> float:
     """The positive number in ``name``, or ``default`` when unset."""

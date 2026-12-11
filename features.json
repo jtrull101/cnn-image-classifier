@@ -1,5 +1,16 @@
 [
   {
+    "id": "archive-extraction-limit",
+    "title": "Limit what a downloaded dataset archive may unpack to",
+    "status": "done",
+    "plan": "plans/archive-extraction-limit/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_safe_extract.py",
+      "apps/api/tests/unit/test_datasets_router.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fastapi-ui-enhancement",
     "title": "Full-featured web UI for the classifier API",
     "status": "planned",
@@ -143,7 +154,11 @@
     "title": "Replace the API key with Keycloak tokens",
     "status": "blocked",
     "plan": "plans/keycloak-jwt/plan.md",
-    "tests": ["apps/api/tests/unit/test_auth.py", "tests/integration/test_nginx_sso.py", "tests/integration/test_keycloak_stack.py"],
+    "tests": [
+      "apps/api/tests/unit/test_auth.py",
+      "tests/integration/test_nginx_sso.py",
+      "tests/integration/test_keycloak_stack.py"
+    ],
     "notes": "Shipped. The classifier clients wait for the Health Scan AI realm to reach its main."
   },
   {
@@ -184,7 +199,8 @@
     "status": "done",
     "plan": "plans/openapi-spec/plan.md",
     "tests": [
-      "apps/api/tests/unit/test_openapi_spec.py", "apps/api/tests/unit/test_typed_responses.py"
+      "apps/api/tests/unit/test_openapi_spec.py",
+      "apps/api/tests/unit/test_typed_responses.py"
     ],
     "notes": ""
   },
