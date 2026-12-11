@@ -94,3 +94,10 @@ def test_the_session_is_renewed_before_the_access_token_expires() -> None:
         environment["OAUTH2_PROXY_PASS_ACCESS_TOKEN"],
         environment["OAUTH2_PROXY_COOKIE_REFRESH"],
     ) == ("true", "4m")
+
+
+def test_nginx_accepts_batches_of_full_size_images_by_default() -> None:
+    """The edge's body limit defaults to more than 100 files at the API's per-file limit."""
+    environment = _services()["nginx"]["environment"]
+
+    assert environment["IMG_CLASSIFIER_MAX_BODY_SIZE"] == "${IMG_CLASSIFIER_MAX_BODY_SIZE:-1g}"

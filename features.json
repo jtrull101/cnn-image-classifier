@@ -94,6 +94,17 @@
     "notes": ""
   },
   {
+    "id": "fix-nginx-upload-limit",
+    "title": "Let nginx forward images up to the API's limit",
+    "status": "done",
+    "plan": "plans/fix-nginx-upload-limit/plan.md",
+    "tests": [
+      "tests/integration/test_nginx_sso.py::test_uploads_up_to_the_configured_size_reach_the_api",
+      "tests/unit/test_compose_sso.py::test_nginx_accepts_batches_of_full_size_images_by_default"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-playwright-install",
     "title": "Stop make install-playwright hiding failures",
     "status": "done",
@@ -143,7 +154,11 @@
     "title": "Replace the API key with Keycloak tokens",
     "status": "blocked",
     "plan": "plans/keycloak-jwt/plan.md",
-    "tests": ["apps/api/tests/unit/test_auth.py", "tests/integration/test_nginx_sso.py", "tests/integration/test_keycloak_stack.py"],
+    "tests": [
+      "apps/api/tests/unit/test_auth.py",
+      "tests/integration/test_nginx_sso.py",
+      "tests/integration/test_keycloak_stack.py"
+    ],
     "notes": "Shipped. The classifier clients wait for the Health Scan AI realm to reach its main."
   },
   {
@@ -184,7 +199,8 @@
     "status": "done",
     "plan": "plans/openapi-spec/plan.md",
     "tests": [
-      "apps/api/tests/unit/test_openapi_spec.py", "apps/api/tests/unit/test_typed_responses.py"
+      "apps/api/tests/unit/test_openapi_spec.py",
+      "apps/api/tests/unit/test_typed_responses.py"
     ],
     "notes": ""
   },
