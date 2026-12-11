@@ -149,7 +149,13 @@ mutation: ## Mutation-test the API's guarded modules; fails if any mutant goes u
 	cd apps/api && uv run mutmut export-cicd-stats
 	uv run python scripts/check_mutation.py
 
-check: test-image ## Format, lint, type check and test
+docs: ## Build the documentation site; broken links fail
+	uv run mkdocs build --strict
+
+docs-serve: ## Serve the documentation site locally
+	uv run mkdocs serve
+
+check: test-image docs ## Format, lint, type check build docs and test
 	@$(PRE_COMMIT_CMD)
 
 # Package-specific tests

@@ -143,7 +143,11 @@
     "title": "Replace the API key with Keycloak tokens",
     "status": "blocked",
     "plan": "plans/keycloak-jwt/plan.md",
-    "tests": ["apps/api/tests/unit/test_auth.py", "tests/integration/test_nginx_sso.py", "tests/integration/test_keycloak_stack.py"],
+    "tests": [
+      "apps/api/tests/unit/test_auth.py",
+      "tests/integration/test_nginx_sso.py",
+      "tests/integration/test_keycloak_stack.py"
+    ],
     "notes": "Shipped. The classifier clients wait for the Health Scan AI realm to reach its main."
   },
   {
@@ -169,6 +173,17 @@
     "notes": ""
   },
   {
+    "id": "mkdocs-site",
+    "title": "Documentation site built with MkDocs Material",
+    "status": "done",
+    "plan": "plans/mkdocs-site/plan.md",
+    "tests": [
+      "tests/unit/test_docs_nav.py",
+      "tests/unit/test_workflows.py::test_pipeline_builds_the_documentation"
+    ],
+    "notes": "Material for MkDocs reaches end of life on 2027-05-05."
+  },
+  {
     "id": "mutation-testing",
     "title": "Mutation testing of guarded API modules",
     "status": "done",
@@ -184,7 +199,8 @@
     "status": "done",
     "plan": "plans/openapi-spec/plan.md",
     "tests": [
-      "apps/api/tests/unit/test_openapi_spec.py", "apps/api/tests/unit/test_typed_responses.py"
+      "apps/api/tests/unit/test_openapi_spec.py",
+      "apps/api/tests/unit/test_typed_responses.py"
     ],
     "notes": ""
   },

@@ -1,0 +1,32 @@
+site_name: CNN image classifier
+docs_dir: docs
+strict: true
+theme:
+  name: material
+markdown_extensions:
+  - admonition
+  - tables
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+nav:
+  - Home: index.md
+  - Quick start: QUICK_START.md
+  - Architecture: ARCHITECTURE.md
+  - Datasets: DATASETS.md
+  - Kaggle: KAGGLE.md
+  - Dataset safety: DATASET_SAFETY.md
+  - Single sign-on: SSO.md
+  - Architecture decisions:
+      - 1. Use Renovate for dependency updates: adr/0001-use-renovate-for-dependency-updates.md
+      - 2. Renovate merges minor and patch updates under the shared policy: adr/0002-renovate-auto-merge.md
+      - 3. Require Python 3.11.5 or later: adr/0003-require-python-3.11.5.md
+      - 4. Use Optuna for Bayesian search: adr/0004-use-optuna-for-bayesian-search.md
+      - 5. Commit the OpenAPI spec: adr/0005-commit-the-openapi-spec.md
+      - 6. Require Python 3.12 or later: adr/0006-require-python-3.12.md
+      - 7. Sign in with Keycloak through oauth2-proxy: adr/0007-sign-in-with-keycloak-through-oauth2-proxy.md
+      - 8. Read Kaggle credentials from OpenBao: adr/0008-read-kaggle-credentials-from-openbao.md
+      - 9. Confine dataset paths and downloads: adr/0009-confine-dataset-paths-and-downloads.md
+      - 10. Keycloak tokens replace the API key: adr/0010-keycloak-tokens-replace-the-api-key.md

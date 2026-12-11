@@ -26,3 +26,10 @@ def test_coverage_comment_can_write_to_the_pull_request() -> None:
     permissions = workflow["jobs"]["quality-gates"]["permissions"]
 
     assert permissions == {"contents": "read", "pull-requests": "write"}
+
+
+def test_pipeline_builds_the_documentation() -> None:
+    """Broken links and missing pages fail the build."""
+    pipeline = yaml.safe_load((_WORKFLOWS[0].parent / "ci-pipeline.yml").read_text("utf-8"))
+
+    assert any(step.get("run") == "make docs" for step in pipeline["jobs"]["docs"]["steps"])

@@ -34,6 +34,7 @@ dev = [
     "pydantic-settings==2.16.3",
     "openapi-spec-validator==0.9.0",
     "mutmut==3.10.0",
+    "mkdocs-material==9.8.2",
 ]
 
 e2e = [
