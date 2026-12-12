@@ -15,12 +15,17 @@ import httpx
 import pytest
 from websockets.sync.client import connect
 
+# The image build (up to 600 s) and the container's startup (up to 150 s) are declared in the
+# fixtures; the global --timeout is shorter and would cut them off when the machine is busy.
+_IMAGE_BUILD_AND_START_SECONDS = 900
+
 # One xdist group keeps these on one worker, so the session-scoped image is built and started once.
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.slow,
     pytest.mark.serial,
     pytest.mark.xdist_group("live_api"),
+    pytest.mark.timeout(_IMAGE_BUILD_AND_START_SECONDS),
 ]
 
 

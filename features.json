@@ -11,6 +11,17 @@
     "notes": ""
   },
   {
+    "id": "container-test-timeouts",
+    "title": "Match container test timeouts to their fixtures' budgets",
+    "status": "done",
+    "plan": "plans/container-test-timeouts/plan.md",
+    "tests": [
+      "tests/integration/test_keycloak_stack.py",
+      "apps/api/tests/integration/test_live_api.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fastapi-ui-enhancement",
     "title": "Full-featured web UI for the classifier API",
     "status": "planned",
