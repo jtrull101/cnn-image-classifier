@@ -160,6 +160,16 @@
     "notes": ""
   },
   {
+    "id": "fix-publish-without-cache",
+    "title": "Publish the image without a registry layer cache",
+    "status": "done",
+    "plan": "plans/fix-publish-without-cache/plan.md",
+    "tests": [
+      "tests/unit/test_workflows.py::test_image_builds_do_not_export_their_layers_to_a_cache"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-training-job-metrics",
     "title": "Training jobs report all accuracy and loss values",
     "status": "done",
