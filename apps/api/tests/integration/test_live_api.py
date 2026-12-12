@@ -56,6 +56,20 @@ class TestImageRuntime:
     def test_app_does_not_run_as_root(self, runtime_probe: tuple[str, str, int]) -> None:
         assert runtime_probe[2] != 0
 
+    def test_image_has_no_package_manager(self, built_image: str) -> None:
+        """Nothing installs packages at runtime, and pip's vendored libraries carry advisories."""
+        base_python = f"{_IMAGE_PYTHON_PREFIX}/bin/python"
+
+        result = subprocess.run(
+            ["docker", "run", "--rm", "--entrypoint", base_python, built_image, "-m", "pip"],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+
+        assert "No module named pip" in result.stderr
+
 
 # ---------------------------------------------------------------------------
 # Health

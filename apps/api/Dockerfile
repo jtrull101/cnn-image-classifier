@@ -31,8 +31,10 @@ RUN uv sync --locked --no-dev --no-cache
 # Stage 2: runtime
 FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
-# Libraries that OpenCV and TensorFlow load at runtime
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Security updates published since the base image was built, then the libraries that OpenCV and
+# TensorFlow load at runtime. pip is removed: the app installs nothing at runtime, and pip's
+# vendored copies of urllib3 and msgpack would otherwise be vulnerable code in the image.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && python -m pip uninstall -y pip && apt-get install -y --no-install-recommends \
     libglib2.0-0t64 \
     libsm6 \
     libxext6 \
