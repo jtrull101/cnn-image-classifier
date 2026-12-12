@@ -408,7 +408,7 @@ class TestRunUrlDownload:
 
         job = datasets_module.download_jobs[job_id]
         assert job["status"] == "failed"
-        assert "network error" in job["error"]
+        assert job["error"] == "Download failed"
         assert job["completed_at"] is not None
 
     async def test_skips_extraction_when_extract_false(self, tmp_path):
@@ -528,7 +528,7 @@ class TestRunKaggleDownload:
 
         job = datasets_module.download_jobs[job_id]
         assert job["status"] == "failed"
-        assert "auth failed" in job["error"]
+        assert job["error"] == "Download failed"
 
     async def test_uses_basic_auth_header(self, tmp_path):
         """Kaggle download must send a Basic auth header derived from username:key."""

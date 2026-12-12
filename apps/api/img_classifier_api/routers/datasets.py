@@ -42,6 +42,8 @@ logger = logging.getLogger(__name__)
 
 _KAGGLE_DATASET = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
+_DOWNLOAD_FAILED = "Download failed"
+
 router = APIRouter()
 
 # In-memory storage for download jobs (lost on server restart, same pattern as training jobs)
@@ -78,6 +80,11 @@ def _url_filename(url: str) -> str:
 def _download_file(url: str, destination: Path, headers: dict[str, str]) -> None:
     """Download a file from a public HTTPS *url* to *destination* (run in a thread)."""
     download(url, destination, headers)
+
+
+def _failure_message(exc: Exception) -> str:
+    """What a failed job tells the client: a refusal's own message, otherwise a fixed one."""
+    return str(exc) if isinstance(exc, DownloadRefused) else _DOWNLOAD_FAILED
 
 
 def _unpack_download(zip_path: Path, extract_to: Path) -> None:
@@ -437,7 +444,7 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
             {
                 "status": DownloadJobStatus.FAILED,
                 "message": None,
-                "error": str(exc),
+                "error": _failure_message(exc),
                 "completed_at": datetime.now(UTC),
             }
         )
@@ -493,7 +500,7 @@ async def _run_kaggle_download(
             {
                 "status": DownloadJobStatus.FAILED,
                 "message": None,
-                "error": str(exc),
+                "error": _failure_message(exc),
                 "completed_at": datetime.now(UTC),
             }
         )

@@ -281,7 +281,7 @@ async def get_dataset_info(request: DatasetInfoRequest) -> DatasetInfoResponse:
         )
     except Exception as e:
         logger.exception("Dataset analysis failed")
-        raise HTTPException(500, f"Failed to analyze dataset: {e!s}") from e
+        raise HTTPException(500, "Failed to analyze dataset") from e
 
 
 @router.post("/training/start", response_model=TrainingJobResponse)
@@ -567,10 +567,10 @@ async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
         )
         publish_training_status(job_id)
 
-    except Exception as e:
+    except Exception:
         # Update job with error
         logger.exception("Training job %s failed", job_id)
         training_jobs[job_id]["status"] = JobStatus.FAILED
-        training_jobs[job_id]["error"] = str(e)
+        training_jobs[job_id]["error"] = "Training failed"
         training_jobs[job_id]["completed_at"] = datetime.now(UTC)
         publish_training_status(job_id)
