@@ -77,8 +77,10 @@ only_mutate = [
     "img_classifier_api/job_events.py",
     "img_classifier_api/openbao.py",
     "img_classifier_api/safe_download.py",
+    "img_classifier_api/safe_extract.py",
     "img_classifier_api/sse_openapi.py",
     "img_classifier_api/timestamps.py",
+    "img_classifier_api/upload_limit.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/unit/test_auth.py",
@@ -86,7 +88,9 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_job_events.py",
     "tests/unit/test_openbao.py",
     "tests/unit/test_safe_download.py",
+    "tests/unit/test_safe_extract.py",
     "tests/unit/test_sse_openapi.py",
     "tests/unit/test_timestamp_offsets.py",
+    "tests/unit/test_upload_limit.py",
 ]
 also_copy = ["alembic", "alembic.ini", "openapi.json"]

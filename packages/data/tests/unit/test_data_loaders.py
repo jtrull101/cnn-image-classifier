@@ -4,6 +4,8 @@ These tests verify data loader behavior with mocked dependencies
 to ensure fast execution and isolation from other packages.
 """
 
+import pickle
+
 import numpy as np
 import pytest
 
@@ -242,8 +244,8 @@ class TestImageDataLoader:
         """Test _get_cache_path method."""
         x_path, y_path = self.loader._get_cache_path(train=True)
 
-        assert x_path.name == "X_data_train.pkl"
-        assert y_path.name == "y_data_train.pkl"
+        assert x_path.name == "X_data_train.npy"
+        assert y_path.name == "y_data_train.npy"
         assert x_path.parent == self.config.cache_dir
 
     def test_load_from_cache_no_cache(self):
@@ -381,8 +383,8 @@ class TestImageDataLoaderEdgeCases:
         """Test cache path generation for test data."""
         x_path, y_path = self.loader._get_cache_path(train=False)
 
-        assert x_path.name == "X_data_test.pkl"
-        assert y_path.name == "y_data_test.pkl"
+        assert x_path.name == "X_data_test.npy"
+        assert y_path.name == "y_data_test.npy"
 
     def test_multiple_loader_instances(self):
         """Test creating multiple loader instances."""
@@ -630,15 +632,42 @@ class TestImageDataLoaderCacheOperations:
 
         assert self.config.cache_dir.exists()
 
+    def test_a_cache_file_cannot_run_code(self, tmp_path):
+        """A planted cache file is refused instead of executed when the data is loaded."""
+        marker = tmp_path / "executed"
+
+        class _Exploit:
+            def __reduce__(self):
+                return (marker.write_text, ("code ran",))
+
+        for path in self.loader._get_cache_path(train=True):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(pickle.dumps(_Exploit()))
+
+        result = self.loader._load_from_cache(train=True)
+
+        assert (result, marker.exists()) == (None, False)
+
+    def test_cached_data_round_trips(self):
+        """What is saved is what is loaded back, with its types."""
+        x = np.random.rand(4, 8, 8, 3).astype("float32")
+        y = np.array([0, 1, 2, 1])
+
+        self.loader._save_to_cache(x, y, train=True)
+        loaded = self.loader._load_from_cache(train=True)
+
+        assert loaded is not None
+        np.testing.assert_array_equal(loaded[0], x)
+        np.testing.assert_array_equal(loaded[1], y)
+        assert (loaded[0].dtype, loaded[1].dtype) == (x.dtype, y.dtype)
+
     def test_load_cache_with_only_x_file(self):
         """Test loading cache when only X file exists."""
         x_path, _y_path = self.loader._get_cache_path(train=True)
         x_path.parent.mkdir(parents=True, exist_ok=True)
 
-        import pickle
-
         with open(x_path, "wb") as f:
-            pickle.dump(np.array([1, 2, 3]), f)
+            np.save(f, np.array([1, 2, 3]))
 
         result = self.loader._load_from_cache(train=True)
         assert result is None
@@ -648,10 +677,8 @@ class TestImageDataLoaderCacheOperations:
         _x_path, y_path = self.loader._get_cache_path(train=True)
         y_path.parent.mkdir(parents=True, exist_ok=True)
 
-        import pickle
-
         with open(y_path, "wb") as f:
-            pickle.dump(np.array([0, 1, 2]), f)
+            np.save(f, np.array([0, 1, 2]))
 
         result = self.loader._load_from_cache(train=True)
         assert result is None
@@ -969,8 +996,8 @@ class TestImageDataLoaderCacheErrors:
         x = np.random.rand(5, 128, 128, 3).astype("float32")
         y = np.array([0, 1, 2, 0, 1])
 
-        # Mock pickle.dump to raise an exception
-        mocker.patch("pickle.dump", side_effect=Exception("Write error"))
+        # Mock np.save to raise an exception
+        mocker.patch("numpy.save", side_effect=Exception("Write error"))
 
         # Should not raise, just print error
         self.loader._save_to_cache(x, y, train=True)

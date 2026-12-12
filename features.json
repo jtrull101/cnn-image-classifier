@@ -1,5 +1,16 @@
 [
   {
+    "id": "archive-extraction-limit",
+    "title": "Limit what a downloaded dataset archive may unpack to",
+    "status": "done",
+    "plan": "plans/archive-extraction-limit/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_safe_extract.py",
+      "apps/api/tests/unit/test_datasets_router.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fastapi-ui-enhancement",
     "title": "Full-featured web UI for the classifier API",
     "status": "planned",
@@ -105,6 +116,17 @@
     "notes": ""
   },
   {
+    "id": "fix-oauth2-proxy-trusted-proxies",
+    "title": "Limit which proxies oauth2-proxy trusts",
+    "status": "done",
+    "plan": "plans/fix-oauth2-proxy-trusted-proxies/plan.md",
+    "tests": [
+      "tests/unit/test_compose_sso.py::test_oauth2_proxy_trusts_forwarded_headers_only_from_private_networks",
+      "tests/integration/test_keycloak_stack.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-playwright-install",
     "title": "Stop make install-playwright hiding failures",
     "status": "done",
@@ -126,6 +148,16 @@
     "notes": ""
   },
   {
+    "id": "fix-upload-limit-config",
+    "title": "Fail fast on an invalid upload limit",
+    "status": "done",
+    "plan": "plans/fix-upload-limit-config/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_upload_limit.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-websocket-authentication",
     "title": "Require the API key on the WebSocket endpoint",
     "status": "done",
@@ -135,6 +167,16 @@
       "apps/api/tests/integration/test_live_api.py::TestWebSocket"
     ],
     "notes": "The web UI sends no key on any request, so it only works with authentication off."
+  },
+  {
+    "id": "hide-internal-errors",
+    "title": "Keep internal error text away from API clients",
+    "status": "done",
+    "plan": "plans/hide-internal-errors/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_error_leaks.py"
+    ],
+    "notes": "404 details and the allowed-directories 403 are not covered."
   },
   {
     "id": "job-events-sse",
@@ -182,6 +224,17 @@
       "tests/integration/test_training_history_plot.py"
     ],
     "notes": ""
+  },
+  {
+    "id": "mkdocs-site",
+    "title": "Documentation site built with MkDocs Material",
+    "status": "done",
+    "plan": "plans/mkdocs-site/plan.md",
+    "tests": [
+      "tests/unit/test_docs_nav.py",
+      "tests/unit/test_workflows.py::test_pipeline_builds_the_documentation"
+    ],
+    "notes": "Material for MkDocs reaches end of life on 2027-05-05."
   },
   {
     "id": "mutation-testing",
@@ -252,6 +305,18 @@
       "apps/api/tests/integration/test_live_api.py"
     ],
     "notes": ""
+  },
+  {
+    "id": "security-scanning",
+    "title": "Scan for secrets, vulnerable dependencies and insecure code",
+    "status": "done",
+    "plan": "plans/security-scanning/plan.md",
+    "tests": [
+      "tests/unit/test_workflows.py::test_pipeline_runs_the_security_scan",
+      "tests/unit/test_makefile.py::test_check_includes_the_security_scan",
+      "packages/data/tests/unit/test_data_loaders.py::TestImageDataLoaderCacheErrors"
+    ],
+    "notes": "Required-check setting awaits the owner."
   },
   {
     "id": "typed-training-metrics",
