@@ -1,57 +1,38 @@
-# Distroless image and GPU support
+# GPU by default in a distroless image
 
-Goal: cut the image's HIGH/CRITICAL CVEs (63 on `python:3.13.18-slim-trixie`) by moving to a
-distroless base, and make sure training and prediction still work, including on the GPU.
+Goal: GPU training and prediction are a required feature of the image, on by default, with a CPU
+fallback; the image drops from 63 HIGH/CRITICAL findings to a handful. Decision: ADR 11.
 
-Everything under `experiment/` is scratch from the investigation, not production code. Dockerfiles
-build from the repo root: `docker build -f plans/distroless-gpu/experiment/Dockerfile.cc -t x .`
+## Findings from the investigation (2026-12-12)
 
-## Findings (Trivy 0.77.0, HIGH+CRITICAL, 2026-12-12)
-
-| Image | Findings | Runs |
-|---|---|---|
-| `python:3.13.18-slim-trixie` (current) | 63 (1 CRITICAL, libxml2) | yes |
-| `Dockerfile.distroless` (distroless `python3-debian13`) | 38, all HIGH | yes, `/health` 200 |
-| `Dockerfile.cc` (distroless `cc-debian13` + official Python copied in) | 5 (urllib3, msgpack x2, setuptools: Python's vendored `ensurepip` copies, fixable) | yes, `/health` 200, read-only root |
-
-The 5 left should go by deleting `ensurepip` and the bundled `setuptools` from the copied Python.
-
-## GPU findings
-
-- The GPU is **not used anywhere today**. Locked deps are plain `tensorflow==2.22.0` (no CUDA wheels),
-  compose has no `gpus:`, Docker has no NVIDIA runtime, `nvidia-container-toolkit` is not installed,
-  no test is marked `requires_gpu` and no code references the GPU.
-- Host: RTX 2060 (6 GiB), driver 620.73.04.
-- Natively, with `uv pip install "tensorflow[and-cuda]==2.22.0"` in a scratch worktree, TensorFlow
-  sees the GPU. `experiment/e2e.py` (real `Trainer`, `CnnClassifier`, save, reload, predict) used
-  1534 MiB of GPU memory, test and predict accuracy 1.0; CPU run identical, 0 MiB.
-- In the `Dockerfile.cuda` image (cc base + CUDA wheels) the same script trains and predicts on the GPU
-  with a read-only root, non-root user and `--cap-drop ALL`. Without the toolkit the GPU needs these
-  by hand: `--device /dev/nvidia0 /dev/nvidiactl /dev/nvidia-uvm /dev/nvidia-uvm-tools` and bind
-  mounts of the host's `libcuda.so.1`, `libnvidia-ptxjitcompiler.so.1` and `libnvidia-ml.so.1`.
-  Missing `libnvidia-ml.so.1` makes TensorFlow silently report no GPU.
-- Without a GPU the same image trains and predicts on CPU.
-
-- With the CUDA wheels installed and the GPU visible, the repo's parallel test run (`-n 4`, used by
-  the pre-commit smoke tests) crashed its workers ("node down: Not properly terminated"). Cause not
-  confirmed: each worker reserves the whole 6 GiB card. With `TF_FORCE_GPU_ALLOW_GROWTH=true` the full
-  suite (`pytest -m "not e2e"`, 1504 tests, `-n 4`, GPU visible) passes in 140 s; without it the model
-  and training tests crash 3 of 4 workers. A GPU test setup must set it (for example in `conftest.py`).
+- Before this work nothing used the GPU: plain `tensorflow==2.22.0`, no `gpus:` in compose, no
+  NVIDIA container toolkit, no `requires_gpu` test.
+- With the CUDA wheels, TensorFlow trains, saves, reloads and predicts on the RTX 2060 (1.5 GiB of
+  GPU memory, same results as CPU), natively and in the hardened container.
+- Parallel test workers on a GPU host crash unless memory growth is on
+  (`TF_FORCE_GPU_ALLOW_GROWTH=true`); with it the full suite (1504 tests) passes.
+- Without the toolkit, a container needs the device nodes and the host's `libcuda`, `libnvidia-ml`
+  and `libnvidia-ptxjitcompiler` mounted by hand. A missing `libnvidia-ml.so.1` makes TensorFlow
+  silently report no GPU.
 
 ## Steps
 
-- [x] Scan baseline, distroless and cc variants
-- [x] Prove the cc variant runs (`/health`)
-- [x] Prove training and prediction on GPU natively and in a container
-- [x] Run the repo test suite with the GPU visible: 1504 passed with `TF_FORCE_GPU_ALLOW_GROWTH=true`
-- [ ] Run the prediction API in the cc image against real Keycloak (compose stack tests)
-- [ ] Decide: GPU in the image at all? CUDA wheels add about 3 GiB and a lock change; the host also
-  needs `nvidia-container-toolkit` (system install) for `gpus: all` in compose
-- [ ] Turn `Dockerfile.cc` into the real Dockerfile: pin the `cc-debian13` digest, no shell, fix the
-  HEALTHCHECK and compose commands, drop `ensurepip`, add a test that the image has no shell
-- [ ] Make `requires_gpu` tests real (skip only when no GPU) and add the GPU smoke test from `e2e.py`
+- [x] `compute_device` module: auto GPU, memory growth, `IMG_CLASSIFIER_DEVICE=cpu`, fail fast on
+  anything else; `/health` reports `compute_device` and `gpu_count`
+- [x] Lock `tensorflow[and-cuda]==2.22.0` for the API
+- [x] Distroless `cc-debian13` runtime Dockerfile (official Python copied in, no pip, no shell,
+  data directories owned by UID 10001)
+- [x] `docker-compose.gpu.yml` plus `scripts/compose-files.sh`; `make up` adds the file when Docker
+  can provide a GPU; `IMG_CLASSIFIER_GPU=off` forces the CPU
+- [x] Tests: unit (device logic, detection script, compose files), image integration (device in
+  `/health`, CPU override, bad setting, train and predict inside the image)
+- [x] Docs (`docs/GPU.md`), ADR 11, `.env.example`, mutation scope
+- [ ] Prove the GPU leg through Compose and `--gpus all`: needs `nvidia-container-toolkit` on the
+  host (not installed here). Proved so far by passing the devices and libraries by hand.
+- [ ] Scan the final image with Trivy and confirm the findings
+- [ ] Decide whether Image Scan (#154) becomes a required check
 
 ## Open questions
 
-- Is GPU training meant to be supported in the Docker image, or only natively?
-- Should Image Scan (#154) become a required check once the findings are fixed?
+- CI cost: every `uv sync` now downloads about 5 GB of CUDA wheels, and the image is about 5 GB
+  larger. Watch the job times and runner disk.

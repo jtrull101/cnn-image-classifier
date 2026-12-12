@@ -11,12 +11,14 @@ import io
 import os
 import subprocess
 import threading
-from collections.abc import Generator
+from collections.abc import Callable, Generator, Mapping
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 
 import httpx
 import numpy as np
 import pytest
+from docker.types import DeviceRequest
 from PIL import Image
 from testcontainers.core.container import DockerContainer
 
@@ -182,6 +184,51 @@ def built_image() -> Generator[str]:
         check=False,  # best-effort cleanup
         timeout=30,
     )
+
+
+@pytest.fixture(scope="session")
+def host_has_gpu() -> bool:
+    """Whether Docker here can give containers an NVIDIA GPU, as `make up` decides it."""
+    chosen = subprocess.run(
+        ["bash", str(_REPO_ROOT / "scripts" / "compose-files.sh")],
+        cwd=_REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    ).stdout
+    return "docker-compose.gpu.yml" in chosen
+
+
+@pytest.fixture(scope="session")
+def start_api(
+    built_image: str, host_has_gpu: bool
+) -> Callable[[Mapping[str, str]], AbstractContextManager[str]]:
+    """A factory that runs the image with the given environment and yields its base URL.
+
+    The GPU is requested whenever the host has one, so the image itself must choose between it
+    and the CPU.
+    """
+
+    @contextmanager
+    def start(environment: Mapping[str, str]) -> Generator[str]:
+        container = DockerContainer(built_image).with_exposed_ports(_CONTAINER_PORT)
+        container = container.with_env("IMG_CLASSIFIER_AUTH_DISABLED", "true")
+        for name, value in environment.items():
+            container = container.with_env(name, value)
+        if host_has_gpu:
+            container = container.with_kwargs(
+                device_requests=[DeviceRequest(count=-1, capabilities=[["gpu"]])]
+            )
+        container.start()
+        try:
+            _wait_for_startup(container)
+            host = container.get_container_host_ip()
+            yield f"http://{host}:{container.get_exposed_port(_CONTAINER_PORT)}"
+        finally:
+            container.stop()
+
+    return start
 
 
 @pytest.fixture(scope="session")

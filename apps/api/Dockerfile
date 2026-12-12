@@ -1,4 +1,8 @@
-# Both stages use the same image, so the virtual environment built in the first runs in the second.
+# Three stages. The builder installs the locked dependencies, including the CUDA libraries that
+# let TensorFlow use an NVIDIA GPU. The library stage gathers the system libraries OpenCV needs.
+# The runtime stage is distroless: no shell, no package manager and no system Python, which leaves
+# far fewer packages for vulnerability scanners to find. The builder, library and runtime stages
+# all run Python 3.13, so the virtual environment built in the first works in the last.
 # System package versions are not pinned individually.
 
 # Stage 1: install dependencies
@@ -28,13 +32,15 @@ COPY packages/ packages/
 COPY apps/api/ apps/api/
 RUN uv sync --locked --no-dev --no-cache
 
-# Stage 2: runtime
-FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+# The runtime stage creates the data directory with the app user as its owner; copying one over an
+# existing directory would keep the old owner.
+RUN rm -rf apps/api/data
 
-# Security updates published since the base image was built, then the libraries that OpenCV and
-# TensorFlow load at runtime. pip is removed: the app installs nothing at runtime, and pip's
-# vendored copies of urllib3 and msgpack would otherwise be vulnerable code in the image.
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && python -m pip uninstall -y pip && apt-get install -y --no-install-recommends \
+# Stage 2: gather what the distroless runtime lacks
+FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS libs
+
+# Security updates published since the base image was built, then the libraries OpenCV loads.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     libglib2.0-0t64 \
     libsm6 \
     libxext6 \
@@ -43,32 +49,67 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && python -m pi
     libgl1 \
     && rm -rf /var/lib/apt/lists/*
 
-# A home directory is needed: models, datasets and training output default to ~/.local/share.
-RUN useradd --create-home --uid 10001 app
-
-WORKDIR /app
-
 COPY --from=builder /app/.venv /app/.venv
+
+# The app installs nothing at runtime, and pip's and setuptools' vendored copies of urllib3 and
+# msgpack would otherwise be vulnerable code in the image.
+RUN rm -rf /usr/local/lib/python3.13/ensurepip /usr/local/lib/python3.13/site-packages/* \
+    /usr/local/bin/pip* /usr/local/bin/python3*-config /usr/local/bin/python-config
+
+# Every shared library the OpenCV and Python extension modules load, except the C and C++ runtime
+# the distroless image already has.
+RUN mkdir -p /deps/usr/lib/x86_64-linux-gnu \
+    && find /app/.venv /usr/local/lib/python3.13/lib-dynload /usr/local/lib \
+        \( -name '*.so*' \) \( -path '*cv2*' -o -path '*lib-dynload*' -o -name 'libpython*' \) \
+        | xargs ldd 2>/dev/null | awk '/=> \//{print $3}' | sort -u \
+        | grep -vE '/(libc|libm|libdl|libpthread|librt|libgcc_s|libstdc\+\+)\.so' \
+        | xargs -I{} cp -L {} /deps/usr/lib/x86_64-linux-gnu/
+
+# The directories the app writes to, owned by the app user (UID 10001). Named volumes copy this
+# ownership on first use. Models, datasets and training output default to ~/.local/share.
+RUN mkdir -p /skel/app/apps/api/data /skel/home/app/.local/share/img_classifier
+
+# Stage 3: runtime
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
+
+COPY --from=libs /deps/ /
+COPY --from=libs /usr/local/bin/python3.13 /usr/local/bin/python3.13
+COPY --from=libs /usr/local/lib/python3.13 /usr/local/lib/python3.13
+COPY --from=libs /usr/local/lib/libpython3.13.so.1.0 /usr/local/lib/libpython3.13.so.1.0
+# A symlink in the builder stage becomes a plain copy here, so name the interpreter explicitly.
+COPY --from=libs /usr/local/bin/python3.13 /usr/local/bin/python3
+COPY --from=libs /usr/local/bin/python3.13 /usr/local/bin/python
+
+# The virtual environment's own interpreter is not used: its packages go straight on the path.
+COPY --from=builder /app/.venv/lib/python3.13/site-packages /app/site-packages
 COPY --from=builder /app/packages /app/packages
 COPY --from=builder /app/apps/api /app/apps/api
 
-# The SQLite database directory and the models/datasets/training directory are all the app writes to.
-RUN mkdir -p apps/api/data /home/app/.local/share/img_classifier \
-    && chown -R app:app apps/api/data /home/app/.local
+# Only these directories belong to the app user (UID 10001); named volumes copy that ownership on
+# first use. They come last so the copies above do not reset it.
+COPY --from=libs --chown=10001:10001 /skel/app/apps/api/data /app/apps/api/data
+COPY --from=libs --chown=10001:10001 /skel/home/app /home/app
 
-ENV PATH="/app/.venv/bin:$PATH"
+ENV LD_LIBRARY_PATH=/usr/local/lib
+# The workspace packages are installed editable, which only a .pth file in the virtual
+# environment knows about, so each one is named here.
+ENV PYTHONPATH=/app/site-packages:/app/packages/config:/app/packages/utils:/app/packages/data:/app/packages/models:/app/packages/training:/app/packages/cli:/app/apps/api
 # Point to static/ so expected default models are auto-discovered
 ENV IMG_CLASSIFIER_MODEL_DIR=/app/apps/api/img_classifier_api/static
 ENV PYTHONUNBUFFERED=1
+# Scripts that run outside the API (training from a shell, say) share the GPU the same way.
+ENV TF_FORCE_GPU_ALLOW_GROWTH=true
+# The image has no passwd entry for the app user, so say where its home is.
+ENV HOME=/home/app
 # The root filesystem may be read-only; matplotlib keeps its cache in /tmp
 ENV MPLCONFIGDIR=/tmp/matplotlib
 
-USER app
+USER 10001
 EXPOSE 8000
 WORKDIR /app/apps/api
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
 
-CMD ["uvicorn", "img_classifier_api.app:app", \
+CMD ["python", "-m", "uvicorn", "img_classifier_api.app:app", \
      "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

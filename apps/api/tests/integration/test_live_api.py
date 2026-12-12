@@ -91,6 +91,8 @@ class TestHealth:
         assert data["status"] == "healthy"
         assert isinstance(data["models_loaded"], int)
         assert "current_model" in data
+        assert data["compute_device"] in {"gpu", "cpu"}
+        assert isinstance(data["gpu_count"], int)
 
 
 # ---------------------------------------------------------------------------

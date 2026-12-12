@@ -120,13 +120,16 @@ down: docker-down ## Stop the Docker Compose stack
 certs: ## Generate local TLS certificates
 	@bash scripts/generate-certs.sh
 
-docker-up: certs ## Build and start the Compose stack
-	docker compose up --build -d
+# The GPU file is included when Docker can provide a GPU (decided by scripts/compose-files.sh)
+COMPOSE_FILES = $(shell bash scripts/compose-files.sh)
+
+docker-up: certs ## Build and start the Compose stack (on the GPU when Docker has one)
+	docker compose $(COMPOSE_FILES) up --build -d
 
 docker-down: ## Stop the Compose stack
 	docker compose down
 
-LOCAL_COMPOSE := docker compose --env-file keycloak/local.env -f docker-compose.yml -f docker-compose.keycloak.yml
+LOCAL_COMPOSE = docker compose --env-file keycloak/local.env $(COMPOSE_FILES) -f docker-compose.keycloak.yml
 
 up-local: certs ## Start the stack with its own throwaway Keycloak (testing the classifier alone)
 	@bash scripts/generate-local-env.sh keycloak/local.env
