@@ -1,0 +1,78 @@
+"""Everything the build, CI and the browser fetch is pinned to an exact version."""
+
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+
+pytestmark = pytest.mark.unit
+
+_ROOT = Path(__file__).parents[2]
+_WORKFLOWS = sorted((_ROOT / ".github" / "workflows").glob("*.yml"))
+_TEMPLATES = sorted((_ROOT / "apps" / "api" / "img_classifier_api" / "templates").rglob("*.html"))
+_EXACT_PYTHON = re.compile(r"^\d+\.\d+\.\d+$")
+_ASSET_TAG = re.compile(r"<(script|link)\b[^>]*>", re.IGNORECASE)
+_EXTERNAL_URL = re.compile(r"""(?:src|href)=["'](https://[^"']+)["']""")
+_EXACT_VERSION_IN_URL = re.compile(r"[@/]\d+\.\d+\.\d+(?:[/.]|$)")
+_INTEGRITY = re.compile(r"""integrity=["']sha384-[A-Za-z0-9+/]{64}["']""")
+# Hosts that cannot be pinned: Google Fonts serves different CSS per browser, so neither a version
+# nor an integrity hash exists. Self-hosting the font would remove this; it awaits a decision.
+_UNPINNABLE_HOSTS = ("https://fonts.googleapis.com",)
+# Pinned to a version, but without an integrity hash: this CDN sends no CORS header, so a browser
+# would refuse a hashed script. Replacing it with a self-hosted build would allow one.
+_NO_INTEGRITY_HOSTS = ("https://cdn.tailwindcss.com/",)
+
+
+def _workflow(path: Path) -> dict:
+    """The parsed workflow file."""
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def _steps(workflow: dict) -> list[dict]:
+    """Every step of every job."""
+    return [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
+
+
+@pytest.mark.parametrize("workflow", _WORKFLOWS, ids=lambda path: path.name)
+def test_jobs_run_on_a_fixed_runner_image(workflow: Path) -> None:
+    """`ubuntu-latest` moves to a new release without a reviewed commit."""
+    runners = {job["runs-on"] for job in _workflow(workflow)["jobs"].values()}
+
+    assert "ubuntu-latest" not in runners
+
+
+@pytest.mark.parametrize("workflow", _WORKFLOWS, ids=lambda path: path.name)
+def test_python_is_installed_at_an_exact_patch_version(workflow: Path) -> None:
+    """A minor version alone would pick up each new patch release."""
+    parsed = _workflow(workflow)
+    versions = [
+        step["run"].split("uv python install", 1)[1].split()[0]
+        for step in _steps(parsed)
+        if "uv python install" in step.get("run", "")
+    ]
+    # A step that installs the matrix's version is covered by the matrix entries checked below.
+    versions = [v for v in versions if v != "${{"]
+    for job in parsed["jobs"].values():
+        matrix = job.get("strategy", {}).get("matrix", {})
+        versions += [entry["python-version"] for entry in matrix.get("include", [])]
+        versions += matrix.get("python-version", [])
+
+    assert [v for v in versions if not _EXACT_PYTHON.fullmatch(v)] == []
+
+
+@pytest.mark.parametrize("template", _TEMPLATES, ids=lambda path: path.name)
+def test_external_assets_have_an_exact_version_and_an_integrity_hash(template: Path) -> None:
+    """A CDN file that changes, or is swapped, must not run in the page unnoticed."""
+    problems = []
+    for tag in _ASSET_TAG.finditer(template.read_text(encoding="utf-8")):
+        for url in _EXTERNAL_URL.findall(tag.group(0)):
+            if url.startswith(_UNPINNABLE_HOSTS) or "preconnect" in tag.group(0):
+                continue
+            if not _EXACT_VERSION_IN_URL.search(url):
+                problems.append(f"{url}: no exact version")
+            if not url.startswith(_NO_INTEGRITY_HOSTS) and not _INTEGRITY.search(tag.group(0)):
+                problems.append(f"{url}: no sha384 integrity")
+
+    assert problems == []
