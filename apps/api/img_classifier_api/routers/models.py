@@ -123,7 +123,7 @@ async def load_model_endpoint(
         raise HTTPException(404, str(e))
     except Exception as e:
         logger.exception("Model load failed")
-        raise HTTPException(500, f"Error loading model: {e!s}") from e
+        raise HTTPException(500, "Error loading model") from e
 
 
 @router.get("/models/{model_name}", response_model=ModelInfo)

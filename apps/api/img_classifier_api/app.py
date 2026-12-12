@@ -42,6 +42,7 @@ from img_classifier_api.database import init_db
 from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo, error_response
 from img_classifier_api.sse_openapi import install as install_sse_openapi
+from img_classifier_api.upload_limit import max_upload_bytes
 from img_classifier_api.websocket_manager import manager as ws_manager
 
 logger = logging.getLogger(__name__)
@@ -290,6 +291,7 @@ model_manager = ModelManager()
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """Lifespan context manager for startup and shutdown events."""
+    max_upload_bytes(os.environ)  # fail fast on a bad setting, not on the first upload
     if load_oidc_settings(os.environ) is None:
         logger.warning("Authentication is disabled; do not expose this server")
     logging.basicConfig(

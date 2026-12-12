@@ -31,8 +31,10 @@ RUN uv sync --locked --no-dev --no-cache
 # Stage 2: runtime
 FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
-# Libraries that OpenCV and TensorFlow load at runtime
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Security updates published since the base image was built, then the libraries that OpenCV and
+# TensorFlow load at runtime. pip is removed: the app installs nothing at runtime, and pip's
+# vendored copies of urllib3 and msgpack would otherwise be vulnerable code in the image.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && python -m pip uninstall -y pip && apt-get install -y --no-install-recommends \
     libglib2.0-0t64 \
     libsm6 \
     libxext6 \
@@ -50,13 +52,16 @@ COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/packages /app/packages
 COPY --from=builder /app/apps/api /app/apps/api
 
-# The SQLite database directory is the only part of the application the app writes to.
-RUN mkdir -p apps/api/data && chown -R app:app apps/api/data
+# The SQLite database directory and the models/datasets/training directory are all the app writes to.
+RUN mkdir -p apps/api/data /home/app/.local/share/img_classifier \
+    && chown -R app:app apps/api/data /home/app/.local
 
 ENV PATH="/app/.venv/bin:$PATH"
 # Point to static/ so expected default models are auto-discovered
 ENV IMG_CLASSIFIER_MODEL_DIR=/app/apps/api/img_classifier_api/static
 ENV PYTHONUNBUFFERED=1
+# The root filesystem may be read-only; matplotlib keeps its cache in /tmp
+ENV MPLCONFIGDIR=/tmp/matplotlib
 
 USER app
 EXPOSE 8000

@@ -46,6 +46,10 @@ server {
     ssl_session_cache   shared:SSL:10m;
     ssl_session_timeout 10m;
 
+    # nginx refuses bodies over 1 MB unless told otherwise, which is below what the API accepts for
+    # one image. The API limits each file; this bounds a whole request (a batch holds up to 100).
+    client_max_body_size ${IMG_CLASSIFIER_MAX_BODY_SIZE};
+
     # Session cookies carry Keycloak's tokens, so headers are large
     large_client_header_buffers 4 16k;
     proxy_buffer_size           16k;
