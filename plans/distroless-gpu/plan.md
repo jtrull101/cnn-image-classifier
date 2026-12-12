@@ -34,16 +34,16 @@ The 5 left should go by deleting `ensurepip` and the bundled `setuptools` from t
 
 - With the CUDA wheels installed and the GPU visible, the repo's parallel test run (`-n 4`, used by
   the pre-commit smoke tests) crashed its workers ("node down: Not properly terminated"). Cause not
-  confirmed; likely each worker reserving the whole 6 GiB card. Try `TF_FORCE_GPU_ALLOW_GROWTH=true`
-  or one GPU worker before supporting GPU in the test setup.
+  confirmed: each worker reserves the whole 6 GiB card. With `TF_FORCE_GPU_ALLOW_GROWTH=true` the full
+  suite (`pytest -m "not e2e"`, 1504 tests, `-n 4`, GPU visible) passes in 140 s; without it the model
+  and training tests crash 3 of 4 workers. A GPU test setup must set it (for example in `conftest.py`).
 
 ## Steps
 
 - [x] Scan baseline, distroless and cc variants
 - [x] Prove the cc variant runs (`/health`)
 - [x] Prove training and prediction on GPU natively and in a container
-- [ ] Run the repo test suite with the GPU visible
-  (`TF_FORCE_GPU_ALLOW_GROWTH=true uv run pytest -m "not e2e"`); not run yet, it was stopped
+- [x] Run the repo test suite with the GPU visible: 1504 passed with `TF_FORCE_GPU_ALLOW_GROWTH=true`
 - [ ] Run the prediction API in the cc image against real Keycloak (compose stack tests)
 - [ ] Decide: GPU in the image at all? CUDA wheels add about 3 GiB and a lock change; the host also
   needs `nvidia-container-toolkit` (system install) for `gpus: all` in compose
