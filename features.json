@@ -105,6 +105,17 @@
     "notes": ""
   },
   {
+    "id": "fix-nginx-upload-limit",
+    "title": "Let nginx forward images up to the API's limit",
+    "status": "done",
+    "plan": "plans/fix-nginx-upload-limit/plan.md",
+    "tests": [
+      "tests/integration/test_nginx_sso.py::test_uploads_up_to_the_configured_size_reach_the_api",
+      "tests/unit/test_compose_sso.py::test_nginx_accepts_batches_of_full_size_images_by_default"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-oauth2-proxy-trusted-proxies",
     "title": "Limit which proxies oauth2-proxy trusts",
     "status": "done",
