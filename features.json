@@ -105,6 +105,17 @@
     "notes": ""
   },
   {
+    "id": "fix-oauth2-proxy-trusted-proxies",
+    "title": "Limit which proxies oauth2-proxy trusts",
+    "status": "done",
+    "plan": "plans/fix-oauth2-proxy-trusted-proxies/plan.md",
+    "tests": [
+      "tests/unit/test_compose_sso.py::test_oauth2_proxy_trusts_forwarded_headers_only_from_private_networks",
+      "tests/integration/test_keycloak_stack.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-playwright-install",
     "title": "Stop make install-playwright hiding failures",
     "status": "done",
