@@ -290,6 +290,16 @@
     "notes": ""
   },
   {
+    "id": "pin-dependencies",
+    "title": "Pin every dependency to an exact version",
+    "status": "in_progress",
+    "plan": "plans/pin-dependencies/plan.md",
+    "tests": [
+      "tests/unit/test_pinned_dependencies.py"
+    ],
+    "notes": "Tailwind CDN, Google Fonts and apt packages cannot be pinned yet."
+  },
+  {
     "id": "remove-suppressions",
     "title": "Remove lint, type and test warning suppressions",
     "status": "blocked",

@@ -24,14 +24,17 @@ on:
 
 jobs:
   smoke-test:
-    name: Smoke Tests - Python ${{ matrix.python-version }}
+    name: Smoke Tests - Python ${{ matrix.minor }}
     # Run smoke tests only on push/PR (not on manual runs)
     if: github.event_name == 'push' || github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.13"]
+        # `minor` keeps the job name, which is a required check, stable across patch updates
+        include:
+          - {minor: "3.12", python-version: "3.12.16"}
+          - {minor: "3.13", python-version: "3.13.18"}
 
     steps:
     - name: Checkout code
@@ -82,7 +85,7 @@ jobs:
 
   build:
     name: Build All Packages
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: smoke-test
     # Build only on push/PR (not on manual runs)
     if: github.event_name == 'push' || github.event_name == 'pull_request'
@@ -97,7 +100,7 @@ jobs:
         version: "0.13.10"
 
     - name: Set up Python
-      run: uv python install 3.13
+      run: uv python install 3.13.18
 
     - name: Cache UV dependencies
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -132,7 +135,7 @@ jobs:
 
   mutation:
     name: Mutation Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: smoke-test
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     timeout-minutes: 45
@@ -147,7 +150,7 @@ jobs:
         version: "0.13.10"
 
     - name: Set up Python
-      run: uv python install 3.13
+      run: uv python install 3.13.18
 
     - name: Install dependencies
       run: uv sync --all-groups --locked
@@ -157,7 +160,7 @@ jobs:
 
   e2e:
     name: E2E Browser Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: smoke-test
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     timeout-minutes: 20
@@ -172,7 +175,7 @@ jobs:
         version: "0.13.10"
 
     - name: Set up Python
-      run: uv python install 3.13
+      run: uv python install 3.13.18
 
     - name: Install dependencies
       run: uv sync --all-groups --locked
@@ -185,7 +188,7 @@ jobs:
 
   security:
     name: Security Scan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: smoke-test
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     timeout-minutes: 20
@@ -202,7 +205,7 @@ jobs:
         version: "0.13.10"
 
     - name: Set up Python
-      run: uv python install 3.13
+      run: uv python install 3.13.18
 
     - name: Install gitleaks
       # The checksum is the published SHA-256 of this release's archive.
@@ -222,7 +225,7 @@ jobs:
 
   docs:
     name: Documentation
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: smoke-test
     if: github.event_name == 'push' || github.event_name == 'pull_request'
 
@@ -236,7 +239,7 @@ jobs:
         version: "0.13.10"
 
     - name: Set up Python
-      run: uv python install 3.13
+      run: uv python install 3.13.18
 
     - name: Install dependencies
       run: uv sync --all-groups --locked
@@ -246,7 +249,7 @@ jobs:
 
   docker-check:
     name: Docker Build & Startup Check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: smoke-test
     if: github.event_name == 'push' || github.event_name == 'pull_request'
 
@@ -294,7 +297,7 @@ jobs:
 
   full-test:
     name: Full Test Suite (Manual)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.event_name == 'workflow_dispatch'
 
     steps:
@@ -307,7 +310,7 @@ jobs:
         version: "0.13.10"
 
     - name: Set up Python
-      run: uv python install 3.13
+      run: uv python install 3.13.18
 
     - name: Cache UV dependencies
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
