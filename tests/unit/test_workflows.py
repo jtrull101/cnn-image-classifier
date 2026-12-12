@@ -1,5 +1,6 @@
 """GitHub workflows must not hide failures or lack the permissions their steps need."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -43,3 +44,19 @@ def test_pipeline_builds_the_documentation() -> None:
     pipeline = yaml.safe_load((_WORKFLOWS[0].parent / "ci-pipeline.yml").read_text("utf-8"))
 
     assert any(step.get("run") == "make docs" for step in pipeline["jobs"]["docs"]["steps"])
+
+
+def test_pipeline_scans_the_image_and_fails_on_every_serious_finding() -> None:
+    """Awareness of every HIGH or CRITICAL CVE matters, so findings without a fix fail too."""
+    pipeline = yaml.safe_load((_WORKFLOWS[0].parent / "ci-pipeline.yml").read_text("utf-8"))
+
+    command = next(
+        step["run"]
+        for step in pipeline["jobs"]["image-scan"]["steps"]
+        if "trivy" in step.get("run", "") and "--severity" in step["run"]
+    )
+
+    assert re.search(r"aquasec/trivy@sha256:[0-9a-f]{64}", command)
+    assert "--severity HIGH,CRITICAL" in command
+    assert "--exit-code 1" in command
+    assert "--ignore-unfixed" not in command

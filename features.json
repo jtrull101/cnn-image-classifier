@@ -201,6 +201,16 @@
     "notes": "404 details and the allowed-directories 403 are not covered."
   },
   {
+    "id": "image-scan-ci",
+    "title": "Scan the API image with Trivy and publish an SBOM",
+    "status": "blocked",
+    "plan": "plans/image-scan-ci/plan.md",
+    "tests": [
+      "tests/unit/test_workflows.py::test_pipeline_scans_the_image_and_fails_on_every_serious_finding"
+    ],
+    "notes": "Job fails while Debian findings have no fix; not a required check until decided."
+  },
+  {
     "id": "image-vulnerabilities",
     "title": "Fix vulnerabilities in the API image",
     "status": "blocked",
