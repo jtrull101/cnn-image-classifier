@@ -5,6 +5,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from img_classifier_api.compute_device import DeviceKind
+
 
 class ExportFormat(StrEnum):
     """Supported export formats for prediction history."""
@@ -57,6 +59,8 @@ class HealthCheckResponse(BaseModel):
     models_loaded: int
     current_model: str | None
     websocket_connections: int
+    compute_device: DeviceKind
+    gpu_count: int
 
 
 class ModelInfo(BaseModel):

@@ -349,6 +349,15 @@
         "title": "DatasetSummary",
         "type": "object"
       },
+      "DeviceKind": {
+        "description": "Where TensorFlow runs the work.",
+        "enum": [
+          "gpu",
+          "cpu"
+        ],
+        "title": "DeviceKind",
+        "type": "string"
+      },
       "DiscoveredModelsResponse": {
         "description": "Response for discovered model files.",
         "properties": {
@@ -671,6 +680,9 @@
       "HealthCheckResponse": {
         "description": "Health check response.",
         "properties": {
+          "compute_device": {
+            "$ref": "#/components/schemas/DeviceKind"
+          },
           "current_model": {
             "anyOf": [
               {
@@ -681,6 +693,10 @@
               }
             ],
             "title": "Current Model"
+          },
+          "gpu_count": {
+            "title": "Gpu Count",
+            "type": "integer"
           },
           "models_loaded": {
             "title": "Models Loaded",
@@ -699,7 +715,9 @@
           "status",
           "models_loaded",
           "current_model",
-          "websocket_connections"
+          "websocket_connections",
+          "compute_device",
+          "gpu_count"
         ],
         "title": "HealthCheckResponse",
         "type": "object"

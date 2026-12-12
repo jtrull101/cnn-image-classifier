@@ -1,0 +1,11 @@
+# Added automatically by `make up` when Docker can provide an NVIDIA GPU (scripts/compose-files.sh).
+# Needs the NVIDIA container toolkit on the host. Set IMG_CLASSIFIER_GPU=off to run on the CPU.
+services:
+  api:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -19,6 +19,7 @@ nav:
   - Kaggle: KAGGLE.md
   - Dataset safety: DATASET_SAFETY.md
   - Single sign-on: SSO.md
+  - GPU: GPU.md
   - Architecture decisions:
       - 1. Use Renovate for dependency updates: adr/0001-use-renovate-for-dependency-updates.md
       - 2. Renovate merges minor and patch updates under the shared policy: adr/0002-renovate-auto-merge.md
@@ -30,3 +31,4 @@ nav:
       - 8. Read Kaggle credentials from OpenBao: adr/0008-read-kaggle-credentials-from-openbao.md
       - 9. Confine dataset paths and downloads: adr/0009-confine-dataset-paths-and-downloads.md
       - 10. Keycloak tokens replace the API key: adr/0010-keycloak-tokens-replace-the-api-key.md
+      - 11. Run on the GPU by default in a distroless image: adr/0011-run-on-the-gpu-by-default-in-a-distroless-image.md

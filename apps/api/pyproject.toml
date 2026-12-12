@@ -19,7 +19,7 @@ dependencies = [
     "python-multipart==0.0.31",
     "jinja2==3.1.6",
     "aiofiles==25.1.0",
-    "tensorflow==2.22.0",
+    "tensorflow[and-cuda]==2.22.0",
     "keras==3.15.0",
     "numpy==2.4.6",
     "opencv-python==5.1.0.95",
@@ -73,6 +73,7 @@ pythonVersion = "3.12"
 source_paths = ["img_classifier_api"]
 only_mutate = [
     "img_classifier_api/auth.py",
+    "img_classifier_api/compute_device.py",
     "img_classifier_api/dataset_paths.py",
     "img_classifier_api/job_events.py",
     "img_classifier_api/openbao.py",
@@ -84,6 +85,8 @@ only_mutate = [
 ]
 pytest_add_cli_args_test_selection = [
     "tests/unit/test_auth.py",
+    "tests/unit/test_compute_device.py",
+    "tests/integration/test_real_tensorflow_devices.py",
     "tests/unit/test_dataset_confinement.py",
     "tests/unit/test_job_events.py",
     "tests/unit/test_openbao.py",

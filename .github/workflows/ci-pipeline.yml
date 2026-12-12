@@ -267,8 +267,6 @@ jobs:
         file: apps/api/Dockerfile
         tags: cnn-image-classifier:ci
         load: true
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
 
     - name: Start container
       # The server refuses to start without an issuer; /health never contacts it.
