@@ -291,3 +291,32 @@ def test_concurrent_script_requests_stay_fast_and_succeed(stack: _Stack) -> None
     seconds = sorted(response.elapsed.total_seconds() for response in responses)
     assert {response.status_code for response in responses} == {_OK}
     assert seconds[int(len(seconds) * 0.95)] < _P95_BUDGET_SECONDS
+
+
+_WRITE_CHECK = """
+import pathlib, sys
+
+def writable(directory: str) -> bool:
+    try:
+        (pathlib.Path(directory) / "probe").write_text("x")
+    except OSError:
+        return False
+    return True
+
+print(*(writable(d) for d in sys.argv[1:]))
+"""
+
+
+def test_the_api_writes_only_to_its_data_volumes_and_scratch_space(stack: _Stack) -> None:
+    """With a read-only root filesystem, data still persists and the image cannot be changed."""
+    directories = [
+        "/app/apps/api/data",
+        "/home/app/.local/share/img_classifier",
+        "/tmp",
+        "/app/apps/api",
+        "/home/app",
+    ]
+
+    answer = stack.compose("exec", "-T", "api", "python", "-c", _WRITE_CHECK, *directories)
+
+    assert answer == "True True True False False"

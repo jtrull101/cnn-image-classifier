@@ -169,6 +169,17 @@
     "notes": "The web UI sends no key on any request, so it only works with authentication off."
   },
   {
+    "id": "harden-containers",
+    "title": "Harden the compose containers",
+    "status": "done",
+    "plan": "plans/harden-containers/plan.md",
+    "tests": [
+      "tests/unit/test_compose_sso.py",
+      "tests/integration/test_keycloak_stack.py::test_the_api_writes_only_to_its_data_volumes_and_scratch_space"
+    ],
+    "notes": "Throwaway Keycloak and oauth2-proxy trusted proxies not covered."
+  },
+  {
     "id": "hide-internal-errors",
     "title": "Keep internal error text away from API clients",
     "status": "done",
