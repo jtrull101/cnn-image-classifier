@@ -148,6 +148,16 @@
     "notes": "The web UI sends no key on any request, so it only works with authentication off."
   },
   {
+    "id": "image-vulnerabilities",
+    "title": "Fix vulnerabilities in the API image",
+    "status": "blocked",
+    "plan": "plans/image-vulnerabilities/plan.md",
+    "tests": [
+      "apps/api/tests/integration/test_live_api.py::TestImageRuntime::test_image_has_no_package_manager"
+    ],
+    "notes": "63 OS findings have no fix yet; CI scan policy awaits the owner."
+  },
+  {
     "id": "job-events-sse",
     "title": "Job events over Server-Sent Events",
     "status": "done",
