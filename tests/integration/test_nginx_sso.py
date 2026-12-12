@@ -32,7 +32,9 @@ _HTTPS_PORT = 443
 _HTTP_PORT = 80
 _STARTUP_TIMEOUT = 60
 _REQUEST_TIMEOUT = 10
-_OK, _FOUND, _FORBIDDEN = 200, 302, 403
+_OK, _FOUND, _FORBIDDEN, _TOO_LARGE = 200, 302, 403, 413
+_MAX_BODY_SIZE = "8m"
+_MEGABYTE = 1024**2
 
 
 class _Edge(NamedTuple):
@@ -104,6 +106,7 @@ def _nginx(network: Network, cert: Path, key: Path) -> DockerContainer:
         .with_network(network)
         .with_env("IMG_CLASSIFIER_USER_ROLE", _USER_ROLE)
         .with_env("IMG_CLASSIFIER_CREATOR_ROLE", _CREATOR_ROLE)
+        .with_env("IMG_CLASSIFIER_MAX_BODY_SIZE", _MAX_BODY_SIZE)
         .with_env("NGINX_ENVSUBST_FILTER", "^IMG_CLASSIFIER_")
         .with_volume_mapping(str(_TEMPLATE), "/etc/nginx/templates/default.conf.template", "ro")
         .with_volume_mapping(str(cert), "/etc/nginx/certs/cert.pem", "ro")
@@ -136,6 +139,7 @@ def _request(
     path: str,
     session: str | None = None,
     extra_headers: dict[str, str] | None = None,
+    content: bytes | None = None,
 ) -> httpx.Response:
     """Send one request through nginx, verifying its certificate, without following redirects."""
     headers = dict(extra_headers or {})
@@ -146,7 +150,7 @@ def _request(
         follow_redirects=False,
         timeout=_REQUEST_TIMEOUT,
     ) as client:
-        return client.request(method, f"{edge.https_url}{path}", headers=headers)
+        return client.request(method, f"{edge.https_url}{path}", headers=headers, content=content)
 
 
 @pytest.mark.parametrize(
@@ -236,3 +240,30 @@ def test_plain_http_redirects_to_https(edge: _Edge) -> None:
         301,
         True,
     )
+
+
+@pytest.mark.parametrize(
+    ("megabytes", "status"),
+    [
+        pytest.param(5, _OK, id="5-MB-image->forwarded"),
+        pytest.param(8, _OK, id="at-the-limit->forwarded"),
+        pytest.param(9, _TOO_LARGE, id="over-the-limit->refused-by-nginx"),
+    ],
+)
+def test_uploads_up_to_the_configured_size_reach_the_api(
+    edge: _Edge, megabytes: int, status: int
+) -> None:
+    """nginx's own 1 MB default would refuse ordinary photos the API accepts."""
+    body = b"0" * (megabytes * _MEGABYTE)
+
+    response = _request(
+        edge,
+        "POST",
+        "/api/predict",
+        extra_headers={"Authorization": _CLIENT_TOKEN},
+        content=body,
+    )
+
+    assert response.status_code == status
+    if status == _OK:
+        assert response.json()["body_bytes"] == len(body)

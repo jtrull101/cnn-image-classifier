@@ -248,3 +248,18 @@ acc, loss = trainer.run()
 4. **Add Experiment Tracking**: Integration with MLflow or Weights & Biases
 5. **Add Model Interpretability**: Grad-CAM and attention visualizations
 6. **Add Distributed Training**: Multi-GPU and multi-node support
+
+## Container hardening
+
+The compose services run with a read-only root filesystem, all capabilities dropped,
+`no-new-privileges`, and memory and process limits.
+
+| Service | Writable | Extra capabilities | Memory |
+|---|---|---|---|
+| `api` | volumes `api-data` (database) and `api-share` (models, datasets, training output), `/tmp` | none | 4 GB |
+| `nginx` | in-memory `/etc/nginx/conf.d`, `/var/cache/nginx`, `/var/run`, `/tmp` | `CHOWN`, `DAC_READ_SEARCH`, `NET_BIND_SERVICE`, `SETGID`, `SETUID` | 256 MB |
+| `oauth2-proxy` | nothing | none | 256 MB |
+
+nginx's entrypoint starts as root to bind ports 80 and 443 and change user, and reads the private
+key through `DAC_READ_SEARCH`, so the key can stay mode 600. Data that earlier versions kept inside
+the API container is now on the volumes; it was lost whenever the container was recreated.

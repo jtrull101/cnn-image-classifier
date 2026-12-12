@@ -96,6 +96,42 @@ def test_the_session_is_renewed_before_the_access_token_expires() -> None:
     ) == ("true", "4m")
 
 
+@pytest.mark.parametrize("service", ["api", "nginx", "oauth2-proxy"])
+def test_containers_are_locked_down(service: str) -> None:
+    """Read-only root filesystem, no capabilities by default, no privilege gain, bounded size."""
+    definition = _services()[service]
+
+    assert definition["read_only"] is True
+    assert definition["cap_drop"] == ["ALL"]
+    assert definition["security_opt"] == ["no-new-privileges:true"]
+    assert re.fullmatch(r"\d+[mg]", str(definition["mem_limit"]))
+    assert isinstance(definition["pids_limit"], int)
+
+
+def test_nginx_regains_only_the_capabilities_it_needs() -> None:
+    """Its entrypoint starts as root, changes user, binds ports 80 and 443 and reads the key."""
+    added = _services()["nginx"]["cap_add"]
+
+    assert sorted(added) == ["CHOWN", "DAC_READ_SEARCH", "NET_BIND_SERVICE", "SETGID", "SETUID"]
+
+
+def test_the_api_keeps_its_data_outside_the_read_only_image() -> None:
+    """The database, models, datasets and training output live on volumes, not the image."""
+    volumes = _services()["api"]["volumes"]
+
+    assert sorted(volumes) == [
+        "api-data:/app/apps/api/data",
+        "api-share:/home/app/.local/share/img_classifier",
+    ]
+
+
+def test_nginx_accepts_batches_of_full_size_images_by_default() -> None:
+    """The edge's body limit defaults to more than 100 files at the API's per-file limit."""
+    environment = _services()["nginx"]["environment"]
+
+    assert environment["IMG_CLASSIFIER_MAX_BODY_SIZE"] == "${IMG_CLASSIFIER_MAX_BODY_SIZE:-1g}"
+
+
 def test_oauth2_proxy_trusts_forwarded_headers_only_from_private_networks() -> None:
     """It is reachable only inside the compose network, where nginx sets these headers."""
     environment = _services()["oauth2-proxy"]["environment"]

@@ -52,13 +52,16 @@ COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/packages /app/packages
 COPY --from=builder /app/apps/api /app/apps/api
 
-# The SQLite database directory is the only part of the application the app writes to.
-RUN mkdir -p apps/api/data && chown -R app:app apps/api/data
+# The SQLite database directory and the models/datasets/training directory are all the app writes to.
+RUN mkdir -p apps/api/data /home/app/.local/share/img_classifier \
+    && chown -R app:app apps/api/data /home/app/.local
 
 ENV PATH="/app/.venv/bin:$PATH"
 # Point to static/ so expected default models are auto-discovered
 ENV IMG_CLASSIFIER_MODEL_DIR=/app/apps/api/img_classifier_api/static
 ENV PYTHONUNBUFFERED=1
+# The root filesystem may be read-only; matplotlib keeps its cache in /tmp
+ENV MPLCONFIGDIR=/tmp/matplotlib
 
 USER app
 EXPOSE 8000
