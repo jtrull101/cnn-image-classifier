@@ -105,6 +105,28 @@
     "notes": ""
   },
   {
+    "id": "fix-nginx-upload-limit",
+    "title": "Let nginx forward images up to the API's limit",
+    "status": "done",
+    "plan": "plans/fix-nginx-upload-limit/plan.md",
+    "tests": [
+      "tests/integration/test_nginx_sso.py::test_uploads_up_to_the_configured_size_reach_the_api",
+      "tests/unit/test_compose_sso.py::test_nginx_accepts_batches_of_full_size_images_by_default"
+    ],
+    "notes": ""
+  },
+  {
+    "id": "fix-oauth2-proxy-trusted-proxies",
+    "title": "Limit which proxies oauth2-proxy trusts",
+    "status": "done",
+    "plan": "plans/fix-oauth2-proxy-trusted-proxies/plan.md",
+    "tests": [
+      "tests/unit/test_compose_sso.py::test_oauth2_proxy_trusts_forwarded_headers_only_from_private_networks",
+      "tests/integration/test_keycloak_stack.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "fix-playwright-install",
     "title": "Stop make install-playwright hiding failures",
     "status": "done",
@@ -122,6 +144,16 @@
     "tests": [
       "packages/training/tests/unit/test_orchestrator.py",
       "tests/integration/test_api_training_job.py"
+    ],
+    "notes": ""
+  },
+  {
+    "id": "fix-upload-limit-config",
+    "title": "Fail fast on an invalid upload limit",
+    "status": "done",
+    "plan": "plans/fix-upload-limit-config/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_upload_limit.py"
     ],
     "notes": ""
   },
@@ -146,6 +178,16 @@
       "tests/integration/test_keycloak_stack.py::test_the_api_writes_only_to_its_data_volumes_and_scratch_space"
     ],
     "notes": "Throwaway Keycloak and oauth2-proxy trusted proxies not covered."
+  },
+  {
+    "id": "hide-internal-errors",
+    "title": "Keep internal error text away from API clients",
+    "status": "done",
+    "plan": "plans/hide-internal-errors/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_error_leaks.py"
+    ],
+    "notes": "404 details and the allowed-directories 403 are not covered."
   },
   {
     "id": "job-events-sse",

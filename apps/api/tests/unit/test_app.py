@@ -698,14 +698,14 @@ class TestUploadSizeLimit:
     def client(self) -> TestClient:
         return TestClient(app)
 
-    @patch("img_classifier_api.routers.predictions._MAX_UPLOAD_BYTES", 100)
+    @patch.dict("os.environ", {"IMG_CLASSIFIER_MAX_UPLOAD_BYTES": "100"})
     def test_file_over_limit_returns_413(self, client):
         """A file one byte over the limit must be rejected with HTTP 413."""
         data = b"x" * 101
         response = client.post("/api/predict", files={"file": ("test.jpg", data, "image/jpeg")})
         assert response.status_code == 413
 
-    @patch("img_classifier_api.routers.predictions._MAX_UPLOAD_BYTES", 100)
+    @patch.dict("os.environ", {"IMG_CLASSIFIER_MAX_UPLOAD_BYTES": "100"})
     def test_file_at_exact_limit_passes_size_check(self, client):
         """A file exactly at the limit must not be rejected with 413.
 

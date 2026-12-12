@@ -11,9 +11,11 @@ class Handler(BaseHTTPRequestHandler):
     """Answers every request with the method, path and security headers it received."""
 
     def _echo(self) -> None:
-        """Reply 200 with a JSON description of the request."""
+        """Reply 200 with a JSON description of the request, after reading its body."""
+        received = len(self.rfile.read(int(self.headers.get("Content-Length", 0))))
         body = json.dumps(
             {
+                "body_bytes": received,
                 "method": self.command,
                 "path": self.path,
                 "authorization": self.headers.get("Authorization"),

@@ -56,6 +56,8 @@ services:
       OAUTH2_PROXY_OIDC_GROUPS_CLAIM: ${IMG_CLASSIFIER_OIDC_ROLES_CLAIM:-roles}
       OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
       OAUTH2_PROXY_REVERSE_PROXY: "true"
+      # Only nginx, inside the compose network, reaches this service and sets X-Forwarded-* headers
+      OAUTH2_PROXY_TRUSTED_PROXY_IPS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
       OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
       OAUTH2_PROXY_COOKIE_SECURE: "true"
       OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
@@ -81,6 +83,7 @@ services:
     environment:
       IMG_CLASSIFIER_USER_ROLE: ${IMG_CLASSIFIER_USER_ROLE:-classifier-user}
       IMG_CLASSIFIER_CREATOR_ROLE: ${IMG_CLASSIFIER_CREATOR_ROLE:-classifier-creator}
+      IMG_CLASSIFIER_MAX_BODY_SIZE: ${IMG_CLASSIFIER_MAX_BODY_SIZE:-1g}
       NGINX_ENVSUBST_FILTER: ^IMG_CLASSIFIER_
     ports:
       - "80:80"
