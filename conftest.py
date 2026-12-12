@@ -30,6 +30,8 @@ def pytest_configure(config):
 
     # Set environment variables for testing
     os.environ["TESTING"] = "1"
+    # Parallel workers share one GPU; without growth the first reserves it all and the rest crash.
+    os.environ.setdefault("TF_FORCE_GPU_ALLOW_GROWTH", "true")
     os.environ["PYTEST_XDIST_WORKER"] = config.getoption("dist", "no")
 
 

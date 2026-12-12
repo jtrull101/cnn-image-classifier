@@ -22,6 +22,18 @@
     "notes": ""
   },
   {
+    "id": "distroless-gpu",
+    "title": "GPU training and prediction by default in a distroless image",
+    "status": "in_progress",
+    "plan": "plans/distroless-gpu/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_compute_device.py",
+      "tests/unit/test_gpu_compose.py",
+      "apps/api/tests/integration/test_compute_device_image.py"
+    ],
+    "notes": "Compose GPU leg needs nvidia-container-toolkit on the host."
+  },
+  {
     "id": "fastapi-ui-enhancement",
     "title": "Full-featured web UI for the classifier API",
     "status": "planned",
@@ -298,6 +310,16 @@
       "apps/api/tests/unit/test_typed_responses.py"
     ],
     "notes": ""
+  },
+  {
+    "id": "pin-dependencies",
+    "title": "Pin every dependency to an exact version",
+    "status": "in_progress",
+    "plan": "plans/pin-dependencies/plan.md",
+    "tests": [
+      "tests/unit/test_pinned_dependencies.py"
+    ],
+    "notes": "Tailwind CDN, Google Fonts and apt packages cannot be pinned yet."
   },
   {
     "id": "remove-suppressions",

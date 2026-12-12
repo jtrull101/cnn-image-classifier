@@ -38,6 +38,11 @@ from img_classifier_api.auth import (
     require_user,
     require_websocket_user,
 )
+from img_classifier_api.compute_device import (
+    RealTensorFlowDevices,
+    configure_compute_device,
+    describe_compute_device,
+)
 from img_classifier_api.database import init_db
 from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo, error_response
@@ -298,6 +303,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    # Before any model is loaded: TensorFlow cannot change its devices once it has run something.
+    device = configure_compute_device(os.environ, RealTensorFlowDevices())
+    logger.info("Compute device: %s (%d GPU)", device.kind.value, device.gpu_count)
     init_db()
     try:
         model_manager.auto_load_best_model()
@@ -376,11 +384,14 @@ async def home(request: Request) -> HTMLResponse:
 @app.get("/health", response_model=HealthCheckResponse)
 async def health_check() -> HealthCheckResponse:
     """Health check endpoint."""
+    device = describe_compute_device(RealTensorFlowDevices())
     return HealthCheckResponse(
         status="healthy",
         models_loaded=len(model_manager.models),
         current_model=model_manager.current_model_name,
         websocket_connections=ws_manager.get_connection_count(),
+        compute_device=device.kind,
+        gpu_count=device.gpu_count,
     )
 
 

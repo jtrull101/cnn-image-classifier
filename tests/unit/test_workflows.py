@@ -60,3 +60,18 @@ def test_pipeline_scans_the_image_and_fails_on_every_serious_finding() -> None:
     assert "--severity HIGH,CRITICAL" in command
     assert "--exit-code 1" in command
     assert "--ignore-unfixed" not in command
+
+
+def test_image_builds_do_not_export_their_layers_to_the_actions_cache() -> None:
+    """Gigabytes of CUDA libraries are too much to upload; it stalled the build for 40 minutes."""
+    pipeline = yaml.safe_load((_WORKFLOWS[0].parent / "ci-pipeline.yml").read_text("utf-8"))
+
+    builds = [
+        step["with"]
+        for job in pipeline["jobs"].values()
+        for step in job.get("steps", [])
+        if "docker/build-push-action" in step.get("uses", "")
+    ]
+
+    assert builds
+    assert [b for b in builds if "cache-to" in b or "cache-from" in b] == []

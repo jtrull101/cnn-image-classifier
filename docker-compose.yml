@@ -17,6 +17,8 @@ services:
       IMG_CLASSIFIER_MAX_DOWNLOAD_SECONDS: ${IMG_CLASSIFIER_MAX_DOWNLOAD_SECONDS:-}
       IMG_CLASSIFIER_MAX_EXTRACT_BYTES: ${IMG_CLASSIFIER_MAX_EXTRACT_BYTES:-}
       IMG_CLASSIFIER_MAX_EXTRACT_ENTRIES: ${IMG_CLASSIFIER_MAX_EXTRACT_ENTRIES:-}
+      # auto uses a GPU when the container has one; cpu forces the CPU. See docs/GPU.md.
+      IMG_CLASSIFIER_DEVICE: ${IMG_CLASSIFIER_DEVICE:-}
       # Kaggle downloads read their credentials from OpenBao. Blank means not configured, and
       # the download endpoint answers 503. See docs/KAGGLE.md.
       IMG_CLASSIFIER_OPENBAO_ADDR: ${IMG_CLASSIFIER_OPENBAO_ADDR:-}
