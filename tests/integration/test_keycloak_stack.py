@@ -24,12 +24,19 @@ from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
 
-pytestmark = [pytest.mark.integration, pytest.mark.slow, pytest.mark.xdist_group("keycloak_stack")]
+_STARTUP_SECONDS = 600
+# The global --timeout is shorter than the stack's own startup budget and would cut setup short
+# when the machine is busy, so this module's limit covers that budget plus its requests.
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.slow,
+    pytest.mark.xdist_group("keycloak_stack"),
+    pytest.mark.timeout(_STARTUP_SECONDS + 120),
+]
 
 _ROOT = Path(__file__).parents[2]
 _REALM = "cnn-image-classifier-local"
 _TIMEOUT = 30
-_STARTUP_SECONDS = 600
 _MAX_REDIRECTS = 10
 _OK, _UNAUTHORIZED, _FORBIDDEN, _NOT_FOUND = 200, 401, 403, 404
 _RENEWAL_DEADLINE_SECONDS = 10
