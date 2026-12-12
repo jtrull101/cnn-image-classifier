@@ -17,21 +17,13 @@ from sqlalchemy.orm import Session
 from img_classifier_api.crud.predictions import create_prediction
 from img_classifier_api.database import get_db
 from img_classifier_api.schemas import PredictionResponse
+from img_classifier_api.upload_limit import max_upload_bytes
 
 logger = logging.getLogger(__name__)
 
-# Maximum accepted upload size in bytes.  Override with IMG_CLASSIFIER_MAX_UPLOAD_BYTES.
-_DEFAULT_MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 _THUMBNAIL_SIZE = (100, 100)
 _MAX_BATCH_FILES = 100
 _DEFAULT_FILENAME = "unknown.jpg"
-
-try:
-    _MAX_UPLOAD_BYTES: int = int(
-        os.environ.get("IMG_CLASSIFIER_MAX_UPLOAD_BYTES", _DEFAULT_MAX_UPLOAD_BYTES)
-    )
-except ValueError:
-    _MAX_UPLOAD_BYTES = _DEFAULT_MAX_UPLOAD_BYTES
 
 
 class ComparePredictionResponse(BaseModel):
@@ -93,7 +85,7 @@ async def _run_prediction(
         raise HTTPException(400, "File must be an image")
 
     # Read with size guard (before model lookup so 413 is always reachable)
-    max_size = _MAX_UPLOAD_BYTES
+    max_size = max_upload_bytes(os.environ)
     contents = await file.read(max_size + 1)
     if len(contents) > max_size:
         raise HTTPException(
