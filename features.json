@@ -22,6 +22,14 @@
     "notes": ""
   },
   {
+    "id": "distroless-gpu",
+    "title": "Distroless image and GPU training and prediction",
+    "status": "in_progress",
+    "plan": "plans/distroless-gpu/plan.md",
+    "tests": [],
+    "notes": "Investigation done; no production code yet. See plan for resume steps."
+  },
+  {
     "id": "fastapi-ui-enhancement",
     "title": "Full-featured web UI for the classifier API",
     "status": "planned",
