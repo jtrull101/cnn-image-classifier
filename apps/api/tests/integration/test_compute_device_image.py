@@ -28,25 +28,29 @@ _HEALTH_TIMEOUT_SECONDS = 10
 _RUN_TIMEOUT_SECONDS = 600
 _BYTES_PER_MIB = 2**20
 
-# Trains one tiny model for two epochs, predicts with it, and prints the GPU memory it used.
+# Trains the project's own model for two epochs through its compile step, predicts with it, and
+# prints the GPU memory it used. The compile step matters: the image has no `ptxas`, so a model
+# compiled with Keras's defaults (XLA on) fails here.
 _TRAIN_AND_PREDICT = """
 import json
+import os
+import tempfile
+from pathlib import Path
 import numpy as np
 import tensorflow as tf
-import os
 from img_classifier_api.compute_device import RealTensorFlowDevices, configure_compute_device
+from img_classifier_config import DatasetConfig
+from img_classifier_models import SimpleCnn
 
 device = configure_compute_device(os.environ, RealTensorFlowDevices())
 rng = np.random.default_rng(0)
 x = rng.random((64, 32, 32, 3), dtype=np.float32)
 y = tf.keras.utils.to_categorical(rng.integers(0, 3, 64), 3)
-model = tf.keras.Sequential([
-    tf.keras.layers.Input(shape=(32, 32, 3)),
-    tf.keras.layers.Conv2D(8, 3, activation="relu"),
-    tf.keras.layers.Flatten(),
-    tf.keras.layers.Dense(3, activation="softmax"),
-])
-model.compile(optimizer="adam", loss="categorical_crossentropy")
+config = DatasetConfig(working_dir=Path(tempfile.mkdtemp()), image_size=(32, 32), num_classes=3,
+                       class_names=["a", "b", "c"])
+network = SimpleCnn(config)
+network.compile()
+model = network.model
 model.fit(x, y, epochs=2, batch_size=16, verbose=0)
 probabilities = model.predict(x[:4], verbose=0)
 peak = tf.config.experimental.get_memory_info("GPU:0")["peak"] if device.gpu_count else 0

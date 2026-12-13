@@ -117,6 +117,21 @@ class TestModelManager:
         assert manager.current_model_name == "test_model"
 
     @patch("tensorflow.keras.models.load_model")
+    def test_load_model_turns_xla_off(self, mock_load, manager, tmp_path):
+        """A model saved with XLA on would need `ptxas`, which the GPU image does not ship."""
+        mock_model = Mock()
+        mock_model.input_shape = (None, 224, 224, 3)
+        mock_model.output_shape = (None, 4)
+        mock_model.jit_compile = True
+        mock_load.return_value = mock_model
+        model_path = tmp_path / "model.keras"
+        model_path.touch()
+
+        manager.load_model(model_path, "xla_model")
+
+        assert mock_model.jit_compile is False
+
+    @patch("tensorflow.keras.models.load_model")
     def test_load_model_default_name(self, mock_load, manager, tmp_path):
         """Test load_model uses filename as default name."""
         mock_model = Mock()

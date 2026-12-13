@@ -32,6 +32,20 @@
     "notes": ""
   },
   {
+    "id": "cuda-listed-files",
+    "title": "Ship only the CUDA files NVIDIA lists as redistributable",
+    "status": "in_progress",
+    "plan": "plans/cuda-listed-files/plan.md",
+    "tests": [
+      "apps/api/tests/integration/test_image_contents.py",
+      "apps/api/tests/integration/test_compute_device_image.py",
+      "packages/models/tests/unit/test_models.py::TestBaseModelEdgeCases::test_compile_turns_xla_off",
+      "packages/models/tests/unit/test_models.py::TestBaseModelEdgeCases::test_load_turns_xla_off_for_models_saved_with_it_on",
+      "apps/api/tests/unit/test_app.py::TestModelManager::test_load_model_turns_xla_off"
+    ],
+    "notes": "Needs the image tests on a GPU host"
+  },
+  {
     "id": "distroless-gpu",
     "title": "GPU training and prediction by default in a distroless image",
     "status": "done",

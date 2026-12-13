@@ -1171,6 +1171,32 @@ class TestBaseModelEdgeCases:
         with pytest.raises(ValueError, match="Unsupported optimizer"):
             classifier.compile(optimizer="invalid_optimizer")
 
+    def test_compile_turns_xla_off(self):
+        """XLA's autotuner needs NVIDIA's `ptxas`, which the GPU image does not ship."""
+        from img_classifier_models import CnnClassifier
+
+        classifier = CnnClassifier(self.config)
+        classifier.build()
+        classifier.compile()
+
+        assert classifier.model.jit_compile is False
+
+    def test_load_turns_xla_off_for_models_saved_with_it_on(self):
+        """A model compiled the old way keeps its XLA setting in the file; loading must undo it."""
+        from img_classifier_models import CnnClassifier
+
+        saved = CnnClassifier(self.config)
+        saved.build()
+        saved.model.compile(optimizer="adam", loss="categorical_crossentropy", jit_compile=True)
+        # Built here so the saved optimizer has the variables the loaded one will create.
+        saved.model.optimizer.build(saved.model.trainable_variables)
+        path = self.temp_dir / "saved.keras"
+        saved.model.save(path)
+
+        loaded = CnnClassifier(self.config).load(path)
+
+        assert loaded.jit_compile is False
+
     def test_compile_with_adam_string(self):
         """Test compile with 'adam' string optimizer."""
         from img_classifier_models import CnnClassifier
