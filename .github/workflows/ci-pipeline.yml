@@ -340,6 +340,23 @@ jobs:
       if: always()
       run: docker rm -f api-ci
 
+    # The tests that build the image run here, on their own runner and Docker daemon. Beside the
+    # other container tests they stalled the daemon long enough for a fixture teardown to time out.
+    - name: Install uv
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      with:
+        version: "0.13.10"
+
+    - name: Set up Python
+      run: uv python install 3.13.18
+
+    - name: Install dependencies
+      run: uv sync --all-groups --locked
+
+    - name: Run the image tests
+      run: uv run pytest -m image -n0 --no-cov --maxfail=10
+      timeout-minutes: 40
+
   full-test:
     name: Full Test Suite (Manual)
     runs-on: ubuntu-24.04

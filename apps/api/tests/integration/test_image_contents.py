@@ -10,6 +10,7 @@ _RUN_TIMEOUT_SECONDS = 120
 
 pytestmark = [
     pytest.mark.integration,
+    pytest.mark.image,
     pytest.mark.slow,
     pytest.mark.serial,
     pytest.mark.xdist_group("live_api"),

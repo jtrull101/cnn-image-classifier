@@ -19,6 +19,7 @@ import pytest
 _STARTUP_SECONDS = 900
 pytestmark = [
     pytest.mark.integration,
+    pytest.mark.image,
     pytest.mark.slow,
     pytest.mark.xdist_group("compose_gpu"),
     pytest.mark.timeout(_STARTUP_SECONDS + 120),

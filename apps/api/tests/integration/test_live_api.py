@@ -22,6 +22,7 @@ _IMAGE_BUILD_AND_START_SECONDS = 1500
 # One xdist group keeps these on one worker, so the session-scoped image is built and started once.
 pytestmark = [
     pytest.mark.integration,
+    pytest.mark.image,
     pytest.mark.slow,
     pytest.mark.serial,
     pytest.mark.xdist_group("live_api"),
