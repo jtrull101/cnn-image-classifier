@@ -69,6 +69,8 @@ _REPO_ROOT = Path(__file__).parents[4]  # …/alz-mri-neural-network
 _DOCKERFILE = "apps/api/Dockerfile"
 _IMAGE_TAG = "img-classifier-api:test"
 _CONTAINER_PORT = 8000
+# A build with nothing cached took 622 s: the CUDA libraries are about 5 GB to download and copy.
+_IMAGE_BUILD_SECONDS = 1200
 _STARTUP_TIMEOUT = 150  # seconds — TF + Keras model load can take 30–90 s
 _HEALTH_REQUEST_TIMEOUT = 5  # seconds
 _STARTUP_MESSAGE = b"Application startup complete"  # uvicorn logs it once the lifespan finished
@@ -168,7 +170,7 @@ def built_image() -> Generator[str]:
         capture_output=True,
         text=True,
         check=False,  # a failed build is handled below
-        timeout=600,  # image build can take a few minutes on first run
+        timeout=_IMAGE_BUILD_SECONDS,
     )
     if build_result.returncode != 0:
         pytest.fail(
