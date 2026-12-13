@@ -333,6 +333,16 @@
     "notes": "Tailwind CDN, Google Fonts and apt packages cannot be pinned yet."
   },
   {
+    "id": "publish-commit-tags",
+    "title": "Tag every published image with its commit",
+    "status": "done",
+    "plan": "plans/publish-commit-tags/plan.md",
+    "tests": [
+      "tests/unit/test_workflows.py::test_publish_tags_every_image_with_its_full_commit"
+    ],
+    "notes": ""
+  },
+  {
     "id": "remove-suppressions",
     "title": "Remove lint, type and test warning suppressions",
     "status": "blocked",

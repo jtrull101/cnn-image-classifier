@@ -75,3 +75,17 @@ def test_image_builds_do_not_export_their_layers_to_a_cache(workflow: Path) -> N
     ]
 
     assert [b for b in builds if "cache-to" in b or "cache-from" in b] == []
+
+
+def test_publish_tags_every_image_with_its_full_commit() -> None:
+    """Consumers can pin an exact build by tag; `latest` moves with every merge."""
+    publish = yaml.safe_load((_WORKFLOWS[0].parent / "publish.yml").read_text(encoding="utf-8"))
+
+    tags = next(
+        step["with"]["tags"]
+        for step in publish["jobs"]["push"]["steps"]
+        if "docker/metadata-action" in step.get("uses", "")
+    )
+
+    assert "type=sha,format=long" in tags
+    assert "type=raw,value=latest" in tags
