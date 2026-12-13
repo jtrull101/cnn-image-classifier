@@ -114,3 +114,31 @@ def test_retag_passes_inputs_through_the_environment_and_validates_them() -> Non
     assert step["env"]["TAG"] == "${{ inputs.tag }}"
     for guard in ("sha256:[0-9a-f]{64}", "latest is moved", "already exists"):
         assert guard in step["run"]
+
+
+def _jobs_caching_uv_by_hand() -> list[tuple[str, str, list[dict[str, object]]]]:
+    """(workflow, job, steps) for each job whose own cache step already holds `~/.cache/uv`."""
+    jobs = []
+    for workflow in _WORKFLOWS:
+        for name, job in yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"].items():
+            steps = job.get("steps", [])
+            if any(
+                "actions/cache" in step.get("uses", "")
+                and "~/.cache/uv" in step.get("with", {}).get("path", "")
+                for step in steps
+            ):
+                jobs.append((workflow.name, name, steps))
+    return jobs
+
+
+@pytest.mark.parametrize(
+    ("steps"),
+    [steps for _, _, steps in _jobs_caching_uv_by_hand()],
+    ids=[f"{workflow}:{job}" for workflow, job, _ in _jobs_caching_uv_by_hand()],
+)
+def test_uv_dependencies_are_cached_once_per_job(steps: list[dict[str, object]]) -> None:
+    """setup-uv caches `~/.cache/uv` by default; restoring the same 3.6 GB twice cost about 85
+    seconds per job and pushed the repository's caches over GitHub's 10 GB limit."""
+    setup = next(step for step in steps if "astral-sh/setup-uv" in step.get("uses", ""))
+
+    assert setup["with"]["enable-cache"] is False
