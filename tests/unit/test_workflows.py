@@ -89,3 +89,28 @@ def test_publish_tags_every_image_with_its_full_commit() -> None:
 
     assert "type=sha,format=long" in tags
     assert "type=raw,value=latest" in tags
+
+
+def _retag_workflow() -> dict[str, object]:
+    """The manual workflow that adds a tag to a published image."""
+    path = _WORKFLOWS[0].parent / "retag-image.yml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def test_retag_is_manual_and_may_only_write_packages() -> None:
+    """Only a person starts it, and its token can do nothing but push to the registry."""
+    workflow = _retag_workflow()
+
+    assert set(workflow[True]) == {"workflow_dispatch"}  # PyYAML reads the key `on` as True
+    assert workflow["jobs"]["retag"]["permissions"] == {"packages": "write", "contents": "read"}
+
+
+def test_retag_passes_inputs_through_the_environment_and_validates_them() -> None:
+    """Inputs interpolated into the script would let a dispatcher run commands with the token."""
+    step = next(s for s in _retag_workflow()["jobs"]["retag"]["steps"] if "run" in s)
+
+    assert "${{" not in step["run"]
+    assert step["env"]["DIGEST"] == "${{ inputs.digest }}"
+    assert step["env"]["TAG"] == "${{ inputs.tag }}"
+    for guard in ("sha256:[0-9a-f]{64}", "latest is moved", "already exists"):
+        assert guard in step["run"]

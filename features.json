@@ -381,6 +381,17 @@
     "notes": ""
   },
   {
+    "id": "retag-image",
+    "title": "Manual workflow that adds a tag to a published image",
+    "status": "in_progress",
+    "plan": "plans/retag-image/plan.md",
+    "tests": [
+      "tests/unit/test_workflows.py::test_retag_is_manual_and_may_only_write_packages",
+      "tests/unit/test_workflows.py::test_retag_passes_inputs_through_the_environment_and_validates_them"
+    ],
+    "notes": "Run once for the API-key image after merge"
+  },
+  {
     "id": "security-dependency-updates",
     "title": "Apply security and routine dependency updates",
     "status": "done",
