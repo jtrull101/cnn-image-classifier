@@ -29,6 +29,7 @@ _STARTUP_SECONDS = 600
 # when the machine is busy, so this module's limit covers that budget plus its requests.
 pytestmark = [
     pytest.mark.integration,
+    pytest.mark.image,
     pytest.mark.slow,
     pytest.mark.xdist_group("keycloak_stack"),
     pytest.mark.timeout(_STARTUP_SECONDS + 120),

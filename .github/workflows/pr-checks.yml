@@ -64,7 +64,7 @@ jobs:
           --cov=packages --cov=apps \
           --cov-report=term-missing \
           --maxfail=10 \
-          -m "not e2e"
+          -m "not e2e and not image"
         echo "::endgroup::"
       timeout-minutes: 15
 

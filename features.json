@@ -234,6 +234,16 @@
     "notes": "Job fails while Debian findings have no fix; not a required check until decided."
   },
   {
+    "id": "image-tests-own-job",
+    "title": "Run the image-building tests in the Docker job",
+    "status": "in_progress",
+    "plan": "plans/image-tests-own-job/plan.md",
+    "tests": [
+      "tests/unit/test_image_tests_are_isolated.py"
+    ],
+    "notes": "Fixes the teardown ReadTimeout in Quality Gates"
+  },
+  {
     "id": "image-vulnerabilities",
     "title": "Fix vulnerabilities in the API image",
     "status": "blocked",
