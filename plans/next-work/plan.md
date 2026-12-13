@@ -16,13 +16,13 @@ Taken one at a time; each gets its own `features.json` entry and plan when it st
 
 ## Remote branch cleanup
 
-61 remote branches. Every one except `feat/dynamic-models` has a merged or closed PR:
+58 remote branches. Every one except `feat/dynamic-models` has a merged or closed PR:
 
 | Group | Count | Basis |
 |---|---|---|
 | `build/*`, `chore/*`, `fix/*` with a merged PR | 18 | Squash-merged, so git shows them as unmerged but the PR is merged |
 | `dependabot/*` | 12 | Closed; Dependabot is replaced by Renovate |
-| `renovate/*` | 25 | Closed |
+| `renovate/*` | 26 | Closed |
 | `copilot/implement-comprehensive-testing` | 1 | PR #3 closed |
 | `feat/dynamic-models` | 1 | **No PR, last commit 2026-06-06: inspect before anything else** |
 
