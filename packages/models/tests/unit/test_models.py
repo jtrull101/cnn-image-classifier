@@ -1188,8 +1188,10 @@ class TestBaseModelEdgeCases:
         saved = CnnClassifier(self.config)
         saved.build()
         saved.model.compile(optimizer="adam", loss="categorical_crossentropy", jit_compile=True)
+        # Built here so the saved optimizer has the variables the loaded one will create.
+        saved.model.optimizer.build(saved.model.trainable_variables)
         path = self.temp_dir / "saved.keras"
-        saved.model.save(path, include_optimizer=False)
+        saved.model.save(path)
 
         loaded = CnnClassifier(self.config).load(path)
 
