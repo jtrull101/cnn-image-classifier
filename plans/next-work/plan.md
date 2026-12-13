@@ -2,8 +2,8 @@
 
 Taken one at a time; each gets its own `features.json` entry and plan when it starts.
 
-- [ ] 1. Health Scan AI PR #69: show the Playwright E2E failure is pre-existing (rerun on their `main`)
-- [ ] 2. Trim unused CUDA libraries (`nvshmem`, `nvcc`) from the image, about 1 GB; re-prove GPU training and prediction
+- [x] 1. Health Scan AI PR #69: show the Playwright E2E failure is pre-existing (rerun on their `main`)
+- [x] 2. Trim unused CUDA libraries (`nvshmem`, `nvcc`) from the image, about 1 GB; re-prove GPU training and prediction
 - [ ] 3. Cut CI cost: every `uv sync` pulls about 5 GB of CUDA wheels
 - [ ] 4. Licence check in CI (open: `text-unidecode`, `namex`, free-text licences)
 - [ ] 5. Keras warning: `pyproject.toml` `filterwarnings` still ignores "`__array__` implementation doesn't
