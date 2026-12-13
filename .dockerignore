@@ -13,3 +13,4 @@
 **/mutants
 **/.coverage*
 logs
+cuda-tools/

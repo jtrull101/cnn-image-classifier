@@ -7,6 +7,7 @@ proved there and its GPU path is proved wherever a GPU is present.
 import subprocess
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
+from pathlib import Path
 
 import httpx
 import pytest
@@ -27,10 +28,13 @@ pytestmark = [
 _HEALTH_TIMEOUT_SECONDS = 10
 _RUN_TIMEOUT_SECONDS = 600
 _BYTES_PER_MIB = 2**20
+# Where TensorFlow looks for ptxas inside the image; docker-compose.xla.yml mounts it here too.
+_WORLD_READABLE = 0o755
+_PTXAS_FOLDER = "/app/site-packages/nvidia/cuda_nvcc/bin"
 
 # Trains the project's own model for two epochs through its compile step, predicts with it, and
 # prints the GPU memory it used. The compile step matters: the image has no `ptxas`, so a model
-# compiled with Keras's defaults (XLA on) fails here.
+# compiled with Keras's defaults (XLA on) fails here; `compile` turns XLA off unless ptxas is there.
 _TRAIN_AND_PREDICT = """
 import json
 import os
@@ -124,3 +128,27 @@ def test_an_unknown_device_setting_stops_the_container_at_startup(built_image: s
     output = result.stdout + result.stderr
     assert result.returncode != 0, output
     assert "IMG_CLASSIFIER_DEVICE must be one of" in output, output
+
+
+@pytest.mark.parametrize("mounted", [False, True], ids=["image-alone->xla-off", "ptxas->xla-on"])
+def test_xla_turns_on_only_when_ptxas_is_mounted_into_the_image(
+    built_image: str, tmp_path: Path, mounted: bool
+) -> None:
+    """The image ships no ptxas; mounting one where TensorFlow looks is what enables XLA."""
+    ptxas = tmp_path / "ptxas"
+    ptxas.write_text("#!/bin/sh\n", encoding="utf-8")
+    # The image runs as a non-root user, and pytest's temporary folders are private to the owner.
+    tmp_path.chmod(_WORLD_READABLE)
+    ptxas.chmod(_WORLD_READABLE)
+    mount = ["-v", f"{tmp_path}:{_PTXAS_FOLDER}:ro"] if mounted else []
+
+    result = subprocess.run(
+        ["docker", "run", "--rm", *mount, "--entrypoint", "python", built_image]
+        + ["-c", "from img_classifier_models import xla_compilation; print(xla_compilation())"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=_RUN_TIMEOUT_SECONDS,
+    )
+
+    assert result.stdout.strip().splitlines()[-1] == str(mounted)

@@ -33,3 +33,4 @@ nav:
       - 10. Keycloak tokens replace the API key: adr/0010-keycloak-tokens-replace-the-api-key.md
       - 11. Run on the GPU by default in a distroless image: adr/0011-run-on-the-gpu-by-default-in-a-distroless-image.md
       - 12. Ship only the CUDA files NVIDIA lists, and train without XLA: adr/0012-ship-only-the-cuda-files-nvidia-lists-and-train-without-xla.md
+      - 13. Opt-in XLA with a user-fetched ptxas: adr/0013-opt-in-xla-with-a-user-fetched-ptxas.md

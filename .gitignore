@@ -212,3 +212,6 @@ keycloak/local.env
 
 # Worktrees of this repository (git worktree add .worktrees/<name>).
 .worktrees/
+
+# NVIDIA's ptxas, fetched by `make cuda-tools` (not ours to redistribute)
+cuda-tools/

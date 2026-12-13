@@ -1,0 +1,7 @@
+# Added automatically by `make up` when ./cuda-tools/bin/ptxas exists (scripts/compose-files.sh).
+# Run `make cuda-tools` to fetch it. NVIDIA does not list ptxas as redistributable, so the image
+# omits it; mounting your own copy lets TensorFlow turn XLA on (see docs/GPU.md).
+services:
+  api:
+    volumes:
+      - ${IMG_CLASSIFIER_CUDA_TOOLS:-./cuda-tools}/bin:/app/site-packages/nvidia/cuda_nvcc/bin:ro

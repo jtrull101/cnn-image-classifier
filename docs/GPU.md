@@ -57,6 +57,10 @@ are not covered by this project's license.
 - The image holds only the files NVIDIA lists as redistributable, and `ptxas` is not one of them.
   That is why training runs with XLA off. `test_image_contents.py` fails if the image gains any other
   NVIDIA file.
+- XLA is opt-in: `make cuda-tools` downloads `ptxas` from NVIDIA's wheel on PyPI, with the
+  checksum `uv.lock` pins, into `./cuda-tools`. `make up` then mounts it into the API container
+  and training turns XLA on. Fetching it is your acceptance of NVIDIA's license, not ours to give.
+  See [ADR 13](adr/0013-opt-in-xla-with-a-user-fetched-ptxas.md) for the timings.
 - Anyone who republishes the image must keep NVIDIA's libraries under NVIDIA's license, and may not
   offer them under another one.
 

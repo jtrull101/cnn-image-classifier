@@ -25,8 +25,15 @@ docker_can_provide_a_gpu() {
   printf '%s\n%s\n' "$runtimes" "$devices" | grep -Eq 'nvidia(\.com/gpu)?'
 }
 
+# `make cuda-tools` fetches ptxas here; with it, XLA can be on (NVIDIA's license keeps it out of the image).
+TOOLS="${IMG_CLASSIFIER_CUDA_TOOLS:-./cuda-tools}"
+
 if [ "$setting" = auto ] && docker_can_provide_a_gpu; then
-  echo "$WITH_GPU"
+  if [ -f "$TOOLS/bin/ptxas" ]; then
+    echo "$WITH_GPU -f docker-compose.xla.yml"
+  else
+    echo "$WITH_GPU"
+  fi
 else
   echo "$BASE"
 fi

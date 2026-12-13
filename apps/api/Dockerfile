@@ -34,7 +34,7 @@ RUN uv sync --locked --no-dev --no-cache
 
 # Ship only the NVIDIA files NVIDIA's licenses list as redistributable (Attachment A of the CUDA
 # EULA, and the cuDNN license), and none that nothing loads. Everything else in the wheels is for
-# internal use: ptxas (so XLA is off, see XLA_COMPILATION), the compiler library, CUPTI's helper
+# internal use: ptxas (so XLA is off unless an operator mounts it, see xla_compilation), the compiler library, CUPTI's helper
 # libraries, cuSOLVER's multi-GPU library, NCCL and NVSHMEM, the headers and static libraries.
 # libdevice.10.bc stays because TensorFlow's own GPU kernels load it. The runtime stage copies the
 # environment from here, so deleting in this stage keeps them out of the final image.

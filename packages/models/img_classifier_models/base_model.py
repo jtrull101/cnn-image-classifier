@@ -10,10 +10,26 @@ from img_classifier_config import BaseConfig
 
 logger = logging.getLogger(__name__)
 
-# Keras turns XLA on by default for GPU training, and XLA's autotuner runs NVIDIA's `ptxas`. The
-# GPU image leaves `ptxas` out because NVIDIA's license does not list it as redistributable, so
-# every model is compiled, and every loaded model set, with XLA off.
-XLA_COMPILATION = False
+# Where TensorFlow looks for NVIDIA's ptxas, relative to the site-packages that hold it.
+_PTXAS = Path("nvidia") / "cuda_nvcc" / "bin" / "ptxas"
+
+
+def xla_compilation(site_packages: Path | None = None) -> bool:
+    """Whether models may use XLA: only when NVIDIA's `ptxas` sits next to TensorFlow.
+
+    Keras turns XLA on by default for GPU training, and XLA's autotuner runs `ptxas`. The published
+    GPU image leaves `ptxas` out, because NVIDIA does not list it as redistributable, so XLA stays
+    off there. `make cuda-tools` fetches it onto the user's own machine and mounts it; this then
+    finds it and turns XLA on. Any other install that has the full CUDA wheels has it too.
+
+    Args:
+        site_packages: Folder to look in (default: the one that holds TensorFlow).
+
+    Returns:
+        True when `ptxas` is present.
+    """
+    root = site_packages if site_packages is not None else Path(tf.__file__).resolve().parents[1]
+    return (root / _PTXAS).is_file()
 
 
 class OptimizerName(StrEnum):
@@ -92,7 +108,7 @@ class BaseModel(ABC):
         if self.model is None:
             raise RuntimeError("Model must be built before compile")
         self.model.compile(
-            optimizer=optimizer_obj, loss=loss, metrics=metrics, jit_compile=XLA_COMPILATION
+            optimizer=optimizer_obj, loss=loss, metrics=metrics, jit_compile=xla_compilation()
         )
 
     def summary(self) -> str:
@@ -135,7 +151,7 @@ class BaseModel(ABC):
             Loaded Keras model
         """
         loaded_model = tf.keras.models.load_model(filepath)
-        # The file keeps the XLA setting it was compiled with.
-        loaded_model.jit_compile = XLA_COMPILATION
+        # The file keeps the XLA setting it was compiled with, and this machine may not allow it.
+        loaded_model.jit_compile = xla_compilation()
         self.model = loaded_model
         return loaded_model

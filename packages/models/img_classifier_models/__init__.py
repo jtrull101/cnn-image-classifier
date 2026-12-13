@@ -7,11 +7,10 @@ from img_classifier_models.architecture_generator import (
     ModelScaler,
     create_architecture_from_config,
 )
-from img_classifier_models.base_model import XLA_COMPILATION, BaseModel
+from img_classifier_models.base_model import BaseModel, xla_compilation
 from img_classifier_models.cnn_classifier import CnnClassifier, SimpleCnn
 
 __all__ = [
-    "XLA_COMPILATION",
     "ArchitectureComplexity",
     "ArchitectureFactory",
     "ArchitectureSpec",
@@ -20,5 +19,6 @@ __all__ = [
     "ModelScaler",
     "SimpleCnn",
     "create_architecture_from_config",
+    "xla_compilation",
 ]
 __version__ = "0.1.0"
