@@ -34,16 +34,13 @@
   {
     "id": "cuda-listed-files",
     "title": "Ship only the CUDA files NVIDIA lists as redistributable",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/cuda-listed-files/plan.md",
     "tests": [
       "apps/api/tests/integration/test_image_contents.py",
-      "apps/api/tests/integration/test_compute_device_image.py",
-      "packages/models/tests/unit/test_models.py::TestBaseModelEdgeCases::test_compile_turns_xla_off",
-      "packages/models/tests/unit/test_models.py::TestBaseModelEdgeCases::test_load_turns_xla_off_for_models_saved_with_it_on",
-      "apps/api/tests/unit/test_app.py::TestModelManager::test_load_model_turns_xla_off"
+      "apps/api/tests/integration/test_compute_device_image.py"
     ],
-    "notes": "Needs the image tests on a GPU host"
+    "notes": "Merged in #164; XLA made opt-in by xla-opt-in"
   },
   {
     "id": "distroless-gpu",
@@ -476,6 +473,20 @@
       "apps/api/tests/unit/test_training_router.py",
       "apps/api/tests/unit/test_openapi_spec.py",
       "tests/integration/test_api_training_job.py"
+    ],
+    "notes": ""
+  },
+  {
+    "id": "xla-opt-in",
+    "title": "Opt-in XLA with a user-fetched ptxas",
+    "status": "in_progress",
+    "plan": "plans/xla-opt-in/plan.md",
+    "tests": [
+      "tests/unit/test_fetch_cuda_tools.py",
+      "tests/unit/test_gpu_compose.py",
+      "packages/models/tests/unit/test_models.py::TestBaseModelEdgeCases::test_xla_is_on_only_when_ptxas_is_next_to_the_cuda_libraries",
+      "apps/api/tests/unit/test_app.py::TestModelManager::test_load_model_follows_the_xla_setting",
+      "apps/api/tests/integration/test_compute_device_image.py::test_xla_turns_on_only_when_ptxas_is_mounted_into_the_image"
     ],
     "notes": ""
   }

@@ -123,6 +123,9 @@ certs: ## Generate local TLS certificates
 # The GPU file is included when Docker can provide a GPU (decided by scripts/compose-files.sh)
 COMPOSE_FILES = $(shell bash scripts/compose-files.sh)
 
+cuda-tools: ## Fetch NVIDIA's ptxas so the GPU stack can use XLA (faster training; see docs/GPU.md)
+	uv run python scripts/fetch_cuda_tools.py
+
 docker-up: certs ## Build and start the Compose stack (on the GPU when Docker has one)
 	docker compose $(COMPOSE_FILES) up --build -d
 

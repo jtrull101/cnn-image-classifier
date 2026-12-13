@@ -14,6 +14,7 @@ _ROOT = Path(__file__).parents[2]
 _SCRIPT = _ROOT / "scripts" / "compose-files.sh"
 _BASE = "-f docker-compose.yml"
 _WITH_GPU = "-f docker-compose.yml -f docker-compose.gpu.yml"
+_WITH_XLA = "-f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.xla.yml"
 _NVIDIA_RUNTIMES = '{"io.containerd.runc.v2":{},"nvidia":{"path":"nvidia-container-runtime"}}'
 _PLAIN_RUNTIMES = '{"io.containerd.runc.v2":{},"runc":{"path":"runc"}}'
 _NVIDIA_CDI = '[{"Source":"cdi","ID":"nvidia.com/gpu=all"}]'
@@ -21,7 +22,12 @@ _NO_DEVICES = "null"
 
 
 def _files(
-    tmp_path: Path, runtimes: str, devices: str, setting: str | None = None, exit_code: int = 0
+    tmp_path: Path,
+    runtimes: str,
+    devices: str,
+    setting: str | None = None,
+    exit_code: int = 0,
+    tools: Path | None = None,
 ) -> str:
     """The compose file arguments the script prints, for a Docker that reports these facts."""
     docker = tmp_path / "docker"
@@ -39,6 +45,9 @@ def _files(
     env.pop("IMG_CLASSIFIER_GPU", None)
     if setting is not None:
         env["IMG_CLASSIFIER_GPU"] = setting
+    # Point at a folder that does not exist unless the test makes one, so the real ./cuda-tools
+    # on a developer's machine never changes the answer.
+    env["IMG_CLASSIFIER_CUDA_TOOLS"] = str(tools or tmp_path / "no-cuda-tools")
     return subprocess.run(
         ["bash", str(_SCRIPT)], cwd=_ROOT, env=env, check=True, capture_output=True, text=True
     ).stdout.strip()
@@ -120,3 +129,33 @@ def test_compose_passes_the_device_setting_to_the_api() -> None:
 def test_test_workers_share_the_gpu_instead_of_each_reserving_it() -> None:
     """Without memory growth, parallel workers on a GPU host crash each other."""
     assert os.environ["TF_FORCE_GPU_ALLOW_GROWTH"] == "true"
+
+
+@pytest.mark.parametrize(
+    ("runtimes", "setting", "ptxas_present", "expected"),
+    [
+        pytest.param(_NVIDIA_RUNTIMES, None, True, _WITH_XLA, id="gpu+ptxas->xla"),
+        pytest.param(_NVIDIA_RUNTIMES, None, False, _WITH_GPU, id="gpu-without-ptxas->plain-gpu"),
+        pytest.param(_PLAIN_RUNTIMES, None, True, _BASE, id="cpu+ptxas->cpu"),
+        pytest.param(_NVIDIA_RUNTIMES, "off", True, _BASE, id="off+ptxas->cpu"),
+    ],
+)
+def test_the_xla_file_is_added_only_for_a_gpu_with_ptxas_fetched(
+    tmp_path: Path, runtimes: str, setting: str | None, ptxas_present: bool, expected: str
+) -> None:
+    """XLA is opt-in: `make cuda-tools` puts ptxas in the folder, and only then is it mounted."""
+    tools = tmp_path / "cuda-tools"
+    if ptxas_present:
+        (tools / "bin").mkdir(parents=True)
+        (tools / "bin" / "ptxas").touch()
+
+    assert _files(tmp_path, runtimes, _NO_DEVICES, setting, tools=tools) == expected
+
+
+def test_the_xla_file_mounts_ptxas_where_tensorflow_looks_for_it() -> None:
+    """TensorFlow looks in the nvidia package's cuda_nvcc/bin, so the mount lands there."""
+    compose = yaml.safe_load((_ROOT / "docker-compose.xla.yml").read_text(encoding="utf-8"))
+
+    assert compose["services"]["api"]["volumes"] == [
+        "${IMG_CLASSIFIER_CUDA_TOOLS:-./cuda-tools}/bin:/app/site-packages/nvidia/cuda_nvcc/bin:ro"
+    ]

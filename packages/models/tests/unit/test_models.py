@@ -1171,19 +1171,40 @@ class TestBaseModelEdgeCases:
         with pytest.raises(ValueError, match="Unsupported optimizer"):
             classifier.compile(optimizer="invalid_optimizer")
 
-    def test_compile_turns_xla_off(self):
-        """XLA's autotuner needs NVIDIA's `ptxas`, which the GPU image does not ship."""
-        from img_classifier_models import CnnClassifier
+    @pytest.mark.parametrize(
+        ("ptxas_present", "expected"),
+        [
+            pytest.param(False, False, id="no-ptxas->xla-off"),
+            pytest.param(True, True, id="ptxas->xla-on"),
+        ],
+    )
+    def test_xla_is_on_only_when_ptxas_is_next_to_the_cuda_libraries(self, ptxas_present, expected):
+        """XLA's autotuner needs NVIDIA's `ptxas`, which the published image does not ship."""
+        from img_classifier_models import xla_compilation
 
+        if ptxas_present:
+            ptxas = self.temp_dir / "nvidia" / "cuda_nvcc" / "bin" / "ptxas"
+            ptxas.parent.mkdir(parents=True)
+            ptxas.touch()
+
+        assert xla_compilation(self.temp_dir) is expected
+
+    @pytest.mark.parametrize("xla", [False, True], ids=["xla-off", "xla-on"])
+    def test_compile_follows_the_xla_setting(self, monkeypatch, xla):
+        """`compile` passes the decision on, so a model never needs `ptxas` by surprise."""
+        from img_classifier_models import CnnClassifier, base_model
+
+        monkeypatch.setattr(base_model, "xla_compilation", lambda: xla)
         classifier = CnnClassifier(self.config)
         classifier.build()
         classifier.compile()
 
-        assert classifier.model.jit_compile is False
+        assert classifier.model.jit_compile is xla
 
-    def test_load_turns_xla_off_for_models_saved_with_it_on(self):
-        """A model compiled the old way keeps its XLA setting in the file; loading must undo it."""
-        from img_classifier_models import CnnClassifier
+    @pytest.mark.parametrize("xla", [False, True], ids=["xla-off", "xla-on"])
+    def test_load_follows_the_xla_setting_for_models_saved_with_it_on(self, monkeypatch, xla):
+        """A model's file keeps the XLA setting it was compiled with; loading must replace it."""
+        from img_classifier_models import CnnClassifier, base_model
 
         saved = CnnClassifier(self.config)
         saved.build()
@@ -1192,10 +1213,11 @@ class TestBaseModelEdgeCases:
         saved.model.optimizer.build(saved.model.trainable_variables)
         path = self.temp_dir / "saved.keras"
         saved.model.save(path)
+        monkeypatch.setattr(base_model, "xla_compilation", lambda: xla)
 
         loaded = CnnClassifier(self.config).load(path)
 
-        assert loaded.jit_compile is False
+        assert loaded.jit_compile is xla
 
     def test_compile_with_adam_string(self):
         """Test compile with 'adam' string optimizer."""

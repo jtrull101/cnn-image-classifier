@@ -1,6 +1,7 @@
 """Comprehensive unit tests for the FastAPI image classification application."""
 
 import json
+import sys
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -116,20 +117,24 @@ class TestModelManager:
         assert "test_model" in manager.model_info
         assert manager.current_model_name == "test_model"
 
+    @pytest.mark.parametrize("xla", [False, True], ids=["xla-off", "xla-on"])
     @patch("tensorflow.keras.models.load_model")
-    def test_load_model_turns_xla_off(self, mock_load, manager, tmp_path):
-        """A model saved with XLA on would need `ptxas`, which the GPU image does not ship."""
+    def test_load_model_follows_the_xla_setting(
+        self, mock_load, xla, manager, tmp_path, monkeypatch
+    ):
+        """A file saved with XLA on would need `ptxas`; loading applies this machine's setting."""
+        monkeypatch.setattr(sys.modules[ModelManager.__module__], "xla_compilation", lambda: xla)
         mock_model = Mock()
         mock_model.input_shape = (None, 224, 224, 3)
         mock_model.output_shape = (None, 4)
-        mock_model.jit_compile = True
+        mock_model.jit_compile = not xla
         mock_load.return_value = mock_model
         model_path = tmp_path / "model.keras"
         model_path.touch()
 
         manager.load_model(model_path, "xla_model")
 
-        assert mock_model.jit_compile is False
+        assert mock_model.jit_compile is xla
 
     @patch("tensorflow.keras.models.load_model")
     def test_load_model_default_name(self, mock_load, manager, tmp_path):
