@@ -27,10 +27,10 @@ fallback; the image drops from 63 HIGH/CRITICAL findings to a handful. Decision:
 - [x] Tests: unit (device logic, detection script, compose files), image integration (device in
   `/health`, CPU override, bad setting, train and predict inside the image)
 - [x] Docs (`docs/GPU.md`), ADR 11, `.env.example`, mutation scope
-- [ ] Prove the GPU leg through Compose and `--gpus all`: needs `nvidia-container-toolkit` on the
-  host (not installed here). Proved so far by passing the devices and libraries by hand.
-- [ ] Scan the final image with Trivy and confirm the findings
-- [ ] Decide whether Image Scan (#154) becomes a required check
+- [x] Prove the GPU leg through Compose and `--gpus all`: `nvidia-container-toolkit` installed,
+  `tests/integration/test_gpu_compose.py` and `test_compute_device_image.py` pass on the RTX 2060
+- [x] Scan the final image with Trivy: 0 HIGH/CRITICAL findings
+- [x] Image Scan is a required check on `main`
 
 ## Open questions
 

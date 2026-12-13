@@ -11,13 +11,16 @@ from contextlib import AbstractContextManager
 import httpx
 import pytest
 
+# An uncached image build (1200 s budget in conftest.py) plus startup and the training run.
+_IMAGE_BUILD_AND_START_SECONDS = 1500
+
 # One xdist group keeps these on the worker that builds the session-scoped image.
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.slow,
     pytest.mark.serial,
     pytest.mark.xdist_group("live_api"),
-    pytest.mark.timeout(900),
+    pytest.mark.timeout(_IMAGE_BUILD_AND_START_SECONDS),
 ]
 
 _HEALTH_TIMEOUT_SECONDS = 10

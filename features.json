@@ -24,14 +24,15 @@
   {
     "id": "distroless-gpu",
     "title": "GPU training and prediction by default in a distroless image",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/distroless-gpu/plan.md",
     "tests": [
+      "apps/api/tests/integration/test_compute_device_image.py",
       "apps/api/tests/unit/test_compute_device.py",
-      "tests/unit/test_gpu_compose.py",
-      "apps/api/tests/integration/test_compute_device_image.py"
+      "tests/integration/test_gpu_compose.py",
+      "tests/unit/test_gpu_compose.py"
     ],
-    "notes": "Compose GPU leg needs nvidia-container-toolkit on the host."
+    "notes": ""
   },
   {
     "id": "fastapi-ui-enhancement",
