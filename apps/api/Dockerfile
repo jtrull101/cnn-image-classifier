@@ -32,6 +32,12 @@ COPY packages/ packages/
 COPY apps/api/ apps/api/
 RUN uv sync --locked --no-dev --no-cache
 
+# NCCL and NVSHMEM are for multi-GPU and multi-node training; nothing in the image loads them, and
+# together they are about 1.4 GB to pull and scan. The runtime stage copies the environment from
+# here, so deleting them in this stage keeps them out of the final image.
+RUN rm -rf /app/.venv/lib/python3.13/site-packages/nvidia/nccl \
+    /app/.venv/lib/python3.13/site-packages/nvidia/nvshmem
+
 # The runtime stage creates the data directory with the app user as its owner; copying one over an
 # existing directory would keep the old owner.
 RUN rm -rf apps/api/data

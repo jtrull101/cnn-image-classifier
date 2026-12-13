@@ -423,6 +423,17 @@
     "notes": "Required-check setting awaits the owner."
   },
   {
+    "id": "trim-cuda",
+    "title": "Leave NCCL and NVSHMEM out of the image",
+    "status": "done",
+    "plan": "plans/trim-cuda/plan.md",
+    "tests": [
+      "apps/api/tests/integration/test_image_contents.py",
+      "apps/api/tests/integration/test_compute_device_image.py"
+    ],
+    "notes": "cuda_nvcc kept on purpose"
+  },
+  {
     "id": "typed-training-metrics",
     "title": "Typed training metrics in the OpenAPI spec",
     "status": "done",
