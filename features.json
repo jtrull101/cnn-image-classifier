@@ -312,6 +312,14 @@
     "notes": ""
   },
   {
+    "id": "next-work",
+    "title": "Ordered backlog: image trim, CI cost, licences, Keras warning, branch cleanup, audit gaps",
+    "status": "in_progress",
+    "plan": "plans/next-work/plan.md",
+    "tests": [],
+    "notes": "Index only; each item gets its own entry when started"
+  },
+  {
     "id": "openapi-spec",
     "title": "Commit the OpenAPI spec for clients to generate SDKs from",
     "status": "done",
