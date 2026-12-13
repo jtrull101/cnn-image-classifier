@@ -44,3 +44,19 @@ memory growth for them.
 ## Image size
 
 The CUDA libraries add about 5 GB to the image, which is why it is far larger than a CPU-only one.
+
+## NVIDIA's libraries and their license
+
+The image contains NVIDIA's CUDA and cuDNN runtime libraries. They stay under NVIDIA's own license,
+the [CUDA Toolkit EULA](https://docs.nvidia.com/cuda/eula/index.html) and the cuDNN license, whose
+texts are in each package's `licenses` folder inside the image (`/app/site-packages/nvidia`). They
+are not covered by this project's license.
+
+- This project's source can be open source: it contains no NVIDIA code, and `pip` fetches the
+  libraries from PyPI under NVIDIA's terms.
+- The image holds only the files NVIDIA lists as redistributable, and `ptxas` is not one of them.
+  That is why training runs with XLA off. `test_image_contents.py` fails if the image gains any other
+  NVIDIA file.
+- Anyone who republishes the image must keep NVIDIA's libraries under NVIDIA's license, and may not
+  offer them under another one.
+

@@ -30,6 +30,7 @@ from fastapi import (
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from img_classifier_models import XLA_COMPILATION
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from img_classifier_api.auth import (
@@ -135,6 +136,8 @@ class ModelManager:
             load_path = tmp_path
         try:
             model = tf.keras.models.load_model(str(load_path))
+            # The file keeps the XLA setting it was compiled with; see XLA_COMPILATION.
+            model.jit_compile = XLA_COMPILATION
         finally:
             if tmp_dir:
                 shutil.rmtree(tmp_dir, ignore_errors=True)

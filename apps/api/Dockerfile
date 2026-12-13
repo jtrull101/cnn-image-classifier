@@ -32,11 +32,17 @@ COPY packages/ packages/
 COPY apps/api/ apps/api/
 RUN uv sync --locked --no-dev --no-cache
 
-# NCCL and NVSHMEM are for multi-GPU and multi-node training; nothing in the image loads them, and
-# together they are about 1.4 GB to pull and scan. The runtime stage copies the environment from
-# here, so deleting them in this stage keeps them out of the final image.
-RUN rm -rf /app/.venv/lib/python3.13/site-packages/nvidia/nccl \
-    /app/.venv/lib/python3.13/site-packages/nvidia/nvshmem
+# Ship only the NVIDIA files NVIDIA's licenses list as redistributable (Attachment A of the CUDA
+# EULA, and the cuDNN license), and none that nothing loads. Everything else in the wheels is for
+# internal use: ptxas (so XLA is off, see XLA_COMPILATION), the compiler library, CUPTI's helper
+# libraries, cuSOLVER's multi-GPU library, NCCL and NVSHMEM, the headers and static libraries.
+# libdevice.10.bc stays because TensorFlow's own GPU kernels load it. The runtime stage copies the
+# environment from here, so deleting in this stage keeps them out of the final image.
+RUN cd /app/.venv/lib/python3.13/site-packages/nvidia \
+    && rm -rf cuda_cupti cuda_cccl nccl nvshmem cuda_nvcc/bin cuda_nvcc/nvvm/lib64 \
+    && rm -f cusolver/lib/libcusolverMg.so.* cuda_nvrtc/lib/*.alt.* \
+    && find . -type d -name include -prune -exec rm -rf {} + \
+    && find . -name '*.a' -delete
 
 # The runtime stage creates the data directory with the app user as its owner; copying one over an
 # existing directory would keep the old owner.

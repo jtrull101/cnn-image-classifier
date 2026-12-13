@@ -10,6 +10,11 @@ from img_classifier_config import BaseConfig
 
 logger = logging.getLogger(__name__)
 
+# Keras turns XLA on by default for GPU training, and XLA's autotuner runs NVIDIA's `ptxas`. The
+# GPU image leaves `ptxas` out because NVIDIA's license does not list it as redistributable, so
+# every model is compiled, and every loaded model set, with XLA off.
+XLA_COMPILATION = False
+
 
 class OptimizerName(StrEnum):
     """Supported optimizer name strings."""
@@ -86,7 +91,9 @@ class BaseModel(ABC):
 
         if self.model is None:
             raise RuntimeError("Model must be built before compile")
-        self.model.compile(optimizer=optimizer_obj, loss=loss, metrics=metrics)
+        self.model.compile(
+            optimizer=optimizer_obj, loss=loss, metrics=metrics, jit_compile=XLA_COMPILATION
+        )
 
     def summary(self) -> str:
         """Print and return model summary as a string.
@@ -128,5 +135,7 @@ class BaseModel(ABC):
             Loaded Keras model
         """
         loaded_model = tf.keras.models.load_model(filepath)
+        # The file keeps the XLA setting it was compiled with.
+        loaded_model.jit_compile = XLA_COMPILATION
         self.model = loaded_model
         return loaded_model
