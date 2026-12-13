@@ -11,6 +11,16 @@
     "notes": ""
   },
   {
+    "id": "ci-one-uv-cache",
+    "title": "Restore uv dependencies once per CI job",
+    "status": "in_progress",
+    "plan": "plans/ci-one-uv-cache/plan.md",
+    "tests": [
+      "tests/unit/test_workflows.py::test_uv_dependencies_are_cached_once_per_job"
+    ],
+    "notes": "Done when the PR run's job times are compared"
+  },
+  {
     "id": "container-test-timeouts",
     "title": "Match container test timeouts to their fixtures' budgets",
     "status": "done",

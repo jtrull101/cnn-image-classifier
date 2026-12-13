@@ -44,6 +44,8 @@ jobs:
       uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
         version: "0.13.10"
+        # The cache step below holds ~/.cache/uv; a second copy only doubles the restore.
+        enable-cache: false
 
     - name: Set up Python ${{ matrix.python-version }}
       run: uv python install ${{ matrix.python-version }}
@@ -98,6 +100,8 @@ jobs:
       uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
         version: "0.13.10"
+        # The cache step below holds ~/.cache/uv; a second copy only doubles the restore.
+        enable-cache: false
 
     - name: Set up Python
       run: uv python install 3.13.18
@@ -349,6 +353,8 @@ jobs:
       uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
         version: "0.13.10"
+        # The cache step below holds ~/.cache/uv; a second copy only doubles the restore.
+        enable-cache: false
 
     - name: Set up Python
       run: uv python install 3.13.18
