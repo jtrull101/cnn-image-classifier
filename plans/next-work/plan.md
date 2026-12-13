@@ -16,7 +16,7 @@ Taken one at a time; each gets its own `features.json` entry and plan when it st
 
 ## Remote branch cleanup
 
-58 remote branches. Every one except `feat/dynamic-models` has a merged or closed PR:
+58 remote branches (not counting `docs/next-work`, this plan's own). Every one except `feat/dynamic-models` has a merged or closed PR:
 
 | Group | Count | Basis |
 |---|---|---|
