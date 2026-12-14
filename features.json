@@ -412,6 +412,17 @@
     "notes": "Tailwind CDN, Google Fonts and apt packages cannot be pinned yet."
   },
   {
+    "id": "problem-json-errors",
+    "title": "Send every API error as RFC 9457 problem+json",
+    "status": "in_progress",
+    "plan": "plans/problem-json-errors/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_problem.py",
+      "apps/api/tests/unit/test_openapi_spec.py"
+    ],
+    "notes": "Item 7 of next-work, 1 of 5"
+  },
+  {
     "id": "publish-commit-tags",
     "title": "Tag every published image with its commit",
     "status": "done",

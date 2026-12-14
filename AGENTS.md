@@ -61,6 +61,9 @@ staging. Python 3.12 to 3.13.
   or training jobs needs the creator role. `IMG_CLASSIFIER_AUTH_DISABLED=true` turns this off for
   development and tests. See `docs/SSO.md`.
 - `/health` needs no authentication.
+- Every error response is an RFC 9457 `application/problem+json` document (`problem.py`): `type`,
+  `title`, `status`, `detail` (a readable string), `instance`, plus `code` or `errors` when they apply.
+  Raise `HTTPException`, or `ProblemError` for a machine-readable `code`; never build error bodies by hand.
 - `/ws` is the WebSocket for real-time training progress. It needs the same token and closes the
   connection with code 1008 without it.
 - `GET /api/training/jobs/{job_id}/events` and `GET /api/datasets/download/{job_id}/events` stream a

@@ -45,6 +45,7 @@ from img_classifier_api.compute_device import (
     describe_compute_device,
 )
 from img_classifier_api.database import init_db
+from img_classifier_api.problem import install as install_problem_errors
 from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo, error_response
 from img_classifier_api.sse_openapi import install as install_sse_openapi
@@ -327,6 +328,7 @@ app = FastAPI(
 )
 
 install_sse_openapi(app)
+install_problem_errors(app)
 app.add_middleware(CSPMiddleware)
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 

@@ -137,11 +137,11 @@ def test_event_streams_describe_their_event_payload(path: str, payload: str) -> 
 @pytest.mark.parametrize(("path", "payload"), _EVENT_PATHS)
 @pytest.mark.parametrize("code", ["401", "404"])
 def test_event_streams_declare_their_error_responses(path: str, payload: str, code: str) -> None:
-    """The auth and unknown-job answers are in the spec as typed JSON bodies."""
+    """The auth and unknown-job answers are in the spec as typed problem documents."""
     response = app.openapi()["paths"][path]["get"]["responses"][code]
 
-    assert response["content"]["application/json"]["schema"] == {
-        "$ref": "#/components/schemas/ErrorDetail"
+    assert response["content"]["application/problem+json"]["schema"] == {
+        "$ref": "#/components/schemas/Problem"
     }
 
 

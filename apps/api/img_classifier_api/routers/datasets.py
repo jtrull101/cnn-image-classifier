@@ -30,12 +30,12 @@ from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.openbao import (
     KaggleCredentials,
     SecretStoreError,
-    SecretStoreErrorCode,
     fetch_kaggle_credentials,
 )
+from img_classifier_api.problem import ProblemError
 from img_classifier_api.safe_download import DownloadRefused, download, parse_download_url
 from img_classifier_api.safe_extract import ExtractionLimits, extract_zip
-from img_classifier_api.schemas import ErrorDetail, MessageResponse, error_response
+from img_classifier_api.schemas import MessageResponse, error_response
 from img_classifier_api.timestamps import UtcDatetime
 
 logger = logging.getLogger(__name__)
@@ -166,13 +166,6 @@ class KaggleDownloadRequest(BaseModel):
     extract: bool = Field(True, description="Extract the downloaded ZIP archive")
 
 
-class SecretStoreProblem(BaseModel):
-    """Body of a 503 when the Kaggle credentials cannot be read from OpenBao."""
-
-    code: SecretStoreErrorCode
-    message: str
-
-
 class DownloadJobResponse(BaseModel):
     """Response after queuing a download job."""
 
@@ -283,9 +276,7 @@ async def download_dataset_from_url(
 @router.post(
     "/datasets/download/kaggle",
     response_model=DownloadJobResponse,
-    responses={
-        503: {"model": SecretStoreProblem, "description": "OpenBao credentials unavailable"}
-    },
+    responses={503: error_response("OpenBao credentials unavailable; the `code` member says why")},
 )
 async def download_dataset_from_kaggle(
     request: KaggleDownloadRequest,
@@ -307,8 +298,7 @@ async def download_dataset_from_kaggle(
     try:
         credentials = await fetch_kaggle_credentials()
     except SecretStoreError as error:
-        problem = SecretStoreProblem(code=error.code, message=error.message)
-        raise HTTPException(503, detail=problem.model_dump(mode="json")) from None
+        raise ProblemError(503, error.message, code=error.code) from None
 
     job_id = str(uuid.uuid4())
     created_at = datetime.now(UTC)
@@ -334,7 +324,7 @@ async def download_dataset_from_kaggle(
 @router.get(
     "/datasets/download/{job_id}",
     response_model=DownloadStatusResponse,
-    responses={404: {"model": ErrorDetail, "description": "Unknown download job"}},
+    responses={404: error_response("Unknown download job")},
 )
 async def get_download_status(job_id: str) -> DownloadStatusResponse:
     """Get the status of a dataset download job."""
