@@ -73,7 +73,9 @@ _CONTAINER_PORT = 8000
 _IMAGE_BUILD_SECONDS = 1200
 _STARTUP_TIMEOUT = 150  # seconds — TF + Keras model load can take 30–90 s
 _HEALTH_REQUEST_TIMEOUT = 5  # seconds
-_STARTUP_MESSAGE = b"Application startup complete"  # uvicorn logs it once the lifespan finished
+# uvicorn logs "Application startup complete" while the lifespan runs, before it opens the socket, so
+# a request sent on that line can be reset. "Uvicorn running on" is logged once it is listening.
+_STARTUP_MESSAGE = b"Uvicorn running on"
 
 
 # ---------------------------------------------------------------------------
@@ -82,7 +84,7 @@ _STARTUP_MESSAGE = b"Application startup complete"  # uvicorn logs it once the l
 
 
 def _wait_for_startup(container: DockerContainer, timeout: float = _STARTUP_TIMEOUT) -> None:
-    """Block until the app logs that it finished starting, which includes loading the model.
+    """Block until the server logs that it is listening, which is after the model has loaded.
 
     This reads the container's log stream, so it wakes on the event itself instead of polling.
     A timer closes the stream at the deadline, and a container that exits ends it at once.

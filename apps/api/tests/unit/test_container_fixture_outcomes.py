@@ -83,7 +83,8 @@ def test_unhealthy_container_fails_and_is_stopped(monkeypatch: pytest.MonkeyPatc
     container.stop.assert_called_once()
 
 
-_STARTED = b"INFO:     Application startup complete.\n"
+_LIFESPAN_DONE = b"INFO:     Application startup complete.\n"
+_STARTED = b"INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)\n"
 _DEADLINE_SECONDS = 0.05
 
 
@@ -119,12 +120,20 @@ def _container_logging(chunks: list[bytes], stays_open: bool) -> tuple[MagicMock
     ids=["own-chunk", "split-across-chunks"],
 )
 def test_startup_is_detected_from_the_log_stream(chunks: list[bytes]) -> None:
-    """The wait ends on the application's startup message, however Docker chunks the log."""
+    """The wait ends once the server is listening, however Docker chunks the log."""
     container, stream = _container_logging(chunks, stays_open=True)
 
     runpy.run_path(str(_CONFTEST))["_wait_for_startup"](container)
 
     assert stream.closed.is_set()
+
+
+def test_finished_lifespan_alone_is_not_ready() -> None:
+    """uvicorn logs the lifespan as done before it opens the socket, so a request then is reset."""
+    container, _ = _container_logging([_LIFESPAN_DONE], stays_open=True)
+
+    with pytest.raises(RuntimeError, match="did not finish starting"):
+        runpy.run_path(str(_CONFTEST))["_wait_for_startup"](container, _DEADLINE_SECONDS)
 
 
 def test_the_http_response_behind_the_stream_is_closed() -> None:
