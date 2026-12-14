@@ -56,6 +56,14 @@
     "notes": ""
   },
   {
+    "id": "dynamic-models",
+    "title": "Dynamic model generation: pretrained backbones and hardware-aware sizing",
+    "status": "planned",
+    "plan": "plans/dynamic-models/plan.md",
+    "tests": [],
+    "notes": "Unmerged work kept on branch feat/dynamic-models; scope to confirm with the owner"
+  },
+  {
     "id": "fastapi-ui-enhancement",
     "title": "Full-featured web UI for the classifier API",
     "status": "planned",
@@ -340,6 +348,16 @@
     "tests": [
       "apps/api/tests/integration/test_live_api.py::TestWebSocket",
       "tests/integration/test_training_history_plot.py"
+    ],
+    "notes": ""
+  },
+  {
+    "id": "mit-license",
+    "title": "Add the MIT LICENSE file",
+    "status": "done",
+    "plan": "plans/mit-license/plan.md",
+    "tests": [
+      "tests/unit/test_license.py"
     ],
     "notes": ""
   },
