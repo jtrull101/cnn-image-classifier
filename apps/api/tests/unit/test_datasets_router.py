@@ -206,10 +206,8 @@ class TestDownloadDatasetFromKaggle:
         failing = AsyncMock(side_effect=SecretStoreError(code, "fix it"))
         with patch("img_classifier_api.routers.datasets.fetch_kaggle_credentials", new=failing):
             response = client.post("/api/datasets/download/kaggle", json={"dataset": "o/d"})
-        assert (response.status_code, response.json()["detail"]) == (
-            503,
-            {"code": code.value, "message": "fix it"},
-        )
+        body = response.json()
+        assert (response.status_code, body["code"], body["detail"]) == (503, code.value, "fix it")
         assert not any(
             job["message"] == "Kaggle download queued"
             for job in datasets_module.download_jobs.values()

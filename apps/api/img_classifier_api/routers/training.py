@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from img_classifier_api.dataset_paths import confine, datasets_dir
 from img_classifier_api.job_events import JobEventHub, stream_job_events
-from img_classifier_api.schemas import ErrorDetail, MessageResponse, error_response
+from img_classifier_api.schemas import MessageResponse, error_response
 from img_classifier_api.timestamps import UtcDatetime
 
 logger = logging.getLogger(__name__)
@@ -345,7 +345,7 @@ async def start_training_job(
 @router.get(
     "/training/status/{job_id}",
     response_model=TrainingStatusResponse,
-    responses={404: {"model": ErrorDetail, "description": "Unknown training job"}},
+    responses={404: error_response("Unknown training job")},
 )
 async def get_training_status(job_id: str) -> TrainingStatusResponse:
     """
@@ -427,7 +427,7 @@ async def stream_training_events(
 @router.delete(
     "/training/jobs/{job_id}",
     response_model=MessageResponse,
-    responses={404: {"model": ErrorDetail, "description": "Unknown training job"}},
+    responses={404: error_response("Unknown training job")},
 )
 async def cancel_training_job(job_id: str) -> MessageResponse:
     """

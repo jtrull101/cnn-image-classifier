@@ -32,8 +32,9 @@ path "secret/data/img-classifier/kaggle" { capabilities = ["read"] }
 
 ## Errors
 
-The lookup runs when the request arrives. Failure answers `503` with
-`{"code": ..., "message": ...}` and creates no job. Messages never contain a secret.
+The lookup runs when the request arrives. Failure answers `503` as a
+[problem document](adr/0014-send-errors-as-problem-json.md) whose `code` member is one of the values
+below and whose `detail` says what to fix, and creates no job. Messages never contain a secret.
 
 | `code` | Fix |
 |---|---|
