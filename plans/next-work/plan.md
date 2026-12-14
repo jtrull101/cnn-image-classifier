@@ -5,11 +5,11 @@ Taken one at a time; each gets its own `features.json` entry and plan when it st
 - [x] 1. Health Scan AI PR #69: show the Playwright E2E failure is pre-existing (rerun on their `main`)
 - [x] 2. Trim unused CUDA libraries (`nvshmem`, `nvcc`) from the image, about 1 GB; re-prove GPU training and prediction
 - [x] 3. Cut CI cost: every `uv sync` pulls about 5 GB of CUDA wheels
-- [ ] 4. Licence check in CI (open: `text-unidecode`, `namex`, free-text licences)
-- [ ] 5. Keras warning: `pyproject.toml` `filterwarnings` still ignores "`__array__` implementation doesn't
+- [x] 4. Licence check in CI (#166): `text-unidecode`, `namex`, `wrapt` and the NVIDIA packages are allowed by name
+- [x] 5. Keras warning (#167: Keras 3.16.0 no longer raises it, filter removed): `pyproject.toml` `filterwarnings` still ignores "`__array__` implementation doesn't
   accept a copy keyword" from `keras.src.backend`. That is a suppression, so remove it by fixing the
   cause (a Keras or NumPy release that accepts `copy`, or stop calling the code path), not by keeping it.
-- [ ] 6. Remote branch cleanup, needs approval before any delete (see below)
+- [x] 6. Remote branch cleanup: 57 branches deleted with approval on 2026-12-14; `feat/dynamic-models` kept for the owner to decide
 - [ ] 7. Audit gaps, one PR each: structured logs with trace IDs, problem+json errors, typed job stores
   (no `dict[str, Any]`), `/v1` versioning with cursor pagination, SDK generation with `oasdiff`,
   pre-commit hooks
@@ -27,3 +27,7 @@ Taken one at a time; each gets its own `features.json` entry and plan when it st
 | `feat/dynamic-models` | 1 | **No PR, last commit 2026-06-06: inspect before anything else** |
 
 Deleting branches is outward-facing: list them to the user and delete only what they approve.
+
+Done 2026-12-14: the 57 branches with merged or closed PRs were deleted with the owner's approval.
+`feat/dynamic-models` remains: three commits (CUDA support, `ty` adoption with quality gates, contributor
+guidelines) from 2026-05-31 and 2026-06-06 that were never merged, and `main` has no `ty` setup.
