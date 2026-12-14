@@ -45,6 +45,7 @@ from img_classifier_api.compute_device import (
     describe_compute_device,
 )
 from img_classifier_api.database import init_db
+from img_classifier_api.logging_setup import TraceMiddleware, configure_logging
 from img_classifier_api.problem import install as install_problem_errors
 from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo, error_response
@@ -53,6 +54,8 @@ from img_classifier_api.upload_limit import max_upload_bytes
 from img_classifier_api.websocket_manager import manager as ws_manager
 
 logger = logging.getLogger(__name__)
+# At import, so uvicorn's own startup lines (written after it loads the app) are JSON too.
+configure_logging()
 
 # Setup templates and static files
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -303,10 +306,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     max_upload_bytes(os.environ)  # fail fast on a bad setting, not on the first upload
     if load_oidc_settings(os.environ) is None:
         logger.warning("Authentication is disabled; do not expose this server")
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
     # Before any model is loaded: TensorFlow cannot change its devices once it has run something.
     device = configure_compute_device(os.environ, RealTensorFlowDevices())
     logger.info("Compute device: %s (%d GPU)", device.kind.value, device.gpu_count)
@@ -330,6 +329,7 @@ app = FastAPI(
 install_sse_openapi(app)
 install_problem_errors(app)
 app.add_middleware(CSPMiddleware)
+app.add_middleware(TraceMiddleware)
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 app.state.model_manager = model_manager

@@ -505,6 +505,17 @@
     "notes": "Required-check setting awaits the owner."
   },
   {
+    "id": "structured-logs",
+    "title": "Write JSON logs with a trace id on every line",
+    "status": "in_progress",
+    "plan": "plans/structured-logs/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_structured_logging.py",
+      "apps/api/tests/integration/test_json_logs_image.py"
+    ],
+    "notes": "Item 7 of next-work, 3 of 5; OpenTelemetry is a later step"
+  },
+  {
     "id": "trim-cuda",
     "title": "Leave NCCL and NVSHMEM out of the image",
     "status": "done",
@@ -518,14 +529,14 @@
   {
     "id": "typed-job-stores",
     "title": "Keep training and download jobs in a typed store",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/typed-job-stores/plan.md",
     "tests": [
       "apps/api/tests/unit/test_job_store.py",
       "apps/api/tests/unit/test_training_router.py",
       "apps/api/tests/unit/test_datasets_router.py"
     ],
-    "notes": "Item 7 of next-work, 2 of 5"
+    "notes": "Item 7 of next-work, 2 of 5 (#172)"
   },
   {
     "id": "typed-training-metrics",

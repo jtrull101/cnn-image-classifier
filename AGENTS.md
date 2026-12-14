@@ -64,6 +64,8 @@ staging. Python 3.12 to 3.13.
 - Every error response is an RFC 9457 `application/problem+json` document (`problem.py`): `type`,
   `title`, `status`, `detail` (a readable string), `instance`, plus `code` or `errors` when they apply.
   Raise `HTTPException`, or `ProblemError` for a machine-readable `code`; never build error bodies by hand.
+- Logs are JSON, one object per line, with a `trace_id` (`logging_setup.py`). A valid `traceparent` header
+  sets it; the response returns it as `X-Trace-Id`. Never log query strings, headers or secrets.
 - `/ws` is the WebSocket for real-time training progress. It needs the same token and closes the
   connection with code 1008 without it.
 - `GET /api/training/jobs/{job_id}/events` and `GET /api/datasets/download/{job_id}/events` stream a

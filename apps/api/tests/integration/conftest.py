@@ -72,6 +72,7 @@ _CONTAINER_PORT = 8000
 # A build with nothing cached took 622 s: the CUDA libraries are about 5 GB to download and copy.
 _IMAGE_BUILD_SECONDS = 1200
 _STARTUP_TIMEOUT = 150  # seconds — TF + Keras model load can take 30–90 s
+_LOG_TIMEOUT = 30  # seconds — a line written just after a response
 _HEALTH_REQUEST_TIMEOUT = 5  # seconds
 # uvicorn logs "Application startup complete" while the lifespan runs, before it opens the socket, so
 # a request sent on that line can be reset. "Uvicorn running on" is logged once it is listening.
@@ -83,8 +84,8 @@ _STARTUP_MESSAGE = b"Uvicorn running on"
 # ---------------------------------------------------------------------------
 
 
-def _wait_for_startup(container: DockerContainer, timeout: float = _STARTUP_TIMEOUT) -> None:
-    """Block until the server logs that it is listening, which is after the model has loaded.
+def _wait_for_log(container: DockerContainer, marker: bytes, timeout: float, what: str) -> None:
+    """Block until the container logs ``marker``, and fail at the deadline or if it exits first.
 
     This reads the container's log stream, so it wakes on the event itself instead of polling.
     A timer closes the stream at the deadline, and a container that exits ends it at once.
@@ -102,10 +103,10 @@ def _wait_for_startup(container: DockerContainer, timeout: float = _STARTUP_TIME
     try:
         for chunk in stream:
             seen += chunk
-            if _STARTUP_MESSAGE in seen:
+            if marker in seen:
                 return
             # Keep only what a message split across two chunks could still need.
-            seen = seen[-len(_STARTUP_MESSAGE) :]
+            seen = seen[-len(marker) :]
     finally:
         deadline.cancel()
         stream.close()
@@ -114,8 +115,13 @@ def _wait_for_startup(container: DockerContainer, timeout: float = _STARTUP_TIME
         # stubs do not declare the attribute.
         vars(stream)["_response"].close()
     if expired.is_set():
-        raise RuntimeError(f"Container did not finish starting within {timeout}s")
-    raise RuntimeError("Container exited before it finished starting")
+        raise RuntimeError(f"Container did not {what} within {timeout}s")
+    raise RuntimeError(f"Container exited before it could {what}")
+
+
+def _wait_for_startup(container: DockerContainer, timeout: float = _STARTUP_TIMEOUT) -> None:
+    """Block until the server logs that it is listening, which is after the model has loaded."""
+    _wait_for_log(container, _STARTUP_MESSAGE, timeout, "finish starting")
 
 
 def _assert_healthy(base_url: str) -> None:
@@ -205,17 +211,17 @@ def host_has_gpu() -> bool:
 
 
 @pytest.fixture(scope="session")
-def start_api(
+def run_api(
     built_image: str, host_has_gpu: bool
-) -> Callable[[Mapping[str, str]], AbstractContextManager[str]]:
-    """A factory that runs the image with the given environment and yields its base URL.
+) -> Callable[[Mapping[str, str]], AbstractContextManager[DockerContainer]]:
+    """A factory that runs the image with the given environment and yields the started container.
 
     The GPU is requested whenever the host has one, so the image itself must choose between it
     and the CPU.
     """
 
     @contextmanager
-    def start(environment: Mapping[str, str]) -> Generator[str]:
+    def run(environment: Mapping[str, str]) -> Generator[DockerContainer]:
         container = DockerContainer(built_image).with_exposed_ports(_CONTAINER_PORT)
         container = container.with_env("IMG_CLASSIFIER_AUTH_DISABLED", "true")
         for name, value in environment.items():
@@ -227,10 +233,34 @@ def start_api(
         container.start()
         try:
             _wait_for_startup(container)
-            host = container.get_container_host_ip()
-            yield f"http://{host}:{container.get_exposed_port(_CONTAINER_PORT)}"
+            yield container
         finally:
             container.stop()
+
+    return run
+
+
+@pytest.fixture(scope="session")
+def wait_for_log() -> Callable[[DockerContainer, bytes], None]:
+    """Block until the container logs the given bytes; some lines are written after a response."""
+
+    def wait(container: DockerContainer, marker: bytes) -> None:
+        _wait_for_log(container, marker, _LOG_TIMEOUT, "log the expected line")
+
+    return wait
+
+
+@pytest.fixture(scope="session")
+def start_api(
+    run_api: Callable[[Mapping[str, str]], AbstractContextManager[DockerContainer]],
+) -> Callable[[Mapping[str, str]], AbstractContextManager[str]]:
+    """A factory that runs the image with the given environment and yields its base URL."""
+
+    @contextmanager
+    def start(environment: Mapping[str, str]) -> Generator[str]:
+        with run_api(environment) as container:
+            host = container.get_container_host_ip()
+            yield f"http://{host}:{container.get_exposed_port(_CONTAINER_PORT)}"
 
     return start
 
