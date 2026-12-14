@@ -116,6 +116,7 @@ class TestTrainer:
         self.mock_config.validation_split = 0.2
         self.mock_config.data_percent = 1.0
         self.mock_config.use_early_stopping = True
+        self.mock_config.early_stopping_patience = 5
         self.mock_config.use_model_checkpoint = True
         self.mock_config.use_accuracy_threshold_stopping = True
         self.mock_config.project_name = "test_project"

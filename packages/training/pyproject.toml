@@ -12,7 +12,7 @@ dependencies = [
     "img-classifier-data",
     "img-classifier-models",
     "tensorflow==2.22.0",
-    "keras==3.15.0",
+    "keras==3.16.0",
     "matplotlib==3.11.2",
     "pandas==3.1.1",
     "seaborn==0.13.2",

@@ -13,7 +13,7 @@ open source. Backlog item 4 of `plans/next-work/plan.md`.
 - [x] Removal tried for `text-unidecode`, `namex`, `wrapt`: none removable (pytest-playwright,
   Keras, TensorFlow need them), so they are allowed by name with reasons
 - [x] Docs
-- [ ] `make check`, CI green
+- [x] `make check`, CI green
 
 ## Decisions
 
