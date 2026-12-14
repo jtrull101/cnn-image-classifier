@@ -263,3 +263,15 @@ The compose services run with a read-only root filesystem, all capabilities drop
 nginx's entrypoint starts as root to bind ports 80 and 443 and change user, and reads the private
 key through `DAC_READ_SEARCH`, so the key can stay mode 600. Data that earlier versions kept inside
 the API container is now on the volumes; it was lost whenever the container was recreated.
+
+## Dependency licences
+
+`make licenses` (part of `make security`, so the Security Scan job) fails when a locked dependency's
+licence is not on the allowlist in `scripts/check_licences.py`: MIT, BSD, Apache-2.0, ISC, MPL-2.0,
+PSF, Zlib, Unlicense and similar. Licences come from PyPI's metadata for each pinned version.
+Dual-licensed packages pass if any option is allowed.
+
+A package that cannot pass is named in `ALLOWED_BY_NAME` with the reason someone reviewed it:
+NVIDIA's CUDA runtime (see [ADR 12](adr/0012-ship-only-the-cuda-files-nvidia-lists-and-train-without-xla.md)),
+`text-unidecode` (Artistic or GPL, tests only), `namex` and `wrapt` (empty or prose metadata). A named
+package that starts passing on its own fails the check, so the list only shrinks.

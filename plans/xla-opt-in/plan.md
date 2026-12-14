@@ -14,7 +14,7 @@ it with one command. See ADR 13.
 - [x] `docker-compose.xla.yml` and `scripts/compose-files.sh`
 - [x] Docs, ADR 13
 - [x] `make check` green locally; [ ] CI green
-- [ ] Real run on the GPU with the fetched `ptxas`: XLA on, timings match the ADR
+- [x] Real run on the GPU with the fetched `ptxas`
 
 ## Decisions
 

@@ -27,3 +27,6 @@ uvx --from "$PIP_AUDIT" pip-audit --requirement "$requirements" --require-hashes
 
 echo "== Code (semgrep)"
 uvx --from "$SEMGREP" semgrep scan --config p/python --config p/security-audit --metrics=off --error --quiet .
+
+echo "== Licences"
+bash scripts/licences.sh
