@@ -14,19 +14,19 @@ import re
 import shutil
 import uuid
 import zipfile
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.sse import EventSourceResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from img_classifier_api.dataset_paths import confine
 from img_classifier_api.dataset_paths import datasets_dir as _datasets_dir
 from img_classifier_api.job_events import JobEventHub, stream_job_events
+from img_classifier_api.job_store import JobStore
 from img_classifier_api.openbao import (
     KaggleCredentials,
     SecretStoreError,
@@ -45,9 +45,6 @@ _KAGGLE_DATASET = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 _DOWNLOAD_FAILED = "Download failed"
 
 router = APIRouter()
-
-# In-memory storage for download jobs (lost on server restart, same pattern as training jobs)
-download_jobs: dict[str, dict[str, Any]] = {}
 
 
 class DownloadJobStatus(StrEnum):
@@ -178,6 +175,9 @@ class DownloadJobResponse(BaseModel):
 class DownloadStatusResponse(BaseModel):
     """Full status of a download job."""
 
+    # Frozen: the job store holds one record per job and replaces it on every change.
+    model_config = ConfigDict(frozen=True)
+
     job_id: str
     status: DownloadJobStatus
     message: str | None
@@ -188,31 +188,20 @@ class DownloadStatusResponse(BaseModel):
     completed_at: UtcDatetime | None
 
 
+# In-memory storage for download jobs (lost on server restart, same pattern as training jobs).
+download_jobs: JobStore[DownloadStatusResponse] = JobStore()
+
 # Open event streams, woken whenever a download job's status changes.
 download_events: JobEventHub[DownloadStatusResponse] = JobEventHub()
 
 _TERMINAL_STATUSES = frozenset({DownloadJobStatus.COMPLETED, DownloadJobStatus.FAILED})
 
 
-def _status_response(job: Mapping[str, Any]) -> DownloadStatusResponse:
-    """Build the public status of a stored download job."""
-    return DownloadStatusResponse(
-        job_id=job["job_id"],
-        status=job["status"],
-        message=job["message"],
-        dataset_name=job["dataset_name"],
-        dataset_path=job["dataset_path"],
-        error=job["error"],
-        created_at=job["created_at"],
-        completed_at=job["completed_at"],
-    )
-
-
 def publish_download_status(job_id: str) -> None:
     """Send the job's current status to every open event stream; a removed job sends nothing."""
     job = download_jobs.get(job_id)
     if job is not None:
-        download_events.publish(job_id, _status_response(job))
+        download_events.publish(job_id, job)
 
 
 # ---------------------------------------------------------------------------
@@ -254,16 +243,19 @@ async def download_dataset_from_url(
 
     job_id = str(uuid.uuid4())
     created_at = datetime.now(UTC)
-    download_jobs[job_id] = {
-        "job_id": job_id,
-        "status": DownloadJobStatus.QUEUED,
-        "message": "Download queued",
-        "dataset_name": None,
-        "dataset_path": None,
-        "error": None,
-        "created_at": created_at,
-        "completed_at": None,
-    }
+    download_jobs.add(
+        job_id,
+        DownloadStatusResponse(
+            job_id=job_id,
+            status=DownloadJobStatus.QUEUED,
+            message="Download queued",
+            dataset_name=None,
+            dataset_path=None,
+            error=None,
+            created_at=created_at,
+            completed_at=None,
+        ),
+    )
     background_tasks.add_task(_run_url_download, job_id, request)
     return DownloadJobResponse(
         job_id=job_id,
@@ -302,16 +294,19 @@ async def download_dataset_from_kaggle(
 
     job_id = str(uuid.uuid4())
     created_at = datetime.now(UTC)
-    download_jobs[job_id] = {
-        "job_id": job_id,
-        "status": DownloadJobStatus.QUEUED,
-        "message": "Kaggle download queued",
-        "dataset_name": None,
-        "dataset_path": None,
-        "error": None,
-        "created_at": created_at,
-        "completed_at": None,
-    }
+    download_jobs.add(
+        job_id,
+        DownloadStatusResponse(
+            job_id=job_id,
+            status=DownloadJobStatus.QUEUED,
+            message="Kaggle download queued",
+            dataset_name=None,
+            dataset_path=None,
+            error=None,
+            created_at=created_at,
+            completed_at=None,
+        ),
+    )
     background_tasks.add_task(_run_kaggle_download, job_id, request, credentials)
     return DownloadJobResponse(
         job_id=job_id,
@@ -328,10 +323,11 @@ async def download_dataset_from_kaggle(
 )
 async def get_download_status(job_id: str) -> DownloadStatusResponse:
     """Get the status of a dataset download job."""
-    if job_id not in download_jobs:
+    job = download_jobs.get(job_id)
+    if job is None:
         raise HTTPException(404, f"Download job not found: {job_id}")
 
-    return _status_response(download_jobs[job_id])
+    return job
 
 
 def _require_download_job(job_id: str) -> str:
@@ -360,8 +356,7 @@ async def stream_download_events(
     """
 
     def snapshot() -> DownloadStatusResponse | None:
-        job = download_jobs.get(job_id)
-        return None if job is None else _status_response(job)
+        return download_jobs.get(job_id)
 
     def is_terminal(event: DownloadStatusResponse) -> bool:
         return event.status in _TERMINAL_STATUSES
@@ -393,8 +388,7 @@ async def delete_dataset(dataset_name: str) -> MessageResponse:
 async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
     """Background task: download a dataset from an arbitrary URL."""
     try:
-        download_jobs[job_id]["status"] = DownloadJobStatus.RUNNING
-        download_jobs[job_id]["message"] = "Downloading…"
+        download_jobs.update(job_id, status=DownloadJobStatus.RUNNING, message="Downloading…")
         publish_download_status(job_id)
 
         datasets_dir = _datasets_dir()
@@ -417,26 +411,24 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
         else:
             final_path = download_path
 
-        download_jobs[job_id].update(
-            {
-                "status": DownloadJobStatus.COMPLETED,
-                "message": "Download completed successfully",
-                "dataset_name": dataset_name,
-                "dataset_path": str(final_path),
-                "completed_at": datetime.now(UTC),
-            }
+        download_jobs.update(
+            job_id,
+            status=DownloadJobStatus.COMPLETED,
+            message="Download completed successfully",
+            dataset_name=dataset_name,
+            dataset_path=str(final_path),
+            completed_at=datetime.now(UTC),
         )
         publish_download_status(job_id)
 
     except Exception as exc:
         logger.exception("URL download job %s failed", job_id)
-        download_jobs[job_id].update(
-            {
-                "status": DownloadJobStatus.FAILED,
-                "message": None,
-                "error": _failure_message(exc),
-                "completed_at": datetime.now(UTC),
-            }
+        download_jobs.update(
+            job_id,
+            status=DownloadJobStatus.FAILED,
+            message=None,
+            error=_failure_message(exc),
+            completed_at=datetime.now(UTC),
         )
         publish_download_status(job_id)
 
@@ -446,8 +438,9 @@ async def _run_kaggle_download(
 ) -> None:
     """Background task: download a dataset from Kaggle."""
     try:
-        download_jobs[job_id]["status"] = DownloadJobStatus.RUNNING
-        download_jobs[job_id]["message"] = "Downloading from Kaggle…"
+        download_jobs.update(
+            job_id, status=DownloadJobStatus.RUNNING, message="Downloading from Kaggle…"
+        )
         publish_download_status(job_id)
 
         datasets_dir = _datasets_dir()
@@ -473,25 +466,23 @@ async def _run_kaggle_download(
         else:
             final_path = download_path
 
-        download_jobs[job_id].update(
-            {
-                "status": DownloadJobStatus.COMPLETED,
-                "message": "Kaggle download completed successfully",
-                "dataset_name": dataset_name,
-                "dataset_path": str(final_path),
-                "completed_at": datetime.now(UTC),
-            }
+        download_jobs.update(
+            job_id,
+            status=DownloadJobStatus.COMPLETED,
+            message="Kaggle download completed successfully",
+            dataset_name=dataset_name,
+            dataset_path=str(final_path),
+            completed_at=datetime.now(UTC),
         )
         publish_download_status(job_id)
 
     except Exception as exc:
         logger.exception("Kaggle download job %s failed", job_id)
-        download_jobs[job_id].update(
-            {
-                "status": DownloadJobStatus.FAILED,
-                "message": None,
-                "error": _failure_message(exc),
-                "completed_at": datetime.now(UTC),
-            }
+        download_jobs.update(
+            job_id,
+            status=DownloadJobStatus.FAILED,
+            message=None,
+            error=_failure_message(exc),
+            completed_at=datetime.now(UTC),
         )
         publish_download_status(job_id)

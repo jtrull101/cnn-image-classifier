@@ -414,13 +414,13 @@
   {
     "id": "problem-json-errors",
     "title": "Send every API error as RFC 9457 problem+json",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/problem-json-errors/plan.md",
     "tests": [
       "apps/api/tests/unit/test_problem.py",
       "apps/api/tests/unit/test_openapi_spec.py"
     ],
-    "notes": "Item 7 of next-work, 1 of 5"
+    "notes": "Item 7 of next-work, 1 of 5 (#170)"
   },
   {
     "id": "publish-commit-tags",
@@ -514,6 +514,18 @@
       "apps/api/tests/integration/test_compute_device_image.py"
     ],
     "notes": "cuda_nvcc kept on purpose"
+  },
+  {
+    "id": "typed-job-stores",
+    "title": "Keep training and download jobs in a typed store",
+    "status": "in_progress",
+    "plan": "plans/typed-job-stores/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_job_store.py",
+      "apps/api/tests/unit/test_training_router.py",
+      "apps/api/tests/unit/test_datasets_router.py"
+    ],
+    "notes": "Item 7 of next-work, 2 of 5"
   },
   {
     "id": "typed-training-metrics",

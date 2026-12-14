@@ -103,13 +103,18 @@ def test_a_history_sync_failure_hides_the_database_error(client: TestClient) -> 
 
 async def test_a_training_job_failure_hides_its_cause(tmp_path: Path) -> None:
     """The job's status is public; its cause is in the log."""
-    training_module.training_jobs["leak"] = {
-        **_job("leak"),
-        "current_epoch": None,
-        "total_epochs": 5,
-        "current_metrics": None,
-        "final_results": None,
-    }
+    training_module.training_jobs.add(
+        "leak",
+        training_module.TrainingStatusResponse.model_validate(
+            {
+                **_job("leak"),
+                "current_epoch": None,
+                "total_epochs": 5,
+                "current_metrics": None,
+                "final_results": None,
+            }
+        ),
+    )
 
     with patch("img_classifier_api.routers.training.DatasetDetector") as detector:
         detector.return_value.detect.side_effect = OSError(_SECRET)
@@ -117,7 +122,7 @@ async def test_a_training_job_failure_hides_its_cause(tmp_path: Path) -> None:
             "leak", TrainingJobRequest(dataset_path=str(tmp_path), project_name="p")
         )
 
-    assert training_module.training_jobs["leak"]["error"] == "Training failed"
+    assert training_module.training_jobs.get("leak").error == "Training failed"
 
 
 @pytest.mark.parametrize(
@@ -135,7 +140,9 @@ async def test_a_download_failure_shows_only_deliberate_messages(
     tmp_path: Path, cause: Exception, message: str
 ) -> None:
     """Refusals are written for the client; anything else is not."""
-    datasets_module.download_jobs["leak"] = _job("leak")
+    datasets_module.download_jobs.add(
+        "leak", datasets_module.DownloadStatusResponse.model_validate(_job("leak"))
+    )
 
     with (
         patch("img_classifier_api.routers.datasets._datasets_dir", return_value=tmp_path),
@@ -145,4 +152,4 @@ async def test_a_download_failure_shows_only_deliberate_messages(
             "leak", DownloadUrlRequest(url="https://example.com/d.zip")
         )
 
-    assert datasets_module.download_jobs["leak"]["error"] == message
+    assert datasets_module.download_jobs.get("leak").error == message
