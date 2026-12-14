@@ -20,7 +20,7 @@ dependencies = [
     "jinja2==3.1.6",
     "aiofiles==25.1.0",
     "tensorflow[and-cuda]==2.22.0",
-    "keras==3.15.0",
+    "keras==3.16.0",
     "numpy==2.4.6",
     "opencv-python==5.1.0.95",
     "pillow==13.0.0",

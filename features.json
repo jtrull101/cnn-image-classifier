@@ -288,6 +288,17 @@
     "notes": ""
   },
   {
+    "id": "keras-array-warning",
+    "title": "Remove the Keras __array__ warning filter",
+    "status": "in_progress",
+    "plan": "plans/keras-array-warning/plan.md",
+    "tests": [
+      "packages/models/tests/unit/test_models.py",
+      "packages/training/tests/unit/test_training.py::TestTrainer::test_get_callbacks_returns_list"
+    ],
+    "notes": ""
+  },
+  {
     "id": "keycloak-jwt",
     "title": "Replace the API key with Keycloak tokens",
     "status": "blocked",
@@ -313,7 +324,7 @@
   {
     "id": "licence-check",
     "title": "Fail CI on disallowed dependency licences",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/licence-check/plan.md",
     "tests": [
       "tests/unit/test_check_licences.py",

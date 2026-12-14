@@ -112,11 +112,8 @@ markers = [
 ]
 
 # Any warning fails the test that raised it; fix the cause rather than adding a filter.
-# The one exception is raised inside Keras whenever a model is saved, and still occurs with
-# TensorFlow 2.22.0 and Keras 3.15.0. Remove it once upstream passes `copy` through __array__.
 filterwarnings = [
     "error",
-    "ignore:__array__ implementation doesn't accept a copy keyword:DeprecationWarning:keras.src.backend",
 ]
 
 log_cli = true

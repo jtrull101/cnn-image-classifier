@@ -884,7 +884,7 @@ requires-dist = [
     { name = "img-classifier-training", editable = "packages/training" },
     { name = "img-classifier-utils", editable = "packages/utils" },
     { name = "jinja2", specifier = "==3.1.6" },
-    { name = "keras", specifier = "==3.15.0" },
+    { name = "keras", specifier = "==3.16.0" },
     { name = "numpy", specifier = "==2.4.6" },
     { name = "opencv-python", specifier = "==5.1.0.95" },
     { name = "pillow", specifier = "==13.0.0" },
@@ -973,7 +973,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "img-classifier-config", editable = "packages/config" },
-    { name = "keras", specifier = "==3.15.0" },
+    { name = "keras", specifier = "==3.16.0" },
     { name = "numpy", specifier = "==2.4.6" },
     { name = "tensorflow", specifier = "==2.22.0" },
 ]
@@ -999,7 +999,7 @@ requires-dist = [
     { name = "img-classifier-config", editable = "packages/config" },
     { name = "img-classifier-data", editable = "packages/data" },
     { name = "img-classifier-models", editable = "packages/models" },
-    { name = "keras", specifier = "==3.15.0" },
+    { name = "keras", specifier = "==3.16.0" },
     { name = "matplotlib", specifier = "==3.11.2" },
     { name = "optuna", specifier = "==5.1.0" },
     { name = "pandas", specifier = "==3.1.1" },
@@ -1096,7 +1096,7 @@ wheels = [
 
 [[package]]
 name = "keras"
-version = "3.15.0"
+version = "3.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "absl-py" },
@@ -1108,9 +1108,9 @@ dependencies = [
     { name = "packaging" },
     { name = "rich" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/02/0a/c2524cda024e5b24038726de899c4b0ae2603dd0324a30cbc129d6b6314e/keras-3.15.0.tar.gz", hash = "sha256:0123749ac2a704d63f691994b18e432e006cb8ae910cc0ea7035d777aed9c00d", size = 1326815, upload-time = "2026-06-24T23:17:12.332Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/92/0e/e594a5e78420737c7b46e9ba18de518652b0247b26e2b41eadedab889560/keras-3.16.0.tar.gz", hash = "sha256:508d8d8ac8a98f5929b7dcca6612337605e04a81e51ded3418ae19e463ab02c0", size = 1345002, upload-time = "2026-12-03T21:45:45.436Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d4/16/d506c09bbff25927a65d13c542cb4eedc2d573e304f38b6ac3f49ed6be9b/keras-3.15.0-py3-none-any.whl", hash = "sha256:9bbd7df12b7b53500d00dc24d97b7e066c771260482cb7118de0b7687a7a2781", size = 1696954, upload-time = "2026-06-24T23:17:10.808Z" },
+    { url = "https://files.pythonhosted.org/packages/44/1b/a39e8a195097275c7afde76c67243b5db7dcd9bbafc4b7c5c94cb4fec22f/keras-3.16.0-py3-none-any.whl", hash = "sha256:f79877ec97dd8c654dd1ac35f8ed4fa28f0bd35997789ee34d16543457089f88", size = 1730660, upload-time = "2026-12-03T21:45:43.402Z" },
 ]
 
 [[package]]
