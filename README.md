@@ -545,6 +545,12 @@ uv pip install tensorflow-cpu  # CPU only
 
 ---
 
+## License
+
+This project's code is released under the MIT license: see [LICENSE](LICENSE). It does not cover
+NVIDIA's CUDA and cuDNN libraries, which the GPU image downloads and ships under NVIDIA's own terms;
+see [docs/GPU.md](docs/GPU.md) before redistributing the image.
+
 ## Contact
 
 **Jonathan Trull** - jttrull0@gmail.com
