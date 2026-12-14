@@ -24,3 +24,14 @@ Not a longer timeout or a retry. Give the image tests their own runner and daemo
 
 The build in the Docker job's first steps and the one in the tests do not share a cache (different
 builders), so that job now builds twice. Its time is recorded below once measured.
+
+## Follow-up: wait for the socket, not the lifespan (2026-12-14)
+
+The Docker job failed twice with `ConnectionResetError` on the first `/health` of a container that
+`start_api` had just started (PR #170, and once locally). `_wait_for_startup` returned on
+"Application startup complete", which uvicorn logs during the lifespan, before it opens the
+socket. A request sent on that line reaches Docker's port proxy with nothing listening.
+
+- [x] Test first: a log with only the lifespan line must not count as started (it did)
+- [x] Wait for "Uvicorn running on", which uvicorn logs after it is listening: still an event on
+  the log stream, no polling, no retry
