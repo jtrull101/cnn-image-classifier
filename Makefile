@@ -1,4 +1,4 @@
-.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks security check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs docs docs-serve
+.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks security licenses check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs docs docs-serve
 
 INSTALL_UV_CMD := bash scripts/install_uv.sh
 INSTALL_HOOKS_CMD := bash scripts/install_hooks.sh
@@ -157,6 +157,9 @@ mutation: ## Mutation-test the API's guarded modules; fails if any mutant goes u
 
 security: ## Scan for secrets, vulnerable dependencies and insecure code
 	@bash scripts/security.sh
+
+licenses: ## Fail if a dependency's licence is not allowed (scripts/check_licences.py)
+	@bash scripts/licences.sh
 
 docs: ## Build the documentation site; broken links fail
 	uv run mkdocs build --strict

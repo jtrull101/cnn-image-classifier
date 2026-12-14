@@ -311,6 +311,17 @@
     "notes": "Superseded in part by keycloak-jwt."
   },
   {
+    "id": "licence-check",
+    "title": "Fail CI on disallowed dependency licences",
+    "status": "in_progress",
+    "plan": "plans/licence-check/plan.md",
+    "tests": [
+      "tests/unit/test_check_licences.py",
+      "tests/unit/test_licence_wiring.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "major-dependency-upgrades",
     "title": "Apply the major dependency upgrades",
     "status": "done",
@@ -479,7 +490,7 @@
   {
     "id": "xla-opt-in",
     "title": "Opt-in XLA with a user-fetched ptxas",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/xla-opt-in/plan.md",
     "tests": [
       "tests/unit/test_fetch_cuda_tools.py",
