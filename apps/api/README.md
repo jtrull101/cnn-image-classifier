@@ -44,7 +44,7 @@ The API will be available at:
 
 ### Prediction
 
-- **POST /api/predict** - Classify an image
+- **POST /api/v1/predict** - Classify an image
   - Upload file as multipart/form-data
   - Optional: `model_name` query parameter to use specific model
   - Returns: Class prediction, confidence, and probabilities
@@ -54,17 +54,17 @@ Example:
 import requests
 
 with open("image.jpg", "rb") as f:
-    response = requests.post("http://localhost:8000/api/predict", files={"file": f})
+    response = requests.post("http://localhost:8000/api/v1/predict", files={"file": f})
     result = response.json()
     print(f"Predicted: {result['class_name']} ({result['confidence']:.2%})")
 ```
 
 ### Model Management
 
-- **GET /api/models** - List all loaded models
-- **GET /api/models/{model_name}** - Get info about specific model
-- **POST /api/models/{model_name}/activate** - Set model as current
-- **POST /api/models/load** - Load a new model from file path
+- **GET /api/v1/models** - List all loaded models
+- **GET /api/v1/models/{model_name}** - Get info about specific model
+- **POST /api/v1/models/{model_name}/activate** - Set model as current
+- **POST /api/v1/models/load** - Load a new model from file path
 
 ### Health Check
 
@@ -118,20 +118,20 @@ from pathlib import Path
 def predict_image(image_path: Path):
     with open(image_path, "rb") as f:
         response = requests.post(
-            "http://localhost:8000/api/predict", files={"file": ("image.jpg", f, "image/jpeg")}
+            "http://localhost:8000/api/v1/predict", files={"file": ("image.jpg", f, "image/jpeg")}
         )
     return response.json()
 
 
 # List available models
 def list_models():
-    response = requests.get("http://localhost:8000/api/models")
+    response = requests.get("http://localhost:8000/api/v1/models")
     return response.json()
 
 
 # Switch model
 def set_model(model_name: str):
-    response = requests.post(f"http://localhost:8000/api/models/{model_name}/activate")
+    response = requests.post(f"http://localhost:8000/api/v1/models/{model_name}/activate")
     return response.json()
 
 
@@ -145,17 +145,17 @@ print(f"Confidence: {result['confidence']:.2%}")
 
 ```bash
 # Predict
-curl -X POST "http://localhost:8000/api/predict" \
+curl -X POST "http://localhost:8000/api/v1/predict" \
   -F "file=@image.jpg"
 
 # List models
-curl "http://localhost:8000/api/models"
+curl "http://localhost:8000/api/v1/models"
 
 # Get model info
-curl "http://localhost:8000/api/models/my_model"
+curl "http://localhost:8000/api/v1/models/my_model"
 
 # Activate model
-curl -X POST "http://localhost:8000/api/models/my_model/activate"
+curl -X POST "http://localhost:8000/api/v1/models/my_model/activate"
 
 # Health check
 curl "http://localhost:8000/health"

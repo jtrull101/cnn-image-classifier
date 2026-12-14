@@ -356,7 +356,7 @@ function predictPage() {
 
         async loadModels() {
             try {
-                const data = await window.utils.api.get("/api/models");
+                const data = await window.utils.api.get("/api/v1/models");
                 this.models = data.models || [];
                 // Auto-select the active model
                 if (!this.selectedModel && data.current_model) {
@@ -433,7 +433,7 @@ function predictPage() {
                 this.progress = 40;
                 this.progressMessage = "Running inference…";
 
-                const response = await fetch(`/api/predict?${params}`, {
+                const response = await fetch(`/api/v1/predict?${params}`, {
                     method: "POST",
                     body: form,
                 });

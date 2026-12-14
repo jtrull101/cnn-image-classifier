@@ -516,7 +516,7 @@ function trainingPage() {
             this.error = null;
 
             try {
-                const res = await fetch('/api/training/dataset-info', {
+                const res = await fetch('/api/v1/training/dataset-info', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ dataset_path: this.form.dataset_path })
@@ -551,7 +551,7 @@ function trainingPage() {
             this.error = null;
 
             try {
-                const res = await fetch('/api/training/start', {
+                const res = await fetch('/api/v1/training/start', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(this.form)
@@ -578,7 +578,7 @@ function trainingPage() {
 
         async selectJob(jobId) {
             try {
-                const res = await fetch(`/api/training/status/${jobId}`);
+                const res = await fetch(`/api/v1/training/status/${jobId}`);
                 if (res.ok) {
                     this.currentJob = await res.json();
                     this.isTraining = this.currentJob.status === 'running' || this.currentJob.status === 'queued';
@@ -590,7 +590,7 @@ function trainingPage() {
 
         async loadJobs() {
             try {
-                const res = await fetch('/api/training/jobs?limit=10');
+                const res = await fetch('/api/v1/training/jobs?limit=10');
                 if (res.ok) {
                     const data = await res.json();
                     this.jobs = data.jobs;

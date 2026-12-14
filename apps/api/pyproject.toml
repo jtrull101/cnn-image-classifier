@@ -78,11 +78,13 @@ only_mutate = [
     "img_classifier_api/job_events.py",
     "img_classifier_api/logging_setup.py",
     "img_classifier_api/openbao.py",
+    "img_classifier_api/pagination.py",
     "img_classifier_api/safe_download.py",
     "img_classifier_api/safe_extract.py",
     "img_classifier_api/sse_openapi.py",
     "img_classifier_api/timestamps.py",
     "img_classifier_api/upload_limit.py",
+    "img_classifier_api/versioning.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/unit/test_auth.py",
@@ -92,6 +94,8 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_job_events.py",
     "tests/unit/test_structured_logging.py",
     "tests/unit/test_openbao.py",
+    "tests/unit/test_pagination.py",
+    "tests/unit/test_api_versioning.py",
     "tests/unit/test_safe_download.py",
     "tests/unit/test_safe_extract.py",
     "tests/unit/test_sse_openapi.py",

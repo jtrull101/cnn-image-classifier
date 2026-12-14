@@ -1,6 +1,6 @@
 # Kaggle downloads
 
-`POST /api/datasets/download/kaggle` takes `dataset` (`owner/name`), optional `name` and `extract`.
+`POST /api/v1/datasets/download/kaggle` takes `dataset` (`owner/name`), optional `name` and `extract`.
 It no longer takes `kaggle_username` or `kaggle_key`: the API reads them from OpenBao.
 
 ## Secret

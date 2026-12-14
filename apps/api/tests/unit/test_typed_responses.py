@@ -32,9 +32,9 @@ def _content(path: str, method: str) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("path", "method", "name"),
     [
-        ("/api/analytics/summary", "get", "AnalyticsSummaryResponse"),
-        ("/api/history", "get", "PredictionHistoryResponse"),
-        ("/api/predict/batch", "post", "BatchPredictionResponse"),
+        ("/api/v1/analytics/summary", "get", "AnalyticsSummaryResponse"),
+        ("/api/v1/history", "get", "PredictionHistoryResponse"),
+        ("/api/v1/predict/batch", "post", "BatchPredictionResponse"),
     ],
 )
 def test_the_json_body_is_a_named_schema(path: str, method: str, name: str) -> None:
@@ -42,7 +42,7 @@ def test_the_json_body_is_a_named_schema(path: str, method: str, name: str) -> N
     assert _content(path, method)["application/json"]["schema"] == {"$ref": _REF + name}
 
 
-@pytest.mark.parametrize("path", ["/api/analytics/summary", "/api/history"])
+@pytest.mark.parametrize("path", ["/api/v1/analytics/summary", "/api/v1/history"])
 def test_the_html_fragment_is_declared_too(path: str) -> None:
     """The same routes answer HTMX with HTML."""
     assert _content(path, "get")["text/html"] == {"schema": {"type": "string"}}
@@ -50,7 +50,7 @@ def test_the_html_fragment_is_declared_too(path: str) -> None:
 
 def test_the_export_declares_both_formats() -> None:
     """JSON export is a list of records; CSV export is text."""
-    content = _content("/api/history/export", "get")
+    content = _content("/api/v1/history/export", "get")
 
     assert content["application/json"]["schema"]["items"] == {"$ref": _REF + "ExportedPrediction"}
     assert content["text/csv"] == {"schema": {"type": "string"}}
@@ -89,9 +89,9 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 @pytest.mark.parametrize(
     ("route", "shape"),
     [
-        ("/api/analytics/summary", AnalyticsSummaryResponse),
-        ("/api/history", PredictionHistoryResponse),
-        ("/api/history/export", list[ExportedPrediction]),
+        ("/api/v1/analytics/summary", AnalyticsSummaryResponse),
+        ("/api/v1/history", PredictionHistoryResponse),
+        ("/api/v1/history/export", list[ExportedPrediction]),
     ],
 )
 def test_real_answers_match_the_declared_shape(client: TestClient, route: str, shape: Any) -> None:
@@ -108,7 +108,7 @@ def test_real_answers_match_the_declared_shape(client: TestClient, route: str, s
 
 def test_csv_export_times_carry_an_offset(client: TestClient) -> None:
     """CSV rows say which zone their timestamp is in, like the JSON export."""
-    text = client.get("/api/history/export", params={"export_format": "csv"}).text
+    text = client.get("/api/v1/history/export", params={"export_format": "csv"}).text
     row = next(csv.DictReader(io.StringIO(text)))
 
     assert datetime.fromisoformat(row["timestamp"]).utcoffset() == timedelta(0)

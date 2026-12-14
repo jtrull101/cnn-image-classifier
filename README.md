@@ -229,12 +229,12 @@ Navigate to:
 
 **GET /** - Modern web interface with drag-and-drop upload
 
-**POST /api/predict** - Classify an image
+**POST /api/v1/predict** - Classify an image
 ```python
 import requests
 
 response = requests.post(
-    "http://localhost:8000/api/predict", files={"file": open("image.jpg", "rb")}
+    "http://localhost:8000/api/v1/predict", files={"file": open("image.jpg", "rb")}
 )
 result = response.json()
 print(f"Class: {result['class_name']}")
@@ -242,11 +242,11 @@ print(f"Confidence: {result['confidence']:.2%}")
 print(f"Probabilities: {result['probabilities']}")
 ```
 
-**GET /api/models** - List available models
+**GET /api/v1/models** - List available models
 ```python
 import requests
 
-response = requests.get("http://localhost:8000/api/models")
+response = requests.get("http://localhost:8000/api/v1/models")
 models = response.json()
 print(f"Loaded models: {models['models']}")
 ```

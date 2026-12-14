@@ -20,9 +20,9 @@ pytestmark = [pytest.mark.e2e, pytest.mark.serial]
 
 
 def _goto_models(page: Page, live_server_url: str, models_stub: dict) -> None:
-    """Navigate to /models-ui with a given /api/models stub pre-routed."""
+    """Navigate to /models-ui with a given /api/v1/models stub pre-routed."""
     page.route(
-        "**/api/models",
+        "**/api/v1/models",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
@@ -142,7 +142,7 @@ def test_discover_button_present(page: Page, live_server_url: str) -> None:
 
 
 def test_discover_button_triggers_api_call(page: Page, live_server_url: str) -> None:
-    """Clicking Discover Models fires a request to /api/models/discover."""
+    """Clicking Discover Models fires a request to /api/v1/models/discover."""
     _goto_models(page, live_server_url, MODELS_EMPTY)
 
     discover_called: list[bool] = []
@@ -155,10 +155,10 @@ def test_discover_button_triggers_api_call(page: Page, live_server_url: str) -> 
             body=json.dumps(DISCOVER_MODELS_RESPONSE),
         )
 
-    page.route("**/api/models/discover", handle_discover)
+    page.route("**/api/v1/models/discover", handle_discover)
     page.get_by_role("button", name=re.compile(r"Discover Models")).click()
     page.wait_for_load_state("networkidle")
-    assert discover_called, "Expected /api/models/discover to have been requested"
+    assert discover_called, "Expected /api/v1/models/discover to have been requested"
 
 
 # ---------------------------------------------------------------------------

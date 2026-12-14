@@ -1,5 +1,17 @@
 [
   {
+    "id": "api-v1-cursor-pagination",
+    "title": "Serve the API under /api/v1 and page lists by cursor",
+    "status": "in_progress",
+    "plan": "plans/api-v1-cursor-pagination/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_api_versioning.py",
+      "apps/api/tests/unit/test_pagination.py",
+      "apps/api/tests/unit/test_cursor_pagination.py"
+    ],
+    "notes": "Item 7 of next-work, 4 of 5; SDK generation and oasdiff are the next PR"
+  },
+  {
     "id": "archive-extraction-limit",
     "title": "Limit what a downloaded dataset archive may unpack to",
     "status": "done",
@@ -507,13 +519,13 @@
   {
     "id": "structured-logs",
     "title": "Write JSON logs with a trace id on every line",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/structured-logs/plan.md",
     "tests": [
       "apps/api/tests/unit/test_structured_logging.py",
       "apps/api/tests/integration/test_json_logs_image.py"
     ],
-    "notes": "Item 7 of next-work, 3 of 5; OpenTelemetry is a later step"
+    "notes": "Item 7 of next-work, 3 of 5 (#173); OpenTelemetry is a later step"
   },
   {
     "id": "trim-cuda",

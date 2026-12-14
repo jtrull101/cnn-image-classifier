@@ -13,7 +13,7 @@ Taken one at a time; each gets its own `features.json` entry and plan when it st
 - [ ] 7. Audit gaps, one PR each:
   - [x] problem+json errors (#170)
   - [x] typed job stores (#172)
-  - [ ] structured logs with trace IDs (OpenTelemetry after it)
+  - [x] structured logs with trace IDs (#173; OpenTelemetry still to do)
   - [ ] `/v1` versioning with cursor pagination
   - [ ] SDK generation with `oasdiff`
   - [ ] pre-commit hooks

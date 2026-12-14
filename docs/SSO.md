@@ -23,7 +23,7 @@ decides by role.
 | Role (default name) | Allows |
 |---|---|
 | `classifier-user` | Opening the app, predictions, history, analytics, reading models, datasets and jobs, the progress WebSocket |
-| `classifier-creator` | Everything above, plus any non-GET request under `/api/training`, `/api/datasets` and `/api/models` |
+| `classifier-creator` | Everything above, plus any non-GET request under `/api/v1/training`, `/api/v1/datasets` and `/api/v1/models` |
 
 `/health` needs no token. Change the names with `IMG_CLASSIFIER_USER_ROLE` and
 `IMG_CLASSIFIER_CREATOR_ROLE`.

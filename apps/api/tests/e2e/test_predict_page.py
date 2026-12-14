@@ -21,7 +21,7 @@ pytestmark = [pytest.mark.e2e, pytest.mark.serial]
 
 def _goto_predict(page: Page, live_server_url: str, models_stub: dict) -> None:
     page.route(
-        "**/api/models",
+        "**/api/v1/models",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
@@ -144,7 +144,7 @@ def test_predict_result_card_visible_after_successful_classify(
     """After a successful prediction, the Result card is visible."""
     _goto_predict(page, live_server_url, MODELS_ONE_LOADED)
     page.route(
-        "**/api/predict*",
+        "**/api/v1/predict*",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
@@ -164,7 +164,7 @@ def test_predict_result_shows_class_name(page: Page, live_server_url: str, tmp_p
     """The result card displays the predicted class name."""
     _goto_predict(page, live_server_url, MODELS_ONE_LOADED)
     page.route(
-        "**/api/predict*",
+        "**/api/v1/predict*",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
@@ -183,7 +183,7 @@ def test_predict_result_shows_confidence_bar(page: Page, live_server_url: str, t
     """The result card renders the confidence bar element."""
     _goto_predict(page, live_server_url, MODELS_ONE_LOADED)
     page.route(
-        "**/api/predict*",
+        "**/api/v1/predict*",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
@@ -202,7 +202,7 @@ def test_predict_result_shows_probability_rows(page: Page, live_server_url: str,
     """All four class probability rows are rendered in the result card."""
     _goto_predict(page, live_server_url, MODELS_ONE_LOADED)
     page.route(
-        "**/api/predict*",
+        "**/api/v1/predict*",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
@@ -226,7 +226,7 @@ def test_classify_another_clears_result(page: Page, live_server_url: str, tmp_pa
     """Clicking 'Classify another image' clears the result card."""
     _goto_predict(page, live_server_url, MODELS_ONE_LOADED)
     page.route(
-        "**/api/predict*",
+        "**/api/v1/predict*",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
@@ -250,7 +250,7 @@ def test_predict_error_banner_shown_on_api_failure(
     """An error banner appears when the predict API returns a 500."""
     _goto_predict(page, live_server_url, MODELS_ONE_LOADED)
     page.route(
-        "**/api/predict*",
+        "**/api/v1/predict*",
         lambda route: route.fulfill(
             status=500,
             content_type="application/json",

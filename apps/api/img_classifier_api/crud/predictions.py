@@ -6,7 +6,7 @@ import json
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import func
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from img_classifier_api.models.prediction import PredictionHistory
@@ -57,8 +57,9 @@ def get_predictions(
     limit: int = 100,
     model_name: str | None = None,
     user_session: str | None = None,
+    after: tuple[datetime, int] | None = None,
 ) -> list[PredictionHistory]:
-    """Get paginated list of predictions with optional filters.
+    """Get paginated list of predictions with optional filters, newest first.
 
     Args:
         db: Database session
@@ -66,6 +67,7 @@ def get_predictions(
         limit: Maximum number of records to return
         model_name: Filter by model name (optional)
         user_session: Filter by user session (optional)
+        after: (timestamp, id) of the last record already seen; only older ones are returned
 
     Returns:
         list[PredictionHistory]: List of prediction records
@@ -78,7 +80,18 @@ def get_predictions(
     if user_session:
         query = query.filter(PredictionHistory.user_session == user_session)
 
-    return query.order_by(PredictionHistory.timestamp.desc()).offset(skip).limit(limit).all()
+    if after is not None:
+        seen_at, seen_id = after
+        query = query.filter(
+            or_(
+                PredictionHistory.timestamp < seen_at,
+                and_(PredictionHistory.timestamp == seen_at, PredictionHistory.id < seen_id),
+            )
+        )
+
+    # The id breaks ties, so records with one timestamp keep a stable order across pages.
+    ordered = query.order_by(PredictionHistory.timestamp.desc(), PredictionHistory.id.desc())
+    return ordered.offset(skip).limit(limit).all()
 
 
 def get_prediction_by_id(db: Session, prediction_id: int) -> PredictionHistory | None:

@@ -31,9 +31,9 @@ def test_built_page_loads(page: Page, live_server_url: str) -> None:
 @pytest.mark.parametrize(
     "api_path",
     [
-        "/api/history",
-        "/api/analytics/summary",
-        "/api/analytics/performance",
+        "/api/v1/history",
+        "/api/v1/analytics/summary",
+        "/api/v1/analytics/performance",
     ],
 )
 def test_api_endpoint_returns_200(page: Page, live_server_url: str, api_path: str) -> None:

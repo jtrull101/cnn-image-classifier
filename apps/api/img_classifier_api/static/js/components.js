@@ -66,7 +66,7 @@ function modelSelector() {
         async loadModels() {
             this.loading = true;
             try {
-                const data = await window.utils.api.get("/api/models");
+                const data = await window.utils.api.get("/api/v1/models");
                 this.models = data.models || [];
                 this.currentModel = data.current_model;
             } catch (e) {
@@ -79,7 +79,7 @@ function modelSelector() {
         async activateModel(name) {
             if (name === this.currentModel) return;
             try {
-                await window.utils.api.post(`/api/models/${name}/activate`);
+                await window.utils.api.post(`/api/v1/models/${name}/activate`);
                 this.currentModel = name;
                 if (window.Alpine) Alpine.store("app").setActiveModel(name);
                 window.showToast(`Switched to ${name}`, "success");
