@@ -8,8 +8,13 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from img_classifier_api.job_store import JobStore
 from img_classifier_api.routers import training as training_module
-from img_classifier_api.routers.training import JobStatus, TrainingJobRequest
+from img_classifier_api.routers.training import (
+    JobStatus,
+    TrainingJobRequest,
+    TrainingStatusResponse,
+)
 
 
 pytestmark = [pytest.mark.integration, pytest.mark.slow]
@@ -34,22 +39,22 @@ def test_training_job_completes_and_reports_the_saved_model(
     dataset = tmp_path / "dataset"
     _write_dataset(dataset)
     job_id = "end-to-end"
-    monkeypatch.setitem(
-        training_module.training_jobs,
+    monkeypatch.setattr(training_module, "training_jobs", JobStore())
+    training_module.training_jobs.add(
         job_id,
-        {
-            "job_id": job_id,
-            "status": JobStatus.QUEUED,
-            "progress": 0.0,
-            "current_epoch": None,
-            "total_epochs": 1,
-            "current_metrics": None,
-            "final_results": None,
-            "error": None,
-            "created_at": datetime.now(UTC),
-            "started_at": None,
-            "completed_at": None,
-        },
+        TrainingStatusResponse(
+            job_id=job_id,
+            status=JobStatus.QUEUED,
+            progress=0.0,
+            current_epoch=None,
+            total_epochs=1,
+            current_metrics=None,
+            final_results=None,
+            error=None,
+            created_at=datetime.now(UTC),
+            started_at=None,
+            completed_at=None,
+        ),
     )
     request = TrainingJobRequest(
         dataset_path=str(dataset),
@@ -61,14 +66,15 @@ def test_training_job_completes_and_reports_the_saved_model(
 
     asyncio.run(training_module.run_training_job(job_id, request))
 
-    job = training_module.training_jobs[job_id]
-    assert job["status"] == JobStatus.COMPLETED, job["error"]
-    assert job["final_results"].model_path is not None
-    assert Path(job["final_results"].model_path).is_file()
-    results = job["final_results"]
+    job = training_module.training_jobs.get(job_id)
+    assert job is not None
+    assert job.status == JobStatus.COMPLETED, job.error
+    assert job.final_results.model_path is not None
+    assert Path(job.final_results.model_path).is_file()
+    results = job.final_results
     assert results.test_accuracy == results.accuracy
     assert results.loss is not None and results.loss > 0
     # The epoch reached the job from Keras's training thread, through the event loop.
-    assert job["current_epoch"] == 1
-    assert job["current_metrics"].epoch == 1
-    assert job["current_metrics"].val_accuracy is not None
+    assert job.current_epoch == 1
+    assert job.current_metrics.epoch == 1
+    assert job.current_metrics.val_accuracy is not None

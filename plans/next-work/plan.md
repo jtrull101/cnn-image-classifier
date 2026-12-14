@@ -10,9 +10,13 @@ Taken one at a time; each gets its own `features.json` entry and plan when it st
   accept a copy keyword" from `keras.src.backend`. That is a suppression, so remove it by fixing the
   cause (a Keras or NumPy release that accepts `copy`, or stop calling the code path), not by keeping it.
 - [x] 6. Remote branch cleanup: 57 branches deleted with approval on 2026-12-14; `feat/dynamic-models` kept for the owner to decide
-- [ ] 7. Audit gaps, one PR each: structured logs with trace IDs, problem+json errors, typed job stores
-  (no `dict[str, Any]`), `/v1` versioning with cursor pagination, SDK generation with `oasdiff`,
-  pre-commit hooks
+- [ ] 7. Audit gaps, one PR each:
+  - [x] problem+json errors (#170)
+  - [ ] typed job stores (no `dict[str, Any]`)
+  - [ ] structured logs with trace IDs
+  - [ ] `/v1` versioning with cursor pagination
+  - [ ] SDK generation with `oasdiff`
+  - [ ] pre-commit hooks
 
 ## Remote branch cleanup
 

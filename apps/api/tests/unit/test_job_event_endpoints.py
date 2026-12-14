@@ -132,33 +132,43 @@ def _clean_state() -> Iterator[None]:
 
 def _training_job(job_id: str, status: JobStatus = JobStatus.QUEUED) -> None:
     """Register a training job the way POST /training/start does."""
-    training_module.training_jobs[job_id] = {
-        "job_id": job_id,
-        "status": status,
-        "progress": 0.0,
-        "current_epoch": None,
-        "total_epochs": _TOTAL_EPOCHS,
-        "current_metrics": None,
-        "final_results": None,
-        "error": None,
-        "created_at": datetime(2026, 1, 1),
-        "started_at": None,
-        "completed_at": None,
-    }
+    training_module.training_jobs.add(
+        job_id,
+        training_module.TrainingStatusResponse.model_validate(
+            {
+                "job_id": job_id,
+                "status": status,
+                "progress": 0.0,
+                "current_epoch": None,
+                "total_epochs": _TOTAL_EPOCHS,
+                "current_metrics": None,
+                "final_results": None,
+                "error": None,
+                "created_at": datetime(2026, 1, 1),
+                "started_at": None,
+                "completed_at": None,
+            }
+        ),
+    )
 
 
 def _download_job(job_id: str, status: DownloadJobStatus = DownloadJobStatus.QUEUED) -> None:
     """Register a dataset download job the way the download endpoints do."""
-    datasets_module.download_jobs[job_id] = {
-        "job_id": job_id,
-        "status": status,
-        "message": "queued",
-        "dataset_name": None,
-        "dataset_path": None,
-        "error": None,
-        "created_at": datetime(2026, 1, 1),
-        "completed_at": None,
-    }
+    datasets_module.download_jobs.add(
+        job_id,
+        datasets_module.DownloadStatusResponse.model_validate(
+            {
+                "job_id": job_id,
+                "status": status,
+                "message": "queued",
+                "dataset_name": None,
+                "dataset_path": None,
+                "error": None,
+                "created_at": datetime(2026, 1, 1),
+                "completed_at": None,
+            }
+        ),
+    )
 
 
 _ENDPOINTS = pytest.mark.parametrize(
@@ -234,10 +244,10 @@ async def test_stream_sends_current_state_then_each_update_then_ends(
     async with _open(template.format("job")) as stream:
         assert (stream.status, stream.content_type.split(";")[0]) == (_OK, "text/event-stream")
         first = await stream.next_event()
-        jobs["job"]["status"] = running
+        jobs.update("job", status=running)
         publish("job")
         second = await stream.next_event()
-        jobs["job"]["status"] = done
+        jobs.update("job", status=done)
         publish("job")
         third = await stream.next_event()
         after_end = await stream.next_event()
@@ -259,7 +269,7 @@ async def test_a_finished_job_sends_its_outcome_and_closes(
     jobs = (
         training_module.training_jobs if "training" in template else datasets_module.download_jobs
     )
-    jobs["job"]["status"] = done
+    jobs.update("job", status=done)
 
     async with _open(template.format("job")) as stream:
         events = await stream.events()

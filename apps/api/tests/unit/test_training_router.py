@@ -171,7 +171,9 @@ class TestGetTrainingStatus:
             "started_at": None,
             "completed_at": None,
         }
-        training_module.training_jobs[job_id] = job
+        training_module.training_jobs.add(
+            job_id, training_module.TrainingStatusResponse.model_validate(job)
+        )
         return job
 
     def test_returns_job_status(self, client):
@@ -202,19 +204,24 @@ class TestListTrainingJobs:
         ids = []
         for i in range(n):
             job_id = f"job-{i}"
-            training_module.training_jobs[job_id] = {
-                "job_id": job_id,
-                "status": "queued",
-                "progress": 0.0,
-                "current_epoch": None,
-                "total_epochs": 10,
-                "current_metrics": None,
-                "final_results": None,
-                "error": None,
-                "created_at": datetime.now(),
-                "started_at": None,
-                "completed_at": None,
-            }
+            training_module.training_jobs.add(
+                job_id,
+                training_module.TrainingStatusResponse.model_validate(
+                    {
+                        "job_id": job_id,
+                        "status": "queued",
+                        "progress": 0.0,
+                        "current_epoch": None,
+                        "total_epochs": 10,
+                        "current_metrics": None,
+                        "final_results": None,
+                        "error": None,
+                        "created_at": datetime.now(),
+                        "started_at": None,
+                        "completed_at": None,
+                    }
+                ),
+            )
             ids.append(job_id)
         return ids
 
@@ -255,19 +262,24 @@ class TestListTrainingJobs:
 
 class TestCancelTrainingJob:
     def _insert_job(self, job_id: str = "to-cancel") -> None:
-        training_module.training_jobs[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "progress": 0.0,
-            "current_epoch": None,
-            "total_epochs": 25,
-            "current_metrics": None,
-            "final_results": None,
-            "error": None,
-            "created_at": datetime.now(),
-            "started_at": None,
-            "completed_at": None,
-        }
+        training_module.training_jobs.add(
+            job_id,
+            training_module.TrainingStatusResponse.model_validate(
+                {
+                    "job_id": job_id,
+                    "status": "queued",
+                    "progress": 0.0,
+                    "current_epoch": None,
+                    "total_epochs": 25,
+                    "current_metrics": None,
+                    "final_results": None,
+                    "error": None,
+                    "created_at": datetime.now(),
+                    "started_at": None,
+                    "completed_at": None,
+                }
+            ),
+        )
 
     def test_removes_job(self, client):
         self._insert_job("del-me")
@@ -294,19 +306,24 @@ class TestRunTrainingJobBackground:
     async def test_marks_job_failed_on_exception(self):
         """run_training_job sets status=failed when the orchestrator raises."""
         job_id = "bg-fail"
-        training_module.training_jobs[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "progress": 0.0,
-            "current_epoch": None,
-            "total_epochs": 5,
-            "current_metrics": None,
-            "final_results": None,
-            "error": None,
-            "created_at": datetime.now(),
-            "started_at": None,
-            "completed_at": None,
-        }
+        training_module.training_jobs.add(
+            job_id,
+            training_module.TrainingStatusResponse.model_validate(
+                {
+                    "job_id": job_id,
+                    "status": "queued",
+                    "progress": 0.0,
+                    "current_epoch": None,
+                    "total_epochs": 5,
+                    "current_metrics": None,
+                    "final_results": None,
+                    "error": None,
+                    "created_at": datetime.now(),
+                    "started_at": None,
+                    "completed_at": None,
+                }
+            ),
+        )
 
         request = TrainingJobRequest(
             dataset_path="/nonexistent/path",
@@ -318,27 +335,32 @@ class TestRunTrainingJobBackground:
             mock_cls.return_value.detect.side_effect = RuntimeError("boom")
             await training_module.run_training_job(job_id, request)
 
-        job = training_module.training_jobs[job_id]
-        assert job["status"] == JobStatus.FAILED
-        assert job["error"] is not None
-        assert job["completed_at"] is not None
+        job = training_module.training_jobs.get(job_id)
+        assert job.status == JobStatus.FAILED
+        assert job.error is not None
+        assert job.completed_at is not None
 
     async def test_marks_job_completed_on_success(self, tmp_path):
         """run_training_job sets status=completed when orchestrator succeeds."""
         job_id = "bg-ok"
-        training_module.training_jobs[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "progress": 0.0,
-            "current_epoch": None,
-            "total_epochs": 5,
-            "current_metrics": None,
-            "final_results": None,
-            "error": None,
-            "created_at": datetime.now(),
-            "started_at": None,
-            "completed_at": None,
-        }
+        training_module.training_jobs.add(
+            job_id,
+            training_module.TrainingStatusResponse.model_validate(
+                {
+                    "job_id": job_id,
+                    "status": "queued",
+                    "progress": 0.0,
+                    "current_epoch": None,
+                    "total_epochs": 5,
+                    "current_metrics": None,
+                    "final_results": None,
+                    "error": None,
+                    "created_at": datetime.now(),
+                    "started_at": None,
+                    "completed_at": None,
+                }
+            ),
+        )
 
         request = TrainingJobRequest(
             dataset_path=str(tmp_path),
@@ -368,11 +390,11 @@ class TestRunTrainingJobBackground:
 
             await training_module.run_training_job(job_id, request)
 
-        job = training_module.training_jobs[job_id]
-        assert job["status"] == JobStatus.COMPLETED
-        assert job["progress"] == 100.0
-        assert job["final_results"].model_path == str(tmp_path / "model.keras")
-        assert job["completed_at"] is not None
+        job = training_module.training_jobs.get(job_id)
+        assert job.status == JobStatus.COMPLETED
+        assert job.progress == 100.0
+        assert job.final_results.model_path == str(tmp_path / "model.keras")
+        assert job.completed_at is not None
 
     @pytest.mark.parametrize(
         ("metrics", "model_path", "expected"),
@@ -418,19 +440,24 @@ class TestRunTrainingJobBackground:
     ):
         """A score the trainer did not report is None, never a made-up 0."""
         job_id = "bg-typed"
-        training_module.training_jobs[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "progress": 0.0,
-            "current_epoch": None,
-            "total_epochs": 5,
-            "current_metrics": None,
-            "final_results": None,
-            "error": None,
-            "created_at": datetime.now(),
-            "started_at": None,
-            "completed_at": None,
-        }
+        training_module.training_jobs.add(
+            job_id,
+            training_module.TrainingStatusResponse.model_validate(
+                {
+                    "job_id": job_id,
+                    "status": "queued",
+                    "progress": 0.0,
+                    "current_epoch": None,
+                    "total_epochs": 5,
+                    "current_metrics": None,
+                    "final_results": None,
+                    "error": None,
+                    "created_at": datetime.now(),
+                    "started_at": None,
+                    "completed_at": None,
+                }
+            ),
+        )
         request = TrainingJobRequest(dataset_path=str(tmp_path), project_name="test")
         results = {"metrics": metrics, "model_path": model_path}
 
@@ -444,4 +471,4 @@ class TestRunTrainingJobBackground:
 
             await training_module.run_training_job(job_id, request)
 
-        assert training_module.training_jobs[job_id]["final_results"] == expected
+        assert training_module.training_jobs.get(job_id).final_results == expected

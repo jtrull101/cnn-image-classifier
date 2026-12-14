@@ -209,7 +209,7 @@ class TestDownloadDatasetFromKaggle:
         body = response.json()
         assert (response.status_code, body["code"], body["detail"]) == (503, code.value, "fix it")
         assert not any(
-            job["message"] == "Kaggle download queued"
+            job.message == "Kaggle download queued"
             for job in datasets_module.download_jobs.values()
         )
 
@@ -280,7 +280,9 @@ class TestGetDownloadStatus:
             "created_at": datetime.now(),
             "completed_at": None,
         }
-        datasets_module.download_jobs[job_id] = job
+        datasets_module.download_jobs.add(
+            job_id, datasets_module.DownloadStatusResponse.model_validate(job)
+        )
         return job
 
     def test_returns_job_status(self, client):
@@ -342,16 +344,21 @@ class TestDeleteDataset:
 class TestRunUrlDownload:
     async def test_marks_completed_on_success(self, tmp_path):
         job_id = "url-ok"
-        datasets_module.download_jobs[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "message": "queued",
-            "dataset_name": None,
-            "dataset_path": None,
-            "error": None,
-            "created_at": datetime.now(),
-            "completed_at": None,
-        }
+        datasets_module.download_jobs.add(
+            job_id,
+            datasets_module.DownloadStatusResponse.model_validate(
+                {
+                    "job_id": job_id,
+                    "status": "queued",
+                    "message": "queued",
+                    "dataset_name": None,
+                    "dataset_path": None,
+                    "error": None,
+                    "created_at": datetime.now(),
+                    "completed_at": None,
+                }
+            ),
+        )
 
         # Create a real zip file in a separate dir (not in datasets_dir) to avoid same-file error
         src_dir = tmp_path / "src"
@@ -375,23 +382,28 @@ class TestRunUrlDownload:
         ):
             await datasets_module._run_url_download(job_id, request)
 
-        job = datasets_module.download_jobs[job_id]
-        assert job["status"] == "completed"
-        assert job["dataset_name"] == "data"
-        assert job["completed_at"] is not None
+        job = datasets_module.download_jobs.get(job_id)
+        assert job.status == "completed"
+        assert job.dataset_name == "data"
+        assert job.completed_at is not None
 
     async def test_marks_failed_on_exception(self, tmp_path):
         job_id = "url-fail"
-        datasets_module.download_jobs[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "message": "queued",
-            "dataset_name": None,
-            "dataset_path": None,
-            "error": None,
-            "created_at": datetime.now(),
-            "completed_at": None,
-        }
+        datasets_module.download_jobs.add(
+            job_id,
+            datasets_module.DownloadStatusResponse.model_validate(
+                {
+                    "job_id": job_id,
+                    "status": "queued",
+                    "message": "queued",
+                    "dataset_name": None,
+                    "dataset_path": None,
+                    "error": None,
+                    "created_at": datetime.now(),
+                    "completed_at": None,
+                }
+            ),
+        )
 
         request = DownloadUrlRequest(url="https://example.com/data.zip")
 
@@ -404,23 +416,28 @@ class TestRunUrlDownload:
         ):
             await datasets_module._run_url_download(job_id, request)
 
-        job = datasets_module.download_jobs[job_id]
-        assert job["status"] == "failed"
-        assert job["error"] == "Download failed"
-        assert job["completed_at"] is not None
+        job = datasets_module.download_jobs.get(job_id)
+        assert job.status == "failed"
+        assert job.error == "Download failed"
+        assert job.completed_at is not None
 
     async def test_skips_extraction_when_extract_false(self, tmp_path):
         job_id = "url-noextract"
-        datasets_module.download_jobs[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "message": "queued",
-            "dataset_name": None,
-            "dataset_path": None,
-            "error": None,
-            "created_at": datetime.now(),
-            "completed_at": None,
-        }
+        datasets_module.download_jobs.add(
+            job_id,
+            datasets_module.DownloadStatusResponse.model_validate(
+                {
+                    "job_id": job_id,
+                    "status": "queued",
+                    "message": "queued",
+                    "dataset_name": None,
+                    "dataset_path": None,
+                    "error": None,
+                    "created_at": datetime.now(),
+                    "completed_at": None,
+                }
+            ),
+        )
 
         src_dir = tmp_path / "src"
         src_dir.mkdir()
@@ -443,11 +460,11 @@ class TestRunUrlDownload:
         ):
             await datasets_module._run_url_download(job_id, request)
 
-        job = datasets_module.download_jobs[job_id]
-        assert job["status"] == "completed"
+        job = datasets_module.download_jobs.get(job_id)
+        assert job.status == "completed"
         # File should remain as-is, not extracted
-        assert job["dataset_path"] is not None
-        assert job["dataset_path"].endswith("data.zip")
+        assert job.dataset_path is not None
+        assert job.dataset_path.endswith("data.zip")
 
 
 # ---------------------------------------------------------------------------
@@ -458,16 +475,21 @@ class TestRunUrlDownload:
 class TestRunKaggleDownload:
     async def test_marks_completed_on_success(self, tmp_path):
         job_id = "kaggle-ok"
-        datasets_module.download_jobs[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "message": "queued",
-            "dataset_name": None,
-            "dataset_path": None,
-            "error": None,
-            "created_at": datetime.now(),
-            "completed_at": None,
-        }
+        datasets_module.download_jobs.add(
+            job_id,
+            datasets_module.DownloadStatusResponse.model_validate(
+                {
+                    "job_id": job_id,
+                    "status": "queued",
+                    "message": "queued",
+                    "dataset_name": None,
+                    "dataset_path": None,
+                    "error": None,
+                    "created_at": datetime.now(),
+                    "completed_at": None,
+                }
+            ),
+        )
 
         src_dir = tmp_path / "src"
         src_dir.mkdir()
@@ -493,23 +515,28 @@ class TestRunKaggleDownload:
         ):
             await datasets_module._run_kaggle_download(job_id, request, _CREDENTIALS)
 
-        job = datasets_module.download_jobs[job_id]
-        assert job["status"] == "completed"
-        assert job["dataset_name"] == "alzheimers"
-        assert job["completed_at"] is not None
+        job = datasets_module.download_jobs.get(job_id)
+        assert job.status == "completed"
+        assert job.dataset_name == "alzheimers"
+        assert job.completed_at is not None
 
     async def test_marks_failed_on_exception(self, tmp_path):
         job_id = "kaggle-fail"
-        datasets_module.download_jobs[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "message": "queued",
-            "dataset_name": None,
-            "dataset_path": None,
-            "error": None,
-            "created_at": datetime.now(),
-            "completed_at": None,
-        }
+        datasets_module.download_jobs.add(
+            job_id,
+            datasets_module.DownloadStatusResponse.model_validate(
+                {
+                    "job_id": job_id,
+                    "status": "queued",
+                    "message": "queued",
+                    "dataset_name": None,
+                    "dataset_path": None,
+                    "error": None,
+                    "created_at": datetime.now(),
+                    "completed_at": None,
+                }
+            ),
+        )
 
         request = KaggleDownloadRequest(
             dataset="owner/dataset",
@@ -524,25 +551,30 @@ class TestRunKaggleDownload:
         ):
             await datasets_module._run_kaggle_download(job_id, request, _CREDENTIALS)
 
-        job = datasets_module.download_jobs[job_id]
-        assert job["status"] == "failed"
-        assert job["error"] == "Download failed"
+        job = datasets_module.download_jobs.get(job_id)
+        assert job.status == "failed"
+        assert job.error == "Download failed"
 
     async def test_uses_basic_auth_header(self, tmp_path):
         """Kaggle download must send a Basic auth header derived from username:key."""
         import base64
 
         job_id = "kaggle-auth"
-        datasets_module.download_jobs[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "message": "queued",
-            "dataset_name": None,
-            "dataset_path": None,
-            "error": None,
-            "created_at": datetime.now(),
-            "completed_at": None,
-        }
+        datasets_module.download_jobs.add(
+            job_id,
+            datasets_module.DownloadStatusResponse.model_validate(
+                {
+                    "job_id": job_id,
+                    "status": "queued",
+                    "message": "queued",
+                    "dataset_name": None,
+                    "dataset_path": None,
+                    "error": None,
+                    "created_at": datetime.now(),
+                    "completed_at": None,
+                }
+            ),
+        )
 
         src_dir = tmp_path / "src"
         src_dir.mkdir()
@@ -587,16 +619,21 @@ async def test_an_oversized_archive_fails_the_job_and_leaves_nothing(
         with zipfile.ZipFile(destination, "w") as archive:
             archive.writestr("image.jpg", b"123456")
 
-    datasets_module.download_jobs["job"] = {
-        "job_id": "job",
-        "status": "queued",
-        "message": None,
-        "dataset_name": None,
-        "dataset_path": None,
-        "error": None,
-        "created_at": datetime.now(),
-        "completed_at": None,
-    }
+    datasets_module.download_jobs.add(
+        "job",
+        datasets_module.DownloadStatusResponse.model_validate(
+            {
+                "job_id": "job",
+                "status": "queued",
+                "message": None,
+                "dataset_name": None,
+                "dataset_path": None,
+                "error": None,
+                "created_at": datetime.now(),
+                "completed_at": None,
+            }
+        ),
+    )
     with patch.object(datasets_module, "_download_file", side_effect=_fake_download):
         if source == "url":
             request = DownloadUrlRequest(url="https://example.com/big.zip")
@@ -608,6 +645,6 @@ async def test_an_oversized_archive_fails_the_job_and_leaves_nothing(
                 KaggleCredentials(username="user", key="key"),
             )
 
-    job = datasets_module.download_jobs["job"]
-    assert (job["status"], job["error"]) == ("failed", "The archive unpacks to more than 5 bytes")
+    job = datasets_module.download_jobs.get("job")
+    assert (job.status, job.error) == ("failed", "The archive unpacks to more than 5 bytes")
     assert list(datasets_dir.iterdir()) == []
