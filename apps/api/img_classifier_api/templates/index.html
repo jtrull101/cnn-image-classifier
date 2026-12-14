@@ -196,7 +196,7 @@
                 </div>
                 <div class="card-body">
                     <div 
-                        hx-get="/api/history?limit=5"
+                        hx-get="/api/v1/history?limit=5"
                         hx-trigger="load, historyUpdate from:body"
                         hx-target="this"
                         hx-swap="innerHTML"
@@ -277,7 +277,7 @@
                 </div>
                 <div class="card-body">
                     <div 
-                        hx-get="/api/analytics/summary"
+                        hx-get="/api/v1/analytics/summary"
                         hx-trigger="load, statsUpdate from:body"
                         hx-target="this"
                         hx-swap="innerHTML"
@@ -330,7 +330,7 @@ function dashboardData() {
         async loadStats() {
             try {
                 // Load analytics summary
-                const analyticsRes = await fetch('/api/analytics/summary');
+                const analyticsRes = await fetch('/api/v1/analytics/summary');
                 if (analyticsRes.ok) {
                     const data = await analyticsRes.json();
                     this.stats.totalPredictions = data.total_predictions;
@@ -338,7 +338,7 @@ function dashboardData() {
                 }
                 
                 // Load models info
-                const modelsRes = await fetch('/api/models');
+                const modelsRes = await fetch('/api/v1/models');
                 if (modelsRes.ok) {
                     const data = await modelsRes.json();
                     this.stats.modelsLoaded = data.models.length;

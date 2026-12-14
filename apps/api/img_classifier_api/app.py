@@ -51,6 +51,8 @@ from img_classifier_api.routers import analytics, datasets, history, models, pre
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo, error_response
 from img_classifier_api.sse_openapi import install as install_sse_openapi
 from img_classifier_api.upload_limit import max_upload_bytes
+from img_classifier_api.versioning import DeprecationMiddleware
+from img_classifier_api.versioning import mount as mount_versioned
 from img_classifier_api.websocket_manager import manager as ws_manager
 
 logger = logging.getLogger(__name__)
@@ -330,6 +332,7 @@ install_sse_openapi(app)
 install_problem_errors(app)
 app.add_middleware(CSPMiddleware)
 app.add_middleware(TraceMiddleware)
+app.add_middleware(DeprecationMiddleware)
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 app.state.model_manager = model_manager
@@ -351,9 +354,9 @@ for _module, _tag, _requirement in (
     (training, "training", require_creator_for_writes),
     (datasets, "datasets", require_creator_for_writes),
 ):
-    app.include_router(
+    mount_versioned(
+        app,
         _module.router,
-        prefix="/api",
         tags=[_tag],
         dependencies=[Depends(_requirement)],
         responses=_AUTH_RESPONSES,

@@ -21,7 +21,7 @@ pytestmark = [pytest.mark.e2e, pytest.mark.serial]
 def _stub_empty(page: Page) -> None:
     """Route API calls to return empty / zero data."""
     page.route(
-        "**/api/models",
+        "**/api/v1/models",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
@@ -29,7 +29,7 @@ def _stub_empty(page: Page) -> None:
         ),
     )
     page.route(
-        "**/api/analytics/summary",
+        "**/api/v1/analytics/summary",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
@@ -38,7 +38,7 @@ def _stub_empty(page: Page) -> None:
     )
     # HTMX history widget — return minimal empty HTML
     page.route(
-        "**/api/history*",
+        "**/api/v1/history*",
         lambda route: route.fulfill(
             status=200,
             content_type="text/html",
@@ -108,7 +108,7 @@ def test_active_model_card_shows_none(page: Page, live_server_url: str) -> None:
 def test_model_selector_shows_loaded_model(page: Page, live_server_url: str) -> None:
     """The Active Model sidebar card shows the model name when one is loaded."""
     page.route(
-        "**/api/models",
+        "**/api/v1/models",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
@@ -116,7 +116,7 @@ def test_model_selector_shows_loaded_model(page: Page, live_server_url: str) -> 
         ),
     )
     page.route(
-        "**/api/analytics/summary",
+        "**/api/v1/analytics/summary",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
@@ -124,7 +124,7 @@ def test_model_selector_shows_loaded_model(page: Page, live_server_url: str) -> 
         ),
     )
     page.route(
-        "**/api/history*",
+        "**/api/v1/history*",
         lambda route: route.fulfill(
             status=200,
             content_type="text/html",

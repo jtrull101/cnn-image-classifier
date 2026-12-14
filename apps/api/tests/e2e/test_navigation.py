@@ -16,9 +16,9 @@ pytestmark = [pytest.mark.e2e, pytest.mark.serial]
 
 
 def _stub_models_empty(page: Page) -> None:
-    """Route /api/models to return an empty model list."""
+    """Route /api/v1/models to return an empty model list."""
     page.route(
-        "**/api/models",
+        "**/api/v1/models",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",

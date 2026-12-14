@@ -403,7 +403,7 @@ function datasetManagerPage() {
         async refreshDatasets() {
             this.loading = true;
             try {
-                const data = await window.utils.api.get("/api/datasets");
+                const data = await window.utils.api.get("/api/v1/datasets");
                 this.datasets = data.datasets || [];
                 this.datasetsDir = data.datasets_dir || "";
             } catch (e) {
@@ -426,7 +426,7 @@ function datasetManagerPage() {
             this.confirmDeleteName = null;
             this.deleting = name;
             try {
-                await window.utils.api.delete(`/api/datasets/${encodeURIComponent(name)}`);
+                await window.utils.api.delete(`/api/v1/datasets/${encodeURIComponent(name)}`);
                 this.datasets = this.datasets.filter(ds => ds.name !== name);
                 this.showAlert(`Dataset "${name}" deleted successfully.`, "success");
             } catch (e) {
@@ -447,7 +447,7 @@ function datasetManagerPage() {
                 if (this.urlForm.name.trim()) body.name = this.urlForm.name.trim();
                 if (this.urlForm.authorization.trim()) body.authorization = this.urlForm.authorization.trim();
 
-                const job = await window.utils.api.post("/api/datasets/download/url", body);
+                const job = await window.utils.api.post("/api/v1/datasets/download/url", body);
                 this.allJobs = [job, ...this.allJobs];
                 this.activeJobs = [job, ...this.activeJobs];
                 this.urlForm = { url: "", name: "", authorization: "", extract: true };
@@ -470,7 +470,7 @@ function datasetManagerPage() {
                 };
                 if (this.kaggleForm.name.trim()) body.name = this.kaggleForm.name.trim();
 
-                const job = await window.utils.api.post("/api/datasets/download/kaggle", body);
+                const job = await window.utils.api.post("/api/v1/datasets/download/kaggle", body);
                 this.allJobs = [job, ...this.allJobs];
                 this.activeJobs = [job, ...this.activeJobs];
                 this.kaggleForm = { dataset: "", name: "", extract: true };
@@ -489,7 +489,7 @@ function datasetManagerPage() {
             const poll = async () => {
                 if (attempts++ >= maxAttempts) return;
                 try {
-                    const status = await window.utils.api.get(`/api/datasets/download/${jobId}`);
+                    const status = await window.utils.api.get(`/api/v1/datasets/download/${jobId}`);
                     this.allJobs = this.allJobs.map(j => j.job_id === jobId ? status : j);
                     if (status.status === "completed") {
                         this.activeJobs = this.activeJobs.filter(j => j.job_id !== jobId);

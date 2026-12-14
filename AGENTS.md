@@ -57,6 +57,9 @@ staging. Python 3.12 to 3.13.
 
 ## API Conventions
 
+- Routes are served under `/api/v1` (`versioning.py`); the old `/api/...` paths are deprecated aliases that
+  answer with a `Deprecation` header and are not in the spec. New code, tests and the UI use `/api/v1`.
+  Lists take an opaque `cursor` and return `next_cursor` (`pagination.py`); `skip` is for old clients.
 - `/api` requests need a Keycloak access token (`Authorization: Bearer`). Changing models, datasets
   or training jobs needs the creator role. `IMG_CLASSIFIER_AUTH_DISABLED=true` turns this off for
   development and tests. See `docs/SSO.md`.

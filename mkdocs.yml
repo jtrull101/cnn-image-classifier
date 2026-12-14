@@ -36,3 +36,4 @@ nav:
       - 13. Opt-in XLA with a user-fetched ptxas: adr/0013-opt-in-xla-with-a-user-fetched-ptxas.md
       - 14. Send errors as problem+json: adr/0014-send-errors-as-problem-json.md
       - 15. Write JSON logs with a trace id: adr/0015-write-json-logs-with-a-trace-id.md
+      - 16. Version the API under /api/v1 and page lists by cursor: adr/0016-version-the-api-under-v1-and-page-by-cursor.md

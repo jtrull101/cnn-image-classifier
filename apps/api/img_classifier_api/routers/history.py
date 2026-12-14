@@ -21,6 +21,7 @@ from img_classifier_api.crud.predictions import (
 )
 from img_classifier_api.database import get_db
 from img_classifier_api.models.prediction import PredictionHistory
+from img_classifier_api.pagination import InvalidCursorError, decode_page_cursor, encode_cursor
 from img_classifier_api.routers._constants import (
     _HTMX_REQUEST_HEADER,
     _HTMX_REQUEST_VALUE,
@@ -73,6 +74,9 @@ class PredictionHistoryResponse(BaseModel):
     total: int
     skip: int
     limit: int
+    next_cursor: str | None = Field(
+        None, description="Pass as `cursor` to get the next page; null on the last page"
+    )
 
 
 class SyncRequest(BaseModel):
@@ -103,8 +107,29 @@ class SyncResponse(BaseModel):
 logger = logging.getLogger(__name__)
 
 _SYNC_ERROR = "Could not be saved"
+_BAD_CURSOR = "cursor is not valid"
+_CURSOR_PARTS = 2  # timestamp and id
 
 router = APIRouter()
+
+
+def _position_after(cursor: str | None, skip: int) -> tuple[datetime, int] | None:
+    """The (timestamp, id) a cursor points after, or a 400 for a cursor that is not usable."""
+    try:
+        parts = decode_page_cursor(cursor, skip, _CURSOR_PARTS)
+    except InvalidCursorError as error:
+        raise HTTPException(400, str(error)) from None
+    if parts is None:
+        return None
+    try:
+        return datetime.fromisoformat(parts[0]), int(parts[1])
+    except ValueError:
+        raise HTTPException(400, _BAD_CURSOR) from None
+
+
+def _history_cursor(last: PredictionHistory) -> str:
+    """The cursor that continues after ``last``."""
+    return encode_cursor(cast(datetime, last.timestamp).isoformat(), str(last.id))
 
 
 @router.get(
@@ -117,6 +142,10 @@ async def get_history(
     *,
     skip: Annotated[int, Query(ge=0, description="Number of records to skip")] = 0,
     limit: Annotated[int, Query(ge=1, le=1000, description="Maximum records to return")] = 100,
+    cursor: Annotated[
+        str | None,
+        Query(description="`next_cursor` of the previous page; not allowed together with `skip`"),
+    ] = None,
     model_name: Annotated[str | None, Query(description="Filter by model name")] = None,
     user_session: Annotated[str | None, Query(description="Filter by user session")] = None,
     db: Annotated[Session, Depends(get_db)],
@@ -130,16 +159,29 @@ async def get_history(
         request: FastAPI request object
         skip: Number of records to skip (for pagination)
         limit: Maximum number of records to return
+        cursor: ``next_cursor`` of the previous page (instead of skip)
         model_name: Filter by model name
         user_session: Filter by user session ID
         db: Database session
 
     Returns:
         HTMLResponse or PredictionHistoryResponse: History data
+
+    Raises:
+        HTTPException: 400 if the cursor is invalid or is combined with skip
     """
-    predictions = get_predictions(
-        db, skip=skip, limit=limit, model_name=model_name, user_session=user_session
+    after = _position_after(cursor, skip)
+    # One extra record tells whether another page follows.
+    fetched = get_predictions(
+        db,
+        skip=skip,
+        limit=limit + 1,
+        model_name=model_name,
+        user_session=user_session,
+        after=after,
     )
+    predictions = fetched[:limit]
+    next_cursor = _history_cursor(predictions[-1]) if len(fetched) > limit else None
     total = count_predictions(db, model_name=model_name, user_session=user_session)
 
     # Check if this is an HTMX request
@@ -203,6 +245,7 @@ async def get_history(
         total=total,
         skip=skip,
         limit=limit,
+        next_cursor=next_cursor,
     )
 
 

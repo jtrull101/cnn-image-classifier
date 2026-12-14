@@ -8,9 +8,9 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.sse import EventSourceResponse
 from img_classifier_config import ArchitectureComplexity, DatasetDetector
 from img_classifier_training import HyperparameterSpace, OptimizerType, TrainingOrchestrator
@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from img_classifier_api.dataset_paths import confine, datasets_dir
 from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.job_store import JobStore
+from img_classifier_api.pagination import InvalidCursorError, decode_page_cursor, encode_cursor
 from img_classifier_api.schemas import MessageResponse, error_response
 from img_classifier_api.timestamps import UtcDatetime
 
@@ -173,6 +174,9 @@ class TrainingJobsListResponse(BaseModel):
 
     jobs: list[TrainingStatusResponse]
     total: int
+    next_cursor: str | None = Field(
+        None, description="Pass as `cursor` to get the next page; null on the last page"
+    )
 
 
 router = APIRouter()
@@ -184,6 +188,35 @@ training_jobs: JobStore[TrainingStatusResponse] = JobStore()
 
 # Open event streams, woken whenever a job's status changes.
 training_events: JobEventHub[TrainingStatusResponse] = JobEventHub()
+
+_MAX_JOBS_PAGE = 1000
+_BAD_CURSOR = "cursor is not valid"
+_CURSOR_PARTS = 2  # creation time and job id
+
+
+def _job_position(job: TrainingStatusResponse) -> tuple[datetime, str]:
+    """Where a job sits in the newest-first order: creation time, with the id breaking ties."""
+    return (job.created_at, job.job_id)
+
+
+def _jobs_cursor(last: TrainingStatusResponse) -> str:
+    """The cursor that continues after ``last``."""
+    return encode_cursor(last.created_at.isoformat(), last.job_id)
+
+
+def _position_after(cursor: str | None, skip: int) -> tuple[datetime, str] | None:
+    """The position a cursor points after, or a 400 for a cursor that is not usable."""
+    try:
+        parts = decode_page_cursor(cursor, skip, _CURSOR_PARTS)
+    except InvalidCursorError as error:
+        raise HTTPException(400, str(error)) from None
+    if parts is None:
+        return None
+    try:
+        return datetime.fromisoformat(parts[0]), parts[1]
+    except ValueError:
+        raise HTTPException(400, _BAD_CURSOR) from None
+
 
 _TERMINAL_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED})
 # A running job is never reported as 100 % until it has completed.
@@ -359,25 +392,46 @@ async def get_training_status(job_id: str) -> TrainingStatusResponse:
     return job
 
 
-@router.get("/training/jobs", response_model=TrainingJobsListResponse)
-async def list_training_jobs(limit: int = 50, skip: int = 0) -> TrainingJobsListResponse:
+@router.get(
+    "/training/jobs",
+    response_model=TrainingJobsListResponse,
+    responses={400: error_response("The cursor is not valid, or is combined with skip")},
+)
+async def list_training_jobs(
+    limit: Annotated[int, Query(ge=1, le=_MAX_JOBS_PAGE, description="Jobs per page")] = 50,
+    skip: Annotated[int, Query(ge=0, description="Jobs to skip")] = 0,
+    cursor: Annotated[
+        str | None,
+        Query(description="`next_cursor` of the previous page; not allowed together with `skip`"),
+    ] = None,
+) -> TrainingJobsListResponse:
     """
-    List all training jobs.
+    List training jobs, newest first, a page at a time.
 
     Args:
         limit: Maximum number of jobs to return
         skip: Number of jobs to skip
+        cursor: ``next_cursor`` of the previous page (instead of skip)
 
     Returns:
-        TrainingJobsListResponse: List of training jobs
+        TrainingJobsListResponse: A page of jobs, and the cursor of the next page if there is one
+
+    Raises:
+        HTTPException: 400 if the cursor is invalid or is combined with skip
     """
-    jobs_list = sorted(training_jobs.values(), key=lambda job: job.created_at, reverse=True)
-
-    paginated_jobs = jobs_list[skip : skip + limit]
-
+    newest_first = sorted(training_jobs.values(), key=_job_position, reverse=True)
+    after = _position_after(cursor, skip)
+    remaining = (
+        newest_first
+        if after is None
+        else [job for job in newest_first if _job_position(job) < after]
+    )
+    page = remaining[skip : skip + limit]
+    more = len(remaining) > skip + limit
     return TrainingJobsListResponse(
-        jobs=paginated_jobs,
-        total=len(jobs_list),
+        jobs=page,
+        total=len(newest_first),
+        next_cursor=_jobs_cursor(page[-1]) if page and more else None,
     )
 
 

@@ -5,14 +5,14 @@
 The datasets directory is `$IMG_CLASSIFIER_WORKING_DIR/datasets`, or
 `~/.local/share/img_classifier/datasets`.
 
-- `POST /api/training/dataset-info` and `/api/training/start` take a `dataset_path`: a folder name
+- `POST /api/v1/training/dataset-info` and `/api/v1/training/start` take a `dataset_path`: a folder name
   relative to that directory, or an absolute path inside it. Anything else, including `..` and
   symlinks that lead outside, answers `403`.
 - A download `name` that would write outside the directory answers `400`.
 
 ## Downloads
 
-`POST /api/datasets/download/url` and Kaggle downloads:
+`POST /api/v1/datasets/download/url` and Kaggle downloads:
 
 | Rule | Result when broken |
 |---|---|

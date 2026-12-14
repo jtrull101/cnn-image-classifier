@@ -30,7 +30,7 @@ document.addEventListener('alpine:init', () => {
     });
 
     // Fetch and populate the active model name from the API
-    fetch('/api/models')
+    fetch('/api/v1/models')
         .then(r => (r.ok ? r.json() : null))
         .then(data => {
             if (data && window.Alpine) {
@@ -68,7 +68,7 @@ document.addEventListener('alpine:init', () => {
         async syncWithServer() {
             try {
                 // Get server predictions
-                const response = await window.utils.api.get('/api/history?limit=100');
+                const response = await window.utils.api.get('/api/v1/history?limit=100');
                 this.remote = response.predictions || [];
                 
                 // Merge local and remote (deduplicate by image hash)
@@ -239,7 +239,7 @@ function fileUploadComponent() {
                 const formData = new FormData();
                 formData.append('file', this.file);
                 
-                const response = await fetch('/api/predict', {
+                const response = await fetch('/api/v1/predict', {
                     method: 'POST',
                     body: formData
                 });
@@ -325,7 +325,7 @@ function modelSelectorComponent() {
         async loadModels() {
             this.loading = true;
             try {
-                const data = await window.utils.api.get('/api/models');
+                const data = await window.utils.api.get('/api/v1/models');
                 this.models = data.models || [];
                 this.currentModel = data.current_model;
             } catch (e) {
@@ -340,7 +340,7 @@ function modelSelectorComponent() {
             if (modelName === this.currentModel) return;
 
             try {
-                await window.utils.api.post(`/api/models/${modelName}/activate`);
+                await window.utils.api.post(`/api/v1/models/${modelName}/activate`);
                 this.currentModel = modelName;
                 Alpine.store('app').setActiveModel(modelName);
                 window.showToast(`Switched to model: ${modelName}`, 'success');

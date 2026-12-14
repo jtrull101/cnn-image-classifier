@@ -327,7 +327,7 @@ function modelManagerPage() {
         async fetchModels() {
             this.loading = true;
             try {
-                const data = await window.utils.api.get("/api/models");
+                const data = await window.utils.api.get("/api/v1/models");
                 this.models = data.models || [];
                 this.currentModel = data.current_model;
                 Alpine.store("app").setActiveModel(data.current_model);
@@ -341,7 +341,7 @@ function modelManagerPage() {
         async discoverModels() {
             this.discovering = true;
             try {
-                const data = await window.utils.api.get("/api/models/discover");
+                const data = await window.utils.api.get("/api/v1/models/discover");
                 this.discoveredFiles = data.model_files || [];
                 if (this.discoveredFiles.length === 0) {
                     window.showToast("No model files found in configured directories", "info");
@@ -359,7 +359,7 @@ function modelManagerPage() {
             if (modelName === this.currentModel) return;
             this.activating = modelName;
             try {
-                await window.utils.api.post(`/api/models/${modelName}/activate`);
+                await window.utils.api.post(`/api/v1/models/${modelName}/activate`);
                 this.currentModel = modelName;
                 Alpine.store("app").setActiveModel(modelName);
                 window.showToast(`Activated: ${modelName}`, "success");
@@ -378,7 +378,7 @@ function modelManagerPage() {
             this.confirmUnloadName = null;
             this.unloading = modelName;
             try {
-                await window.utils.api.delete(`/api/models/${modelName}`);
+                await window.utils.api.delete(`/api/v1/models/${modelName}`);
                 this.models = this.models.filter(m => m.name !== modelName);
                 if (this.currentModel === modelName) {
                     this.currentModel = this.models.length > 0 ? this.models[0].name : null;
@@ -407,7 +407,7 @@ function modelManagerPage() {
                 if (this.loadForm.name.trim()) {
                     body.model_name = this.loadForm.name.trim();
                 }
-                await window.utils.api.post("/api/models/load", body);
+                await window.utils.api.post("/api/v1/models/load", body);
                 window.showToast("Model loaded successfully", "success");
                 this.loadForm = { path: "", name: "" };
                 await this.fetchModels();

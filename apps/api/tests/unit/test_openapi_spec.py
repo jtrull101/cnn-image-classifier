@@ -25,9 +25,9 @@ def test_rendering_is_stable() -> None:
 @pytest.mark.parametrize(
     ("path", "method"),
     [
-        ("/api/predict", "post"),
-        ("/api/models", "get"),
-        ("/api/training/start", "post"),
+        ("/api/v1/predict", "post"),
+        ("/api/v1/models", "get"),
+        ("/api/v1/training/start", "post"),
         ("/health", "get"),
     ],
 )
@@ -113,8 +113,8 @@ def test_training_schemas_reject_unknown_keys(schema_name: str) -> None:
 
 
 _EVENT_PATHS = [
-    ("/api/training/jobs/{job_id}/events", "TrainingStatusResponse"),
-    ("/api/datasets/download/{job_id}/events", "DownloadStatusResponse"),
+    ("/api/v1/training/jobs/{job_id}/events", "TrainingStatusResponse"),
+    ("/api/v1/datasets/download/{job_id}/events", "DownloadStatusResponse"),
 ]
 
 
