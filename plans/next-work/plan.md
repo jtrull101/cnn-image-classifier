@@ -12,8 +12,8 @@ Taken one at a time; each gets its own `features.json` entry and plan when it st
 - [x] 6. Remote branch cleanup: 57 branches deleted with approval on 2026-12-14; `feat/dynamic-models` kept for the owner to decide
 - [ ] 7. Audit gaps, one PR each:
   - [x] problem+json errors (#170)
-  - [ ] typed job stores (no `dict[str, Any]`)
-  - [ ] structured logs with trace IDs
+  - [x] typed job stores (#172)
+  - [ ] structured logs with trace IDs (OpenTelemetry after it)
   - [ ] `/v1` versioning with cursor pagination
   - [ ] SDK generation with `oasdiff`
   - [ ] pre-commit hooks

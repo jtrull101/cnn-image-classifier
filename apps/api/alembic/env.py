@@ -1,3 +1,4 @@
+import logging
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
@@ -9,9 +10,10 @@ from img_classifier_api.models.prediction import PredictionHistory
 # access to the values within the .ini file in use.
 config = context.config
 
-# Interpret the config file for Python logging. The app runs migrations while it starts, after
-# uvicorn and its own modules created their loggers, so those must stay enabled.
-if config.config_file_name is not None:
+# Interpret the config file for Python logging, but only when nothing has configured it yet (the
+# alembic command line). The app runs migrations while it starts, after it set up its JSON logs,
+# and this file would replace them with plain text. Loggers created earlier must stay enabled.
+if config.config_file_name is not None and not logging.getLogger().handlers:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # add your model's MetaData object here

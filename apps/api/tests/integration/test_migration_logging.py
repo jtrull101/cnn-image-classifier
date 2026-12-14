@@ -47,3 +47,21 @@ def test_loggers_created_before_the_migration_keep_logging() -> None:
         existing.removeHandler(collected)
 
     assert collected.messages == ["after the migration"]
+
+
+@pytest.mark.usefixtures("migrated_database")
+def test_the_migration_keeps_the_json_log_handler_on_the_root_logger() -> None:
+    """Alembic's logging file must not replace the JSON handler the app configured."""
+    from img_classifier_api.database import init_db
+    from img_classifier_api.logging_setup import JsonFormatter, configure_logging
+
+    root = logging.getLogger()
+    before = list(root.handlers)
+    try:
+        configure_logging()
+        init_db()
+        formatters = [type(handler.formatter) for handler in root.handlers]
+        assert formatters.count(JsonFormatter) == 1
+        assert root.level == logging.INFO
+    finally:
+        root.handlers[:] = before

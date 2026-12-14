@@ -35,3 +35,4 @@ nav:
       - 12. Ship only the CUDA files NVIDIA lists, and train without XLA: adr/0012-ship-only-the-cuda-files-nvidia-lists-and-train-without-xla.md
       - 13. Opt-in XLA with a user-fetched ptxas: adr/0013-opt-in-xla-with-a-user-fetched-ptxas.md
       - 14. Send errors as problem+json: adr/0014-send-errors-as-problem-json.md
+      - 15. Write JSON logs with a trace id: adr/0015-write-json-logs-with-a-trace-id.md
