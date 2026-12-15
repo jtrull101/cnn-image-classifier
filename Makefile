@@ -168,7 +168,7 @@ install-hooks: ## Point Git at .githooks (format check, lint, staged secret scan
 mutation: ## Mutation-test the API's guarded modules; fails if any mutant goes undetected
 	cd apps/api && uv run mutmut run
 	cd apps/api && uv run mutmut export-cicd-stats
-	uv run python scripts/check_mutation.py
+	uv run python scripts/check_mutation.py || { cd apps/api && uv run mutmut results; exit 1; }  # list the survivors, still failing
 
 security: ## Scan for secrets, vulnerable dependencies and insecure code
 	@bash scripts/security.sh
