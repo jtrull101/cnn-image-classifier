@@ -118,7 +118,7 @@ class IdempotencyStore:
             owner = object()
             self._entries[slot] = _Entry(fingerprint, owner, self._clock() + self._ttl)
             while len(self._entries) > self._capacity:
-                self._entries.popitem(last=False)
+                del self._entries[next(iter(self._entries))]  # the oldest
             return Reservation(self, slot, owner)
         if entry.fingerprint != fingerprint:
             raise KeyReusedError
@@ -161,13 +161,9 @@ class ReplayedResponse(Exception):
         self.response = response
 
 
-def _fingerprint(request: Request, body: bytes) -> str:
-    """A digest of the method, path and body: what makes two requests 'the same'."""
-    digest = hashlib.sha256()
-    for part in (request.method.encode(), request.url.path.encode(), body):
-        digest.update(len(part).to_bytes(8, "big"))
-        digest.update(part)
-    return digest.hexdigest()
+def _fingerprint(body: bytes) -> str:
+    """A digest of the request body; the slot already holds the method, path and key."""
+    return hashlib.sha256(body).hexdigest()
 
 
 async def idempotency(
@@ -196,7 +192,7 @@ async def idempotency(
     store: IdempotencyStore = request.app.state.idempotency
     slot = (request.method, request.url.path, key)
     try:
-        outcome = store.begin(slot, _fingerprint(request, await request.body()))
+        outcome = store.begin(slot, _fingerprint(await request.body()))
     except KeyReusedError:
         raise ProblemError(
             422,
@@ -262,7 +258,7 @@ def _content_type(message: Message) -> str:
     """The ``content-type`` of a response-start message, or an empty string."""
     for name, value in message.get("headers", ()):
         if name == b"content-type":
-            return value.decode("latin-1")
+            return value.decode()
     return ""
 
 

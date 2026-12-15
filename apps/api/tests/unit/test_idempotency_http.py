@@ -4,7 +4,7 @@ import asyncio
 
 import httpx
 import pytest
-from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Response
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from starlette.types import Message, Receive, Scope, Send
@@ -14,6 +14,8 @@ from img_classifier_api.idempotency import (
     REPLAYED_HEADER,
     IdempotencyMiddleware,
     IdempotencyStore,
+    Reservation,
+    StoredResponse,
     idempotency,
     install,
 )
@@ -121,6 +123,7 @@ def test_the_same_key_with_another_body_is_a_422_problem_and_does_not_run(rig: _
     assert response.status_code == 422
     assert response.headers["content-type"] == "application/problem+json"
     assert response.json()["code"] == "idempotency_key_reused"
+    assert response.json()["detail"] == "This Idempotency-Key was used for a different request"
     assert rig.started == ["a"]
 
 
@@ -140,6 +143,9 @@ def test_a_malformed_key_is_a_400_problem(rig: _App, key: str) -> None:
     )
     assert response.status_code == 400
     assert response.json()["code"] == "idempotency_key_invalid"
+    assert response.json()["detail"] == (
+        "Idempotency-Key must be 1 to 255 printable ASCII characters"
+    )
     assert rig.started == []
 
 
@@ -205,6 +211,7 @@ async def test_a_repeat_while_the_first_is_running_is_a_409_and_the_first_still_
         repeat = await client.post("/jobs", json=_BODY, headers=_KEY)
         assert repeat.status_code == 409
         assert repeat.json()["code"] == "idempotency_request_in_progress"
+        assert repeat.json()["detail"] == "A request with this Idempotency-Key is still running"
         rig.gate.set()
         assert (await first).status_code == 200
         replay = await client.post("/jobs", json=_BODY, headers=_KEY)
@@ -235,6 +242,56 @@ def test_a_response_too_large_to_keep_is_not_stored() -> None:
     client.post("/jobs", json=_BODY, headers=_KEY)
     client.post("/jobs", json=_BODY, headers=_KEY)
     assert rig.started == ["a", "a"]
+
+
+def test_a_response_without_a_content_type_is_replayed_without_one() -> None:
+    rig = _App()
+
+    @rig.app.post("/bare", dependencies=[Depends(idempotency)])
+    async def bare() -> Response:
+        return Response(content=b"ok")
+
+    client = TestClient(rig.app)
+    first = client.post("/bare", headers=_KEY)
+    second = client.post("/bare", headers=_KEY)
+    assert "content-type" not in first.headers
+    assert second.headers[REPLAYED_HEADER] == "true"
+    assert "content-type" not in second.headers
+    assert second.content == b"ok"
+
+
+def test_a_response_exactly_at_the_size_limit_is_kept_and_one_byte_more_is_not() -> None:
+    body = b'{"job_id":"job-1"}'
+    kept = _App(IdempotencyStore(max_response_bytes=len(body)))
+    dropped = _App(IdempotencyStore(max_response_bytes=len(body) - 1))
+    for rig in (kept, dropped):
+        client = TestClient(rig.app)
+        client.post("/jobs", json=_BODY, headers=_KEY)
+        client.post("/jobs", json=_BODY, headers=_KEY)
+    assert kept.started == ["a"]
+    assert dropped.started == ["a", "a"]
+
+
+def test_a_response_started_without_a_header_list_still_completes_the_key() -> None:
+    store = IdempotencyStore()
+    slot = ("POST", "/raw", "k")
+    reservation = store.begin(slot, "f")
+    assert isinstance(reservation, Reservation)
+
+    async def raw(scope: Scope, receive: Receive, send: Send) -> None:
+        scope["state"] = {"idempotency": reservation}
+        await send({"type": "http.response.start", "status": 202})
+        await send({"type": "http.response.body", "body": b"ab", "more_body": True})
+        await send({"type": "http.response.body"})
+
+    async def receive() -> Message:
+        raise AssertionError("not called")
+
+    async def send(message: Message) -> None:
+        return None
+
+    asyncio.run(IdempotencyMiddleware(raw)({"type": "http"}, receive, send))
+    assert store.begin(slot, "f") == StoredResponse(202, b"ab", "")
 
 
 def test_the_middleware_passes_other_scopes_through() -> None:
