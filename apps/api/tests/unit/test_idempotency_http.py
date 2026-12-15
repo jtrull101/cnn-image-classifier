@@ -1,0 +1,253 @@
+"""``Idempotency-Key`` makes a retried job-starting request run once."""
+
+import asyncio
+
+import httpx
+import pytest
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi.testclient import TestClient
+from pydantic import BaseModel
+from starlette.types import Message, Receive, Scope, Send
+
+from img_classifier_api.idempotency import (
+    IDEMPOTENCY_KEY_HEADER,
+    REPLAYED_HEADER,
+    IdempotencyMiddleware,
+    IdempotencyStore,
+    idempotency,
+    install,
+)
+from img_classifier_api.problem import install as install_problem_errors
+
+pytestmark = pytest.mark.unit
+
+_KEY = {IDEMPOTENCY_KEY_HEADER: "retry-1"}
+_BODY = {"name": "a"}
+
+
+class _Job(BaseModel):
+    job_id: str
+
+
+class _App:
+    """A tiny app shaped like the real one: router-level auth, a route-level idempotency check."""
+
+    def __init__(self, store: IdempotencyStore | None = None) -> None:
+        self.started: list[str] = []
+        self.authorized = True
+        self.gate: asyncio.Event | None = None
+        self.entered = asyncio.Event()
+        self.fail_with: Exception | None = None
+        self.app = FastAPI()
+        install_problem_errors(self.app)
+        install(self.app, IdempotencyStore() if store is None else store)
+        router = APIRouter()
+
+        @router.post("/jobs", dependencies=[Depends(idempotency)])
+        async def start(job: dict[str, str]) -> _Job:
+            self.entered.set()
+            if self.gate is not None:
+                await self.gate.wait()
+            if self.fail_with is not None:
+                raise self.fail_with
+            self.started.append(job["name"])
+            return _Job(job_id=f"job-{len(self.started)}")
+
+        @router.post("/created", status_code=201, dependencies=[Depends(idempotency)])
+        async def created() -> _Job:
+            self.started.append("created")
+            return _Job(job_id="made")
+
+        @router.post("/plain")
+        async def plain() -> _Job:
+            self.started.append("plain")
+            return _Job(job_id=f"job-{len(self.started)}")
+
+        def auth() -> None:
+            if not self.authorized:
+                raise HTTPException(401, "Missing bearer token")
+
+        self.app.include_router(router, dependencies=[Depends(auth)])
+
+
+@pytest.fixture
+def rig() -> _App:
+    return _App()
+
+
+def test_a_retry_with_the_same_key_replays_the_first_response_and_runs_once(rig: _App) -> None:
+    client = TestClient(rig.app)
+    first = client.post("/jobs", json=_BODY, headers=_KEY)
+    second = client.post("/jobs", json=_BODY, headers=_KEY)
+    assert rig.started == ["a"]
+    assert (second.status_code, second.json()) == (first.status_code, first.json())
+    assert REPLAYED_HEADER not in first.headers
+    assert second.headers[REPLAYED_HEADER] == "true"
+    assert second.headers["content-type"] == first.headers["content-type"]
+
+
+def test_a_replay_keeps_the_original_status_code(rig: _App) -> None:
+    client = TestClient(rig.app)
+    statuses = [client.post("/created", headers=_KEY).status_code for _ in range(2)]
+    assert statuses == [201, 201]
+    assert rig.started == ["created"]
+
+
+def test_without_a_key_every_request_runs(rig: _App) -> None:
+    client = TestClient(rig.app)
+    client.post("/jobs", json=_BODY)
+    client.post("/jobs", json=_BODY)
+    assert rig.started == ["a", "a"]
+
+
+def test_a_route_without_the_check_ignores_the_header(rig: _App) -> None:
+    client = TestClient(rig.app)
+    client.post("/plain", headers=_KEY)
+    client.post("/plain", headers=_KEY)
+    assert rig.started == ["plain", "plain"]
+
+
+def test_different_keys_run_separately(rig: _App) -> None:
+    client = TestClient(rig.app)
+    client.post("/jobs", json=_BODY, headers={IDEMPOTENCY_KEY_HEADER: "one"})
+    client.post("/jobs", json=_BODY, headers={IDEMPOTENCY_KEY_HEADER: "two"})
+    assert rig.started == ["a", "a"]
+
+
+def test_the_same_key_with_another_body_is_a_422_problem_and_does_not_run(rig: _App) -> None:
+    client = TestClient(rig.app)
+    client.post("/jobs", json=_BODY, headers=_KEY)
+    response = client.post("/jobs", json={"name": "b"}, headers=_KEY)
+    assert response.status_code == 422
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json()["code"] == "idempotency_key_reused"
+    assert rig.started == ["a"]
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        pytest.param("", id="empty"),
+        pytest.param("has space", id="space"),
+        pytest.param("tab\tkey", id="control-character"),
+        pytest.param("café", id="non-ascii"),
+        pytest.param("k" * 256, id="too-long"),
+    ],
+)
+def test_a_malformed_key_is_a_400_problem(rig: _App, key: str) -> None:
+    response = TestClient(rig.app).post(
+        "/jobs", json=_BODY, headers={IDEMPOTENCY_KEY_HEADER: key.encode()}
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == "idempotency_key_invalid"
+    assert rig.started == []
+
+
+def test_the_longest_allowed_key_works(rig: _App) -> None:
+    client = TestClient(rig.app)
+    headers = {IDEMPOTENCY_KEY_HEADER: "k" * 255}
+    client.post("/jobs", json=_BODY, headers=headers)
+    client.post("/jobs", json=_BODY, headers=headers)
+    assert rig.started == ["a"]
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(HTTPException(404, "no dataset"), id="404"),
+        pytest.param(HTTPException(503, "later"), id="503"),
+        pytest.param(RuntimeError("boom"), id="unhandled"),
+    ],
+)
+def test_a_failed_request_is_not_stored_so_the_retry_runs(rig: _App, failure: Exception) -> None:
+    client = TestClient(rig.app, raise_server_exceptions=False)
+    rig.fail_with = failure
+    assert client.post("/jobs", json=_BODY, headers=_KEY).status_code >= 400
+    rig.fail_with = None
+    retry = client.post("/jobs", json=_BODY, headers=_KEY)
+    assert retry.status_code == 200
+    assert REPLAYED_HEADER not in retry.headers
+    assert rig.started == ["a"]
+
+
+def test_an_invalid_body_is_not_stored(rig: _App) -> None:
+    client = TestClient(rig.app)
+    assert client.post("/jobs", json=["not", "a", "dict"], headers=_KEY).status_code == 422
+    assert client.post("/jobs", json=_BODY, headers=_KEY).status_code == 200
+
+
+def test_an_unauthenticated_caller_is_refused_and_never_sees_a_stored_response(rig: _App) -> None:
+    client = TestClient(rig.app)
+    client.post("/jobs", json=_BODY, headers=_KEY)
+    rig.authorized = False
+    response = client.post("/jobs", json=_BODY, headers=_KEY)
+    assert response.status_code == 401
+    assert REPLAYED_HEADER not in response.headers
+    assert rig.started == ["a"]
+
+
+def test_an_unauthenticated_request_does_not_reserve_the_key(rig: _App) -> None:
+    client = TestClient(rig.app)
+    rig.authorized = False
+    client.post("/jobs", json=_BODY, headers=_KEY)
+    rig.authorized = True
+    assert client.post("/jobs", json=_BODY, headers=_KEY).status_code == 200
+    assert rig.started == ["a"]
+
+
+async def test_a_repeat_while_the_first_is_running_is_a_409_and_the_first_still_finishes() -> None:
+    rig = _App()
+    rig.gate = asyncio.Event()
+    transport = httpx.ASGITransport(app=rig.app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+        first = asyncio.create_task(client.post("/jobs", json=_BODY, headers=_KEY))
+        await rig.entered.wait()
+        repeat = await client.post("/jobs", json=_BODY, headers=_KEY)
+        assert repeat.status_code == 409
+        assert repeat.json()["code"] == "idempotency_request_in_progress"
+        rig.gate.set()
+        assert (await first).status_code == 200
+        replay = await client.post("/jobs", json=_BODY, headers=_KEY)
+    assert replay.headers[REPLAYED_HEADER] == "true"
+    assert rig.started == ["a"]
+
+
+async def test_many_concurrent_retries_run_the_work_once() -> None:
+    rig = _App()
+    rig.gate = asyncio.Event()
+    transport = httpx.ASGITransport(app=rig.app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+        tasks = [
+            asyncio.create_task(client.post("/jobs", json=_BODY, headers=_KEY)) for _ in range(100)
+        ]
+        await rig.entered.wait()
+        rig.gate.set()
+        responses = await asyncio.gather(*tasks)
+    assert rig.started == ["a"]
+    statuses = sorted(r.status_code for r in responses)
+    assert statuses.count(200) >= 1
+    assert set(statuses) <= {200, 409}
+
+
+def test_a_response_too_large_to_keep_is_not_stored() -> None:
+    rig = _App(IdempotencyStore(max_response_bytes=10))
+    client = TestClient(rig.app)
+    client.post("/jobs", json=_BODY, headers=_KEY)
+    client.post("/jobs", json=_BODY, headers=_KEY)
+    assert rig.started == ["a", "a"]
+
+
+def test_the_middleware_passes_other_scopes_through() -> None:
+    seen: list[str] = []
+
+    async def inner(scope: Scope, receive: Receive, send: Send) -> None:
+        seen.append(scope["type"])
+
+    async def no_receive() -> Message:
+        raise AssertionError("not called")
+
+    async def no_send(message: Message) -> None:
+        raise AssertionError("not called")
+
+    asyncio.run(IdempotencyMiddleware(inner)({"type": "websocket"}, no_receive, no_send))
+    assert seen == ["websocket"]

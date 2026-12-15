@@ -76,6 +76,9 @@ staging. Python 3.12 to 3.13.
 - Every request is an OpenTelemetry span with latency, request-count and active-request metrics
   (`telemetry.py`, ADR 18). They are exported over OTLP/HTTP only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
   The SDK is held at 1.45 until FastAPI stops importing `opentelemetry._logs`.
+- Routes that start work (`/training/start`, `/datasets/download/url`, `/datasets/download/kaggle`) accept an
+  `Idempotency-Key` header (`idempotency.py`, ADR 19): a retry with the same key and body replays the first
+  response. Add `dependencies=[Depends(idempotency)]` and `IDEMPOTENCY_RESPONSES` to any new route that starts work.
 - `/ws` is the WebSocket for real-time training progress. It needs the same token and closes the
   connection with code 1008 without it.
 - `GET /api/v1/training/jobs/{job_id}/events` and `GET /api/v1/datasets/download/{job_id}/events` stream a

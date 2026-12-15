@@ -265,6 +265,18 @@
     "notes": "404 details and the allowed-directories 403 are not covered."
   },
   {
+    "id": "idempotency-keys",
+    "title": "Idempotency keys on job-starting POSTs",
+    "status": "done",
+    "plan": "plans/idempotency-keys/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_idempotency_store.py",
+      "apps/api/tests/unit/test_idempotency_http.py",
+      "apps/api/tests/unit/test_idempotency_routes.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "image-scan-ci",
     "title": "Scan the API image with Trivy and publish an SBOM",
     "status": "blocked",

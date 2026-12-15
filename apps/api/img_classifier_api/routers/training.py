@@ -17,6 +17,7 @@ from img_classifier_training import HyperparameterSpace, OptimizerType, Training
 from pydantic import BaseModel, ConfigDict, Field
 
 from img_classifier_api.dataset_paths import confine, datasets_dir
+from img_classifier_api.idempotency import IDEMPOTENCY_RESPONSES, idempotency
 from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.job_store import JobStore
 from img_classifier_api.pagination import InvalidCursorError, decode_page_cursor, encode_cursor
@@ -307,7 +308,12 @@ async def get_dataset_info(request: DatasetInfoRequest) -> DatasetInfoResponse:
         raise HTTPException(500, "Failed to analyze dataset") from e
 
 
-@router.post("/training/start", response_model=TrainingJobResponse)
+@router.post(
+    "/training/start",
+    response_model=TrainingJobResponse,
+    dependencies=[Depends(idempotency)],
+    responses=IDEMPOTENCY_RESPONSES,
+)
 async def start_training_job(
     request: TrainingJobRequest, background_tasks: BackgroundTasks
 ) -> TrainingJobResponse:
