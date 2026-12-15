@@ -73,6 +73,9 @@ staging. Python 3.12 to 3.13.
   Raise `HTTPException`, or `ProblemError` for a machine-readable `code`; never build error bodies by hand.
 - Logs are JSON, one object per line, with a `trace_id` (`logging_setup.py`). A valid `traceparent` header
   sets it; the response returns it as `X-Trace-Id`. Never log query strings, headers or secrets.
+- Every request is an OpenTelemetry span with latency, request-count and active-request metrics
+  (`telemetry.py`, ADR 18). They are exported over OTLP/HTTP only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+  The SDK is held at 1.45 until FastAPI stops importing `opentelemetry._logs`.
 - `/ws` is the WebSocket for real-time training progress. It needs the same token and closes the
   connection with code 1008 without it.
 - `GET /api/v1/training/jobs/{job_id}/events` and `GET /api/v1/datasets/download/{job_id}/events` stream a

@@ -8,6 +8,7 @@ This API provides endpoints for:
 - Dynamic class label handling
 """
 
+import asyncio
 import json
 import logging
 import os
@@ -50,6 +51,7 @@ from img_classifier_api.problem import install as install_problem_errors
 from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo, error_response
 from img_classifier_api.sse_openapi import install as install_sse_openapi
+from img_classifier_api.telemetry import install_telemetry, load_telemetry_settings
 from img_classifier_api.upload_limit import max_upload_bytes
 from img_classifier_api.websocket_manager import manager as ws_manager
 
@@ -317,6 +319,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             "Could not auto-load model on startup; server will run without a model", exc_info=True
         )
     yield
+    # Export what is pending; blocking, bounded by the exporter timeout, so off the event loop.
+    await asyncio.to_thread(telemetry.shutdown)
 
 
 app = FastAPI(
@@ -332,6 +336,8 @@ install_sse_openapi(app)
 install_problem_errors(app)
 app.add_middleware(CSPMiddleware)
 app.add_middleware(TraceMiddleware)
+# Added last so its span is current when TraceMiddleware reads the trace id.
+telemetry = install_telemetry(app, load_telemetry_settings(os.environ))
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 app.state.model_manager = model_manager

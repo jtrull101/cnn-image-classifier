@@ -39,3 +39,4 @@ nav:
       - 15. Write JSON logs with a trace id: adr/0015-write-json-logs-with-a-trace-id.md
       - 16. Version the API under /api/v1 and page lists by cursor: adr/0016-version-the-api-under-v1-and-page-by-cursor.md
       - 17. Generate an Angular client, gate breaking changes, remove the /api aliases: adr/0017-generate-an-angular-client-and-remove-the-api-aliases.md
+      - 18. Export OpenTelemetry traces and metrics over OTLP: adr/0018-export-opentelemetry-traces-and-metrics-over-otlp.md
