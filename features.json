@@ -365,6 +365,17 @@
     "notes": ""
   },
   {
+    "id": "list-paging",
+    "title": "Cursor paging for the models and datasets lists",
+    "status": "done",
+    "plan": "plans/list-paging/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_pagination.py",
+      "apps/api/tests/unit/test_list_paging.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "major-dependency-upgrades",
     "title": "Apply the major dependency upgrades",
     "status": "done",

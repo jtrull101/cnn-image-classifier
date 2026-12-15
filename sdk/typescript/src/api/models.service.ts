@@ -228,16 +228,48 @@ export class ModelsService extends BaseService {
 
     /**
      * List Models
-     * List all loaded models.  Args:     request: FastAPI request object  Returns:     AvailableModelsResponse: List of loaded models and current active model
+     * List loaded models by name, a page at a time.  Args:     request: FastAPI request object     limit: Maximum number of models to return     skip: Number of models to skip (old clients; prefer &#x60;&#x60;cursor&#x60;&#x60;)     cursor: &#x60;&#x60;next_cursor&#x60;&#x60; of the previous page  Returns:     AvailableModelsResponse: A page of models, the current active model and the next cursor  Raises:     HTTPException: 400 if the cursor is invalid or is combined with skip
      * @endpoint get /api/v1/models
+     * @param limit Items per page
+     * @param skip Items to skip; use &#x60;cursor&#x60; instead
+     * @param cursor &#x60;next_cursor&#x60; of the previous page; not allowed together with &#x60;skip&#x60;
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listModels(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<AvailableModelsResponse>;
-    public listModels(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<AvailableModelsResponse>>;
-    public listModels(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<AvailableModelsResponse>>;
-    public listModels(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listModels(limit?: number, skip?: number, cursor?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<AvailableModelsResponse>;
+    public listModels(limit?: number, skip?: number, cursor?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<AvailableModelsResponse>>;
+    public listModels(limit?: number, skip?: number, cursor?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<AvailableModelsResponse>>;
+    public listModels(limit?: number, skip?: number, cursor?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'limit',
+            <any>limit,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'skip',
+            <any>skip,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'cursor',
+            <any>cursor,
+            QueryParamStyle.Form,
+            true,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -273,6 +305,7 @@ export class ModelsService extends BaseService {
         return this.httpClient.request<AvailableModelsResponse>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

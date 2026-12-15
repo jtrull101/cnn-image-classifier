@@ -7,6 +7,7 @@ from img_classifier_api.pagination import (
     decode_cursor,
     decode_page_cursor,
     encode_cursor,
+    page_by_name,
 )
 
 pytestmark = pytest.mark.unit
@@ -114,3 +115,75 @@ def test_the_skip_refusal_says_why() -> None:
     with pytest.raises(InvalidCursorError) as refused:
         decode_page_cursor(encode_cursor("a", "b"), 3, 2)
     assert str(refused.value) == "cursor cannot be combined with skip"
+
+
+_NAMES = ["delta", "alpha", "echo", "charlie", "bravo"]  # deliberately unsorted
+
+
+def _page(cursor: str | None = None, limit: int = 2, skip: int = 0) -> tuple[list[str], str | None]:
+    items, next_cursor = page_by_name(_NAMES, str, limit, cursor, skip)
+    return list(items), next_cursor
+
+
+def test_a_page_is_sorted_by_name_and_has_a_cursor_while_more_remain() -> None:
+    items, next_cursor = _page()
+    assert items == ["alpha", "bravo"]
+    assert next_cursor is not None
+
+
+def test_following_the_cursors_visits_every_item_once_in_order() -> None:
+    seen: list[str] = []
+    cursor: str | None = None
+    while True:
+        items, cursor = _page(cursor)
+        seen += items
+        if cursor is None:
+            break
+    assert seen == sorted(_NAMES)
+
+
+@pytest.mark.parametrize(
+    ("limit", "expected_cursor_is_none"),
+    [
+        pytest.param(5, True, id="limit-equals-count"),
+        pytest.param(6, True, id="limit-above-count"),
+        pytest.param(4, False, id="one-item-left"),
+    ],
+)
+def test_the_last_page_has_no_cursor(limit: int, expected_cursor_is_none: bool) -> None:
+    _, next_cursor = _page(limit=limit)
+    assert (next_cursor is None) is expected_cursor_is_none
+
+
+def test_an_empty_list_gives_an_empty_page_without_a_cursor() -> None:
+    items, next_cursor = page_by_name([], str, 10, None, 0)
+    assert (list(items), next_cursor) == ([], None)
+
+
+def test_the_page_after_a_cursor_survives_the_removal_of_the_item_it_named() -> None:
+    _, cursor = _page()  # ends at bravo
+    names = [name for name in _NAMES if name != "bravo"]
+    items, _ = page_by_name(names, str, 2, cursor, 0)
+    assert list(items) == ["charlie", "delta"]
+
+
+def test_the_page_after_a_cursor_includes_items_added_after_the_last_seen_one() -> None:
+    _, cursor = _page()
+    items, _ = page_by_name([*_NAMES, "bravo2"], str, 2, cursor, 0)
+    assert list(items) == ["bravo2", "charlie"]
+
+
+def test_skip_without_a_cursor_still_works_for_old_clients() -> None:
+    items, _ = _page(skip=3)
+    assert items == ["delta", "echo"]
+
+
+def test_a_cursor_with_skip_is_refused() -> None:
+    _, cursor = _page()
+    with pytest.raises(InvalidCursorError):
+        page_by_name(_NAMES, str, 2, cursor, 1)
+
+
+def test_a_cursor_with_the_wrong_shape_is_refused() -> None:
+    with pytest.raises(InvalidCursorError):
+        page_by_name(_NAMES, str, 2, encode_cursor("a", "b"), 0)

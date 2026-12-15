@@ -16,6 +16,13 @@ import { DatasetSummary } from './datasetSummary';
 export interface ListDatasetsResponse { 
     datasets: Array<DatasetSummary>;
     datasets_dir: string;
+    /**
+     * Pass as `cursor` to get the next page; null on the last page
+     */
+    next_cursor?: string | null;
+    /**
+     * Number of datasets in all pages
+     */
     total: number;
 }
 

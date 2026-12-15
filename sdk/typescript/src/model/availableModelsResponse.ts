@@ -16,5 +16,13 @@ import { ModelInfo } from './modelInfo';
 export interface AvailableModelsResponse { 
     current_model?: string | null;
     models: Array<ModelInfo>;
+    /**
+     * Pass as `cursor` to get the next page; null on the last page
+     */
+    next_cursor?: string | null;
+    /**
+     * Number of models in all pages
+     */
+    total: number;
 }
 
