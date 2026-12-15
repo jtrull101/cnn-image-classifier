@@ -11,7 +11,7 @@ from img_classifier_api.dataset_paths import datasets_dir as datasets_dir_path
 
 pytestmark = pytest.mark.unit
 
-_ROUTES = ["/api/training/dataset-info", "/api/training/start"]
+_ROUTES = ["/api/v1/training/dataset-info", "/api/v1/training/start"]
 
 
 @pytest.fixture
@@ -87,7 +87,7 @@ def test_a_missing_dataset_inside_the_directory_is_not_found(
 def test_url_downloads_cannot_name_a_path_outside(datasets_dir: Path, body: dict[str, str]) -> None:
     """A download name or URL filename that would write elsewhere is rejected up front."""
     with patch("img_classifier_api.routers.datasets._run_url_download"):
-        response = TestClient(app).post("/api/datasets/download/url", json=body)
+        response = TestClient(app).post("/api/v1/datasets/download/url", json=body)
 
     assert response.status_code == 400
 
@@ -105,7 +105,7 @@ def test_kaggle_downloads_cannot_name_a_path_outside(
     datasets_dir: Path, body: dict[str, str]
 ) -> None:
     """Kaggle names and slugs are checked before the secret store is asked for anything."""
-    response = TestClient(app).post("/api/datasets/download/kaggle", json=body)
+    response = TestClient(app).post("/api/v1/datasets/download/kaggle", json=body)
 
     assert response.status_code == 400
 
@@ -123,7 +123,7 @@ def test_kaggle_downloads_cannot_name_a_path_outside(
 def test_only_https_downloads_are_accepted(datasets_dir: Path, url: str) -> None:
     """Plaintext and other schemes are refused when the request arrives."""
     with patch("img_classifier_api.routers.datasets._run_url_download"):
-        response = TestClient(app).post("/api/datasets/download/url", json={"url": url})
+        response = TestClient(app).post("/api/v1/datasets/download/url", json={"url": url})
 
     assert response.status_code == 400
 

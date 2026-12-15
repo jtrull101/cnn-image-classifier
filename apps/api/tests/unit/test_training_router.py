@@ -55,7 +55,7 @@ def _mock_detect_result(dataset_path: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# GET /api/training/dataset-info
+# GET /api/v1/training/dataset-info
 # ---------------------------------------------------------------------------
 
 
@@ -65,7 +65,7 @@ class TestGetDatasetInfo:
         with patch("img_classifier_api.routers.training.DatasetDetector") as mock_cls:
             mock_cls.return_value.detect.return_value = info
             response = client.post(
-                "/api/training/dataset-info",
+                "/api/v1/training/dataset-info",
                 json={"dataset_path": str(tmp_path)},
             )
 
@@ -80,7 +80,7 @@ class TestGetDatasetInfo:
     def test_404_when_path_does_not_exist(self, client, tmp_path):
         missing = str(tmp_path / "no_such_dir")
         response = client.post(
-            "/api/training/dataset-info",
+            "/api/v1/training/dataset-info",
             json={"dataset_path": missing},
         )
         assert response.status_code == 404
@@ -89,7 +89,7 @@ class TestGetDatasetInfo:
         file_path = tmp_path / "data.txt"
         file_path.write_text("hello")
         response = client.post(
-            "/api/training/dataset-info",
+            "/api/v1/training/dataset-info",
             json={"dataset_path": str(file_path)},
         )
         assert response.status_code == 400
@@ -98,14 +98,14 @@ class TestGetDatasetInfo:
         with patch("img_classifier_api.routers.training.DatasetDetector") as mock_cls:
             mock_cls.return_value.detect.side_effect = RuntimeError("disk error")
             response = client.post(
-                "/api/training/dataset-info",
+                "/api/v1/training/dataset-info",
                 json={"dataset_path": str(tmp_path)},
             )
         assert response.status_code == 500
 
 
 # ---------------------------------------------------------------------------
-# POST /api/training/start
+# POST /api/v1/training/start
 # ---------------------------------------------------------------------------
 
 
@@ -113,7 +113,7 @@ class TestStartTrainingJob:
     def test_creates_queued_job(self, client, tmp_path):
         with patch("img_classifier_api.routers.training.run_training_job"):
             response = client.post(
-                "/api/training/start",
+                "/api/v1/training/start",
                 json={"dataset_path": str(tmp_path), "project_name": "proj"},
             )
         assert response.status_code == 200
@@ -125,7 +125,7 @@ class TestStartTrainingJob:
     def test_job_stored_in_memory(self, client, tmp_path):
         with patch("img_classifier_api.routers.training.run_training_job"):
             response = client.post(
-                "/api/training/start",
+                "/api/v1/training/start",
                 json={"dataset_path": str(tmp_path), "project_name": "proj"},
             )
         job_id = response.json()["job_id"]
@@ -133,7 +133,7 @@ class TestStartTrainingJob:
 
     def test_404_when_dataset_missing(self, client, tmp_path):
         response = client.post(
-            "/api/training/start",
+            "/api/v1/training/start",
             json={
                 "dataset_path": str(tmp_path / "missing"),
                 "project_name": "proj",
@@ -145,14 +145,14 @@ class TestStartTrainingJob:
         """Endpoint must accept requests with only required fields."""
         with patch("img_classifier_api.routers.training.run_training_job"):
             response = client.post(
-                "/api/training/start",
+                "/api/v1/training/start",
                 json={"dataset_path": str(tmp_path), "project_name": "p"},
             )
         assert response.status_code == 200
 
 
 # ---------------------------------------------------------------------------
-# GET /api/training/status/{job_id}
+# GET /api/v1/training/status/{job_id}
 # ---------------------------------------------------------------------------
 
 
@@ -178,24 +178,24 @@ class TestGetTrainingStatus:
 
     def test_returns_job_status(self, client):
         self._insert_job("abc", "running")
-        response = client.get("/api/training/status/abc")
+        response = client.get("/api/v1/training/status/abc")
         assert response.status_code == 200
         data = response.json()
         assert data["job_id"] == "abc"
         assert data["status"] == "running"
 
     def test_404_for_unknown_job(self, client):
-        response = client.get("/api/training/status/does-not-exist")
+        response = client.get("/api/v1/training/status/does-not-exist")
         assert response.status_code == 404
 
     def test_progress_field_present(self, client):
         self._insert_job("xyz")
-        data = client.get("/api/training/status/xyz").json()
+        data = client.get("/api/v1/training/status/xyz").json()
         assert "progress" in data
 
 
 # ---------------------------------------------------------------------------
-# GET /api/training/jobs
+# GET /api/v1/training/jobs
 # ---------------------------------------------------------------------------
 
 
@@ -226,7 +226,7 @@ class TestListTrainingJobs:
         return ids
 
     def test_empty_list(self, client):
-        response = client.get("/api/training/jobs")
+        response = client.get("/api/v1/training/jobs")
         assert response.status_code == 200
         data = response.json()
         assert data["jobs"] == []
@@ -234,29 +234,29 @@ class TestListTrainingJobs:
 
     def test_returns_all_jobs(self, client):
         self._insert_n_jobs(3)
-        data = client.get("/api/training/jobs").json()
+        data = client.get("/api/v1/training/jobs").json()
         assert data["total"] == 3
         assert len(data["jobs"]) == 3
 
     def test_limit_parameter(self, client):
         self._insert_n_jobs(10)
-        data = client.get("/api/training/jobs?limit=4").json()
+        data = client.get("/api/v1/training/jobs?limit=4").json()
         assert len(data["jobs"]) == 4
         assert data["total"] == 10
 
     def test_skip_parameter(self, client):
         self._insert_n_jobs(5)
-        data = client.get("/api/training/jobs?skip=3").json()
+        data = client.get("/api/v1/training/jobs?skip=3").json()
         assert len(data["jobs"]) == 2  # 5 - 3 = 2
 
     def test_skip_beyond_total_returns_empty(self, client):
         self._insert_n_jobs(3)
-        data = client.get("/api/training/jobs?skip=10").json()
+        data = client.get("/api/v1/training/jobs?skip=10").json()
         assert data["jobs"] == []
 
 
 # ---------------------------------------------------------------------------
-# DELETE /api/training/jobs/{job_id}
+# DELETE /api/v1/training/jobs/{job_id}
 # ---------------------------------------------------------------------------
 
 
@@ -283,17 +283,17 @@ class TestCancelTrainingJob:
 
     def test_removes_job(self, client):
         self._insert_job("del-me")
-        response = client.delete("/api/training/jobs/del-me")
+        response = client.delete("/api/v1/training/jobs/del-me")
         assert response.status_code == 200
         assert "del-me" not in training_module.training_jobs
 
     def test_returns_message_response(self, client):
         self._insert_job("bye")
-        data = client.delete("/api/training/jobs/bye").json()
+        data = client.delete("/api/v1/training/jobs/bye").json()
         assert "message" in data
 
     def test_404_for_unknown_job(self, client):
-        response = client.delete("/api/training/jobs/ghost")
+        response = client.delete("/api/v1/training/jobs/ghost")
         assert response.status_code == 404
 
 

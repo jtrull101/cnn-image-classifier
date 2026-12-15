@@ -161,3 +161,14 @@ def test_only_training_jobs_can_be_cancelled() -> None:
         ["cancelled", "completed", "failed", "queued", "running"],
         ["completed", "failed", "queued", "running"],
     )
+
+
+def test_operation_ids_are_the_handler_names_and_unique() -> None:
+    """Generated clients name their methods after these, so they must read well and not clash."""
+    ids = [
+        operation["operationId"]
+        for item in app.openapi()["paths"].values()
+        for operation in item.values()
+    ]
+    assert len(ids) == len(set(ids))
+    assert [i for i in ids if "_api_v1_" in i or i.endswith(("_get", "_post", "_delete"))] == []

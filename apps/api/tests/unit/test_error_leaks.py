@@ -56,7 +56,7 @@ def test_a_model_load_failure_hides_its_cause(
         patch("img_classifier_api.app.model_manager.load_model", side_effect=OSError(_SECRET)),
         caplog.at_level(logging.ERROR),
     ):
-        response = client.post("/api/models/load", json={"model_path": "/m/model.keras"})
+        response = client.post("/api/v1/models/load", json={"model_path": "/m/model.keras"})
 
     assert (response.status_code, response.json()["detail"]) == (500, "Error loading model")
     assert _SECRET in caplog.text
@@ -68,7 +68,7 @@ def test_a_prediction_failure_hides_its_cause(client: TestClient) -> None:
         "img_classifier_api.routers.predictions._run_prediction", side_effect=OSError(_SECRET)
     ):
         response = client.post(
-            "/api/predict", files={"file": ("a.png", b"not-checked", "image/png")}
+            "/api/v1/predict", files={"file": ("a.png", b"not-checked", "image/png")}
         )
 
     assert (response.status_code, response.json()["detail"]) == (500, "Prediction failed")
@@ -83,7 +83,7 @@ def test_a_dataset_analysis_failure_hides_its_cause(
     dataset.mkdir(parents=True)
     with patch("img_classifier_api.routers.training.DatasetDetector") as detector:
         detector.return_value.detect.side_effect = OSError(_SECRET)
-        response = client.post("/api/training/dataset-info", json={"dataset_path": "scans"})
+        response = client.post("/api/v1/training/dataset-info", json={"dataset_path": "scans"})
 
     assert (response.status_code, response.json()["detail"]) == (500, "Failed to analyze dataset")
 
@@ -95,7 +95,7 @@ def test_a_history_sync_failure_hides_the_database_error(client: TestClient) -> 
         side_effect=SQLAlchemyError(_SECRET),
     ):
         response = client.post(
-            "/api/history/sync", json={"predictions": [{"image_name": "scan.png"}]}
+            "/api/v1/history/sync", json={"predictions": [{"image_name": "scan.png"}]}
         )
 
     assert response.json()["errors"] == [{"prediction": "scan.png", "error": "Could not be saved"}]

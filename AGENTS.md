@@ -57,9 +57,11 @@ staging. Python 3.12 to 3.13.
 
 ## API Conventions
 
-- Routes are served under `/api/v1` (`versioning.py`); the old `/api/...` paths are deprecated aliases that
-  answer with a `Deprecation` header and are not in the spec. New code, tests and the UI use `/api/v1`.
-  Lists take an opaque `cursor` and return `next_cursor` (`pagination.py`); `skip` is for old clients.
+- Routes are served under `/api/v1` only (`API_PREFIX` in `app.py`); a breaking change goes into a new
+  prefix, never into `v1` (`make api-breaking` fails it). Lists take an opaque `cursor` and return
+  `next_cursor` (`pagination.py`); `skip` is for old clients.
+- The TypeScript/Angular client in `sdk/typescript` is generated from `apps/api/openapi.json` (`make sdk`);
+  never edit it by hand. UI code calls the API only through it.
 - `/api` requests need a Keycloak access token (`Authorization: Bearer`). Changing models, datasets
   or training jobs needs the creator role. `IMG_CLASSIFIER_AUTH_DISABLED=true` turns this off for
   development and tests. See `docs/SSO.md`.
@@ -71,7 +73,7 @@ staging. Python 3.12 to 3.13.
   sets it; the response returns it as `X-Trace-Id`. Never log query strings, headers or secrets.
 - `/ws` is the WebSocket for real-time training progress. It needs the same token and closes the
   connection with code 1008 without it.
-- `GET /api/training/jobs/{job_id}/events` and `GET /api/datasets/download/{job_id}/events` stream a
+- `GET /api/v1/training/jobs/{job_id}/events` and `GET /api/v1/datasets/download/{job_id}/events` stream a
   job's status as Server-Sent Events: the current state, each change, then a terminal event
   (completed, failed, or for training also cancelled). They need the same token and answer 404
   for an unknown job. Clients should use them instead of polling the status routes.

@@ -30,8 +30,8 @@ _OK = 200
 _OK, _UNAUTHORIZED, _NOT_FOUND = 200, 401, 404
 _TOTAL_EPOCHS = 4
 _EVENT_END = b"\n\n"
-_TRAINING_EVENTS = "/api/training/jobs/{}/events"
-_DOWNLOAD_EVENTS = "/api/datasets/download/{}/events"
+_TRAINING_EVENTS = "/api/v1/training/jobs/{}/events"
+_DOWNLOAD_EVENTS = "/api/v1/datasets/download/{}/events"
 
 Message = MutableMapping[str, Any]
 

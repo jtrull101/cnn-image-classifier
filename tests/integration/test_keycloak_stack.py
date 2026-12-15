@@ -147,7 +147,7 @@ def _follow(stack: _Stack, client: httpx.Client, response: httpx.Response) -> ht
 
 def _sign_in(stack: _Stack, client: httpx.Client, user: str) -> httpx.Response:
     """Walk the browser's path: app, Keycloak login form, back to the app."""
-    page = _follow(stack, client, client.get(stack.reach("https://localhost/api/models")))
+    page = _follow(stack, client, client.get(stack.reach("https://localhost/api/v1/models")))
     form = re.search(r'<form[^>]+id="kc-form-login"[^>]+action="([^"]+)"', page.text) or re.search(
         r'action="([^"]+login-actions/authenticate[^"]+)"', page.text
     )
@@ -185,7 +185,7 @@ def test_a_signed_in_user_does_what_their_roles_allow(
     """Sign-in through Keycloak ends with the API accepting the user's own token."""
     with stack.client() as client:
         landed = _sign_in(stack, client, user)
-        changed = client.delete(stack.reach("https://localhost/api/models/missing"))
+        changed = client.delete(stack.reach("https://localhost/api/v1/models/missing"))
 
     assert (landed.status_code, changed.status_code) == (read, write)
 
@@ -209,7 +209,7 @@ def test_a_script_is_judged_by_its_token(stack: _Stack, authorization: str, stat
         authorization = f"Bearer {_service_token(stack)}"
     with stack.client() as client:
         response = client.get(
-            stack.reach("https://localhost/api/models"), headers={"Authorization": authorization}
+            stack.reach("https://localhost/api/v1/models"), headers={"Authorization": authorization}
         )
 
     assert response.status_code == status
@@ -223,7 +223,7 @@ def _first_renewal(stack: _Stack, client: httpx.Client) -> httpx.Response:
     up to an explicit deadline.
     """
     deadline = time.monotonic() + _RENEWAL_DEADLINE_SECONDS
-    url = stack.reach("https://localhost/api/models")
+    url = stack.reach("https://localhost/api/v1/models")
     while time.monotonic() < deadline:
         response = client.get(url)
         assert response.status_code == _OK
@@ -239,7 +239,7 @@ def test_a_renewed_session_keeps_working(stack: _Stack) -> None:
         before = client.cookies.get("_oauth2_proxy")
         _first_renewal(stack, client)
         after = client.cookies.get("_oauth2_proxy")
-        again = client.get(stack.reach("https://localhost/api/models"))
+        again = client.get(stack.reach("https://localhost/api/v1/models"))
 
     assert (after != before, again.status_code) == (True, _OK)
 
@@ -275,7 +275,7 @@ def test_the_progress_socket_refuses_a_forged_token(stack: _Stack) -> None:
 def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:
     """The API has cached the signing keys, so a short identity outage does not stop scripts."""
     headers = {"Authorization": f"Bearer {_service_token(stack)}"}
-    url = stack.reach("https://localhost/api/models")
+    url = stack.reach("https://localhost/api/v1/models")
     with stack.client() as client:
         assert client.get(url, headers=headers).status_code == _OK
         stack.compose("pause", "keycloak")
@@ -290,7 +290,7 @@ def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:
 def test_concurrent_script_requests_stay_fast_and_succeed(stack: _Stack) -> None:
     """Token checks hold up under sustained concurrent load."""
     headers = {"Authorization": f"Bearer {_service_token(stack)}"}
-    url = stack.reach("https://localhost/api/models")
+    url = stack.reach("https://localhost/api/v1/models")
     with stack.client() as client, ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
         responses = list(
             pool.map(lambda _: client.get(url, headers=headers), range(_LOAD_REQUESTS))

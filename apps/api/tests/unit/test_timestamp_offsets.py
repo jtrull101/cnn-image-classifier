@@ -76,13 +76,13 @@ def test_date_time_fields_serialise_with_an_offset(
     ("route", "body", "runner"),
     [
         pytest.param(
-            "/api/datasets/download/url",
+            "/api/v1/datasets/download/url",
             {"url": "https://example.com/a.zip"},
             "img_classifier_api.routers.datasets._run_url_download",
             id="download",
         ),
         pytest.param(
-            "/api/training/start",
+            "/api/v1/training/start",
             {"dataset_path": "mine", "project_name": "p"},
             "img_classifier_api.routers.training.run_training_job",
             id="training",

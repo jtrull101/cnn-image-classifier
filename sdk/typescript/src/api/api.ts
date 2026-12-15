@@ -1,0 +1,15 @@
+export * from './analytics.service';
+import { AnalyticsService } from './analytics.service';
+export * from './datasets.service';
+import { DatasetsService } from './datasets.service';
+export * from './default.service';
+import { DefaultService } from './default.service';
+export * from './history.service';
+import { HistoryService } from './history.service';
+export * from './models.service';
+import { ModelsService } from './models.service';
+export * from './predictions.service';
+import { PredictionsService } from './predictions.service';
+export * from './training.service';
+import { TrainingService } from './training.service';
+export const APIS = [AnalyticsService, DatasetsService, DefaultService, HistoryService, ModelsService, PredictionsService, TrainingService];

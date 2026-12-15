@@ -458,14 +458,14 @@ class TestApiEndpoints:
 
     def test_predict_no_file(self, client):
         """Test /predict endpoint without file."""
-        response = client.post("/api/predict")
+        response = client.post("/api/v1/predict")
 
         assert response.status_code == 422  # Validation error
 
     def test_predict_non_image_file(self, client):
         """Test /predict endpoint with non-image file."""
         data = {"file": ("test.txt", b"not an image", "text/plain")}
-        response = client.post("/api/predict", files=data)
+        response = client.post("/api/v1/predict", files=data)
 
         assert response.status_code == 400
         assert "must be an image" in response.json()["detail"]
@@ -503,7 +503,7 @@ class TestApiEndpoints:
         img_data = img_array.tobytes()
 
         response = client.post(
-            "/api/predict?save_to_history=false",
+            "/api/v1/predict?save_to_history=false",
             files={"file": ("test.jpg", img_data, "image/jpeg")},
         )
 
@@ -521,7 +521,9 @@ class TestApiEndpoints:
         mock_get_model.side_effect = ValueError("No model loaded")
 
         img_data = b"fake image data"
-        response = client.post("/api/predict", files={"file": ("test.jpg", img_data, "image/jpeg")})
+        response = client.post(
+            "/api/v1/predict", files={"file": ("test.jpg", img_data, "image/jpeg")}
+        )
 
         assert response.status_code == 404
 
@@ -533,13 +535,15 @@ class TestApiEndpoints:
         mock_decode.return_value = None
 
         img_data = b"not valid image data"
-        response = client.post("/api/predict", files={"file": ("test.jpg", img_data, "image/jpeg")})
+        response = client.post(
+            "/api/v1/predict", files={"file": ("test.jpg", img_data, "image/jpeg")}
+        )
 
         assert response.status_code == 400
         assert "Unable to decode image" in response.json()["detail"]
 
     def test_list_models_empty(self, client):
-        """Test /api/models endpoint with no models."""
+        """Test /api/v1/models endpoint with no models."""
         from img_classifier_api.app import model_manager
 
         saved_models = model_manager.models.copy()
@@ -549,7 +553,7 @@ class TestApiEndpoints:
         model_manager.model_info.clear()
         model_manager.current_model_name = None
         try:
-            response = client.get("/api/models")
+            response = client.get("/api/v1/models")
             assert response.status_code == 200
             data = response.json()
             assert data["models"] == []
@@ -560,7 +564,7 @@ class TestApiEndpoints:
             model_manager.current_model_name = saved_current
 
     def test_list_models_with_models(self, client):
-        """Test /api/models endpoint with loaded models."""
+        """Test /api/v1/models endpoint with loaded models."""
         from img_classifier_api.app import ModelInfo, model_manager
 
         model1 = ModelInfo(
@@ -580,7 +584,7 @@ class TestApiEndpoints:
 
         # Patch model_manager.model_info dictionary directly
         with patch.object(model_manager, "model_info", {"model1": model1, "model2": model2}):
-            response = client.get("/api/models")
+            response = client.get("/api/v1/models")
 
             assert response.status_code == 200
             data = response.json()
@@ -588,7 +592,7 @@ class TestApiEndpoints:
 
     @patch("img_classifier_api.app.model_manager.get_info")
     def test_get_model_info(self, mock_info_fn, client):
-        """Test /api/models/{name} endpoint."""
+        """Test /api/v1/models/{name} endpoint."""
         from img_classifier_api.app import ModelInfo
 
         mock_info_fn.return_value = ModelInfo(
@@ -600,7 +604,7 @@ class TestApiEndpoints:
             accuracy=0.92,
         )
 
-        response = client.get("/api/models/test_model")
+        response = client.get("/api/v1/models/test_model")
 
         assert response.status_code == 200
         data = response.json()
@@ -609,17 +613,17 @@ class TestApiEndpoints:
 
     @patch("img_classifier_api.app.model_manager.get_info")
     def test_get_model_info_not_found(self, mock_info_fn, client):
-        """Test /api/models/{name} for nonexistent model."""
+        """Test /api/v1/models/{name} for nonexistent model."""
         mock_info_fn.side_effect = ValueError("Model info not found")
 
-        response = client.get("/api/models/nonexistent")
+        response = client.get("/api/v1/models/nonexistent")
 
         assert response.status_code == 404
 
     @patch("img_classifier_api.app.model_manager.set_current_model")
     def test_activate_model(self, mock_set, client):
-        """Test /api/models/{name}/activate endpoint."""
-        response = client.post("/api/models/test_model/activate")
+        """Test /api/v1/models/{name}/activate endpoint."""
+        response = client.post("/api/v1/models/test_model/activate")
 
         assert response.status_code == 200
         data = response.json()
@@ -628,10 +632,10 @@ class TestApiEndpoints:
 
     @patch("img_classifier_api.app.model_manager.set_current_model")
     def test_activate_model_not_found(self, mock_set, client):
-        """Test /api/models/{name}/activate for nonexistent model."""
+        """Test /api/v1/models/{name}/activate for nonexistent model."""
         mock_set.side_effect = ValueError("Model not found")
 
-        response = client.post("/api/models/nonexistent/activate")
+        response = client.post("/api/v1/models/nonexistent/activate")
 
         assert response.status_code == 404
 
@@ -641,11 +645,11 @@ class TestApiEndpoints:
     )
     @patch("img_classifier_api.app.model_manager.load_model")
     def test_load_model_endpoint(self, mock_load, mock_dirs, client):
-        """Test /api/models/load endpoint."""
+        """Test /api/v1/models/load endpoint."""
         mock_load.return_value = "loaded_model"
 
         response = client.post(
-            "/api/models/load", json={"model_path": "/path/to/model.keras", "model_name": "test"}
+            "/api/v1/models/load", json={"model_path": "/path/to/model.keras", "model_name": "test"}
         )
 
         assert response.status_code == 200
@@ -658,10 +662,10 @@ class TestApiEndpoints:
     )
     @patch("img_classifier_api.app.model_manager.load_model")
     def test_load_model_endpoint_file_not_found(self, mock_load, mock_dirs, client):
-        """Test /api/models/load endpoint with nonexistent file."""
+        """Test /api/v1/models/load endpoint with nonexistent file."""
         mock_load.side_effect = FileNotFoundError("File not found")
 
-        response = client.post("/api/models/load", json={"model_path": "/nonexistent.keras"})
+        response = client.post("/api/v1/models/load", json={"model_path": "/nonexistent.keras"})
 
         assert response.status_code == 404
 
@@ -671,18 +675,18 @@ class TestApiEndpoints:
     )
     @patch("img_classifier_api.app.model_manager.load_model")
     def test_load_model_endpoint_error(self, mock_load, mock_dirs, client):
-        """Test /api/models/load endpoint with general error."""
+        """Test /api/v1/models/load endpoint with general error."""
         mock_load.side_effect = Exception("Load failed")
 
-        response = client.post("/api/models/load", json={"model_path": "/path/to/model.keras"})
+        response = client.post("/api/v1/models/load", json={"model_path": "/path/to/model.keras"})
 
         assert response.status_code == 500
         assert "Error loading model" in response.json()["detail"]
 
     @patch("img_classifier_api.app.model_manager.unload_model")
     def test_delete_model_endpoint_success(self, mock_unload, client):
-        """Test DELETE /api/models/{name} successfully unloads a model."""
-        response = client.delete("/api/models/my_model")
+        """Test DELETE /api/v1/models/{name} successfully unloads a model."""
+        response = client.delete("/api/v1/models/my_model")
 
         assert response.status_code == 200
         data = response.json()
@@ -691,20 +695,20 @@ class TestApiEndpoints:
 
     @patch("img_classifier_api.app.model_manager.unload_model")
     def test_delete_model_endpoint_not_found(self, mock_unload, client):
-        """Test DELETE /api/models/{name} returns 404 for unknown model."""
+        """Test DELETE /api/v1/models/{name} returns 404 for unknown model."""
         mock_unload.side_effect = ValueError("Model not found: ghost")
 
-        response = client.delete("/api/models/ghost")
+        response = client.delete("/api/v1/models/ghost")
 
         assert response.status_code == 404
         assert "Model not found" in response.json()["detail"]
 
     def test_delete_model_endpoint_path_not_intercepted_by_load(self, client):
-        """Ensure DELETE /api/models/load is not mistakenly routed to the load POST endpoint."""
+        """Ensure DELETE /api/v1/models/load is not mistakenly routed to the load POST endpoint."""
         # This verifies route ordering: POST /models/load should not intercept DELETE requests.
         # If routing is wrong, this would 405 or 422 rather than reaching the DELETE handler.
         with patch("img_classifier_api.app.model_manager.unload_model") as mock_unload:
-            response = client.delete("/api/models/load")
+            response = client.delete("/api/v1/models/load")
             # "load" is treated as a model name for DELETE; should reach unload handler
             assert response.status_code in {200, 404}
             # Either it tries to unload "load" (200 if mock doesn't raise) or 404
@@ -722,7 +726,7 @@ class TestUploadSizeLimit:
     def test_file_over_limit_returns_413(self, client):
         """A file one byte over the limit must be rejected with HTTP 413."""
         data = b"x" * 101
-        response = client.post("/api/predict", files={"file": ("test.jpg", data, "image/jpeg")})
+        response = client.post("/api/v1/predict", files={"file": ("test.jpg", data, "image/jpeg")})
         assert response.status_code == 413
 
     @patch.dict("os.environ", {"IMG_CLASSIFIER_MAX_UPLOAD_BYTES": "100"})
@@ -733,7 +737,7 @@ class TestUploadSizeLimit:
         but the size check itself must succeed.
         """
         data = b"x" * 100
-        response = client.post("/api/predict", files={"file": ("test.jpg", data, "image/jpeg")})
+        response = client.post("/api/v1/predict", files={"file": ("test.jpg", data, "image/jpeg")})
         assert response.status_code != 413
 
 
@@ -747,7 +751,7 @@ class TestBatchPredictionBoundaries:
     def test_batch_over_limit_returns_400(self, client):
         """101 files must be rejected with HTTP 400 before any inference runs."""
         files = [("files", (f"img_{i}.jpg", b"data", "image/jpeg")) for i in range(101)]
-        response = client.post("/api/predict/batch", files=files)
+        response = client.post("/api/v1/predict/batch", files=files)
         assert response.status_code == 400
 
     @patch("img_classifier_api.routers.predictions._run_prediction")
@@ -766,7 +770,7 @@ class TestBatchPredictionBoundaries:
             Mock(),
         )
         response = client.post(
-            "/api/predict/batch",
+            "/api/v1/predict/batch",
             files=[("files", ("img.jpg", b"data", "image/jpeg"))],
             params={"save_to_history": "false"},
         )

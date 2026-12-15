@@ -6,6 +6,34 @@ on:
     types: [opened, synchronize, reopened]
 
 jobs:
+  # The spec is the contract: the committed TypeScript client must be what it generates, must compile,
+  # and the spec must not break clients of the base branch's spec.
+  api-contract:
+    name: API Contract
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0  # The base branch's spec is read from history
+
+    - name: Check the committed SDK is what the spec generates
+      run: make sdk-check
+
+    - name: Set up Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "24.22.3"
+
+    - name: Compile the SDK
+      run: make sdk-build
+
+    - name: Check the spec does not break clients
+      run: make api-breaking
+
   quality-gates:
     name: Quality Gates
     runs-on: ubuntu-24.04

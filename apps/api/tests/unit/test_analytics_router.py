@@ -64,13 +64,13 @@ def client(db: Session) -> Generator[TestClient]:
 
 
 # ---------------------------------------------------------------------------
-# GET /api/analytics/summary — JSON
+# GET /api/v1/analytics/summary — JSON
 # ---------------------------------------------------------------------------
 
 
 class TestAnalyticsSummaryJson:
     def test_empty_db_returns_zero_totals(self, client: TestClient) -> None:
-        data = client.get("/api/analytics/summary").json()
+        data = client.get("/api/v1/analytics/summary").json()
         assert data["total_predictions"] == 0
         assert data["predictions_by_model"] == {}
         assert data["predictions_by_class"] == {}
@@ -80,7 +80,7 @@ class TestAnalyticsSummaryJson:
         create_prediction(db, _pred(model_name="m1"))
         create_prediction(db, _pred(model_name="m1"))
         create_prediction(db, _pred(model_name="m2"))
-        data = client.get("/api/analytics/summary").json()
+        data = client.get("/api/v1/analytics/summary").json()
         assert data["predictions_by_model"]["m1"] == 2
         assert data["predictions_by_model"]["m2"] == 1
 
@@ -88,87 +88,87 @@ class TestAnalyticsSummaryJson:
         create_prediction(db, _pred(predicted_class="cat"))
         create_prediction(db, _pred(predicted_class="dog"))
         create_prediction(db, _pred(predicted_class="cat"))
-        data = client.get("/api/analytics/summary").json()
+        data = client.get("/api/v1/analytics/summary").json()
         assert data["predictions_by_class"]["cat"] == 2
         assert data["predictions_by_class"]["dog"] == 1
 
     def test_calculates_average_confidence(self, client: TestClient, db: Session) -> None:
         create_prediction(db, _pred(confidence=0.8))
         create_prediction(db, _pred(confidence=0.6))
-        data = client.get("/api/analytics/summary").json()
+        data = client.get("/api/v1/analytics/summary").json()
         assert data["average_confidence"] == pytest.approx(0.7)
 
     def test_average_confidence_by_model(self, client: TestClient, db: Session) -> None:
         create_prediction(db, _pred(model_name="m1", confidence=0.9))
         create_prediction(db, _pred(model_name="m2", confidence=0.5))
-        data = client.get("/api/analytics/summary").json()
+        data = client.get("/api/v1/analytics/summary").json()
         assert data["average_confidence_by_model"]["m1"] == pytest.approx(0.9)
         assert data["average_confidence_by_model"]["m2"] == pytest.approx(0.5)
 
     def test_status_200(self, client: TestClient) -> None:
-        assert client.get("/api/analytics/summary").status_code == 200
+        assert client.get("/api/v1/analytics/summary").status_code == 200
 
 
 # ---------------------------------------------------------------------------
-# GET /api/analytics/summary — HTMX
+# GET /api/v1/analytics/summary — HTMX
 # ---------------------------------------------------------------------------
 
 
 class TestAnalyticsSummaryHtmx:
     def test_returns_html_content_type(self, client: TestClient) -> None:
-        response = client.get("/api/analytics/summary", headers=_HTMX_HEADERS)
+        response = client.get("/api/v1/analytics/summary", headers=_HTMX_HEADERS)
         assert response.status_code == 200
         assert "text/html" in response.headers.get("content-type", "")
 
     def test_empty_db_shows_no_data_placeholder(self, client: TestClient) -> None:
-        response = client.get("/api/analytics/summary", headers=_HTMX_HEADERS)
+        response = client.get("/api/v1/analytics/summary", headers=_HTMX_HEADERS)
         assert "No data" in response.text
 
     def test_shows_model_name(self, client: TestClient, db: Session) -> None:
         create_prediction(db, _pred(model_name="resnet50"))
-        response = client.get("/api/analytics/summary", headers=_HTMX_HEADERS)
+        response = client.get("/api/v1/analytics/summary", headers=_HTMX_HEADERS)
         assert "resnet50" in response.text
 
     def test_shows_predicted_class(self, client: TestClient, db: Session) -> None:
         create_prediction(db, _pred(predicted_class="sparrow"))
-        response = client.get("/api/analytics/summary", headers=_HTMX_HEADERS)
+        response = client.get("/api/v1/analytics/summary", headers=_HTMX_HEADERS)
         assert "sparrow" in response.text
 
     def test_escapes_html_in_model_name(self, client: TestClient, db: Session) -> None:
         """Model names with HTML must be escaped in HTMX output (XSS guard)."""
         create_prediction(db, _pred(model_name='<script>alert("xss")</script>'))
-        response = client.get("/api/analytics/summary", headers=_HTMX_HEADERS)
+        response = client.get("/api/v1/analytics/summary", headers=_HTMX_HEADERS)
         assert "<script>" not in response.text
         assert "&lt;script&gt;" in response.text
 
     def test_escapes_html_in_predicted_class(self, client: TestClient, db: Session) -> None:
         """Class names with HTML must be escaped in HTMX output (XSS guard)."""
         create_prediction(db, _pred(predicted_class="<b>evil</b>"))
-        response = client.get("/api/analytics/summary", headers=_HTMX_HEADERS)
+        response = client.get("/api/v1/analytics/summary", headers=_HTMX_HEADERS)
         assert "<b>evil</b>" not in response.text
         assert "&lt;b&gt;" in response.text
 
 
 # ---------------------------------------------------------------------------
-# GET /api/analytics/performance
+# GET /api/v1/analytics/performance
 # ---------------------------------------------------------------------------
 
 
 class TestAnalyticsPerformance:
     def test_empty_db_returns_empty_models_dict(self, client: TestClient) -> None:
-        data = client.get("/api/analytics/performance").json()
+        data = client.get("/api/v1/analytics/performance").json()
         assert data["models"] == {}
 
     def test_returns_per_model_totals(self, client: TestClient, db: Session) -> None:
         create_prediction(db, _pred(model_name="m1"))
         create_prediction(db, _pred(model_name="m1"))
-        data = client.get("/api/analytics/performance").json()
+        data = client.get("/api/v1/analytics/performance").json()
         assert data["models"]["m1"]["total_predictions"] == 2
 
     def test_returns_confidence_stats(self, client: TestClient, db: Session) -> None:
         create_prediction(db, _pred(model_name="m1", confidence=0.9))
         create_prediction(db, _pred(model_name="m1", confidence=0.7))
-        m1 = client.get("/api/analytics/performance").json()["models"]["m1"]
+        m1 = client.get("/api/v1/analytics/performance").json()["models"]["m1"]
         assert m1["average_confidence"] == pytest.approx(0.8)
         assert m1["min_confidence"] == pytest.approx(0.7)
         assert m1["max_confidence"] == pytest.approx(0.9)
@@ -177,14 +177,16 @@ class TestAnalyticsPerformance:
         create_prediction(db, _pred(model_name="m1", predicted_class="cat"))
         create_prediction(db, _pred(model_name="m1", predicted_class="dog"))
         create_prediction(db, _pred(model_name="m1", predicted_class="cat"))
-        dist = client.get("/api/analytics/performance").json()["models"]["m1"]["class_distribution"]
+        dist = client.get("/api/v1/analytics/performance").json()["models"]["m1"][
+            "class_distribution"
+        ]
         assert dist["cat"] == 2
         assert dist["dog"] == 1
 
     def test_multiple_models_are_independent(self, client: TestClient, db: Session) -> None:
         create_prediction(db, _pred(model_name="m1"))
         create_prediction(db, _pred(model_name="m2"))
-        models = client.get("/api/analytics/performance").json()["models"]
+        models = client.get("/api/v1/analytics/performance").json()["models"]
         assert "m1" in models
         assert "m2" in models
         assert models["m1"]["total_predictions"] == 1
@@ -207,7 +209,7 @@ class TestAnalyticsPerformance:
         db.add(old)
         db.commit()
 
-        data = client.get("/api/analytics/performance?start_date=2025-01-01").json()
+        data = client.get("/api/v1/analytics/performance?start_date=2025-01-01").json()
         assert "old_model" not in data["models"]
 
     def test_end_date_excludes_future_records(self, client: TestClient, db: Session) -> None:
@@ -227,5 +229,5 @@ class TestAnalyticsPerformance:
         db.add(future)
         db.commit()
 
-        data = client.get("/api/analytics/performance?end_date=2025-01-01").json()
+        data = client.get("/api/v1/analytics/performance?end_date=2025-01-01").json()
         assert "future_model" not in data["models"]

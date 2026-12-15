@@ -74,7 +74,7 @@ class TestPathTraversal:
     )
     def test_path_traversal_returns_403(self, client, malicious_path):
         response = client.post(
-            "/api/models/load",
+            "/api/v1/models/load",
             json={"model_path": malicious_path},
         )
         assert response.status_code == 403, (
@@ -86,7 +86,7 @@ class TestPathTraversal:
         # Temporarily make tmp_path one of the allowed dirs via env var
         with patch.dict(os.environ, {"IMG_CLASSIFIER_MODEL_DIR": str(tmp_path)}):
             response = client.post(
-                "/api/models/load",
+                "/api/v1/models/load",
                 json={"model_path": str(tmp_path / "model.keras")},
             )
         # 404 means the file was not there — traversal check passed
@@ -115,7 +115,7 @@ class TestFileUploadSizeLimit:
     def test_oversized_file_returns_413(self, client):
         big_data = b"X" * (2 * 1024)  # 2 KB — above 1 KB limit
         response = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("big.png", io.BytesIO(big_data), "image/png")},
         )
         assert response.status_code == 413
@@ -124,7 +124,7 @@ class TestFileUploadSizeLimit:
         """A small valid-sized PNG must pass the size gate (may fail for other reasons)."""
         png = _make_png_bytes()  # Tiny PNG well under 1 KB
         response = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("small.png", io.BytesIO(png), "image/png")},
         )
         # 413 must not occur — other errors (no model, decode error) are acceptable
@@ -132,7 +132,7 @@ class TestFileUploadSizeLimit:
 
     def test_non_image_content_type_rejected(self, client):
         response = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("payload.txt", io.BytesIO(b"malicious"), "text/plain")},
         )
         assert response.status_code == 400

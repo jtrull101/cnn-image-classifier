@@ -41,16 +41,16 @@ class TestPredictionValidation:
 
     def test_predict_unsupported_mime_type(self, client):
         response = client.post(
-            "/api/predict", files={"file": ("test.txt", b"not an image", "text/plain")}
+            "/api/v1/predict", files={"file": ("test.txt", b"not an image", "text/plain")}
         )
         assert response.status_code == 400
 
     def test_predict_empty_content_type(self, client):
-        response = client.post("/api/predict", files={"file": ("test.bin", b"binary data", "")})
+        response = client.post("/api/v1/predict", files={"file": ("test.bin", b"binary data", "")})
         assert response.status_code == 400
 
     def test_predict_no_file(self, client):
-        response = client.post("/api/predict")
+        response = client.post("/api/v1/predict")
         assert response.status_code == 422  # FastAPI validation error
 
 
@@ -59,24 +59,24 @@ class TestModelEndpointBehavior:
 
     @pytest.mark.smoke
     def test_list_models_empty(self, client):
-        response = client.get("/api/models")
+        response = client.get("/api/v1/models")
         assert response.status_code == 200
         data = response.json()
         assert "models" in data
         assert "current_model" in data
 
     def test_activate_nonexistent_model_returns_404(self, client):
-        response = client.post("/api/models/nonexistent_model/activate")
+        response = client.post("/api/v1/models/nonexistent_model/activate")
         assert response.status_code == 404
 
     def test_get_nonexistent_model_info_returns_404(self, client):
-        response = client.get("/api/models/nonexistent_model")
+        response = client.get("/api/v1/models/nonexistent_model")
         assert response.status_code == 404
 
     def test_load_model_path_outside_allowed_dirs_returns_403(self, client):
         """Path traversal guard returns 403 for paths outside allowed directories."""
         response = client.post(
-            "/api/models/load",
+            "/api/v1/models/load",
             json={"model_path": "/etc/passwd"},
         )
         assert response.status_code == 403
@@ -87,7 +87,7 @@ class TestModelEndpointBehavior:
         # file that is inside it but does not exist — the real filesystem is consulted.
         monkeypatch.setenv("IMG_CLASSIFIER_MODEL_DIR", str(tmp_path))
         response = client.post(
-            "/api/models/load",
+            "/api/v1/models/load",
             json={"model_path": str(tmp_path / "nonexistent_model.keras")},
         )
         assert response.status_code == 404
@@ -97,22 +97,22 @@ class TestHistoryEndpoints:
     """History endpoints work with real DB (empty on fresh startup)."""
 
     def test_get_history_returns_empty_list(self, client):
-        response = client.get("/api/history")
+        response = client.get("/api/v1/history")
         assert response.status_code == 200
         data = response.json()
         assert "predictions" in data
         assert data["predictions"] == [] or isinstance(data["predictions"], list)
 
     def test_get_nonexistent_history_item_returns_404(self, client):
-        response = client.get("/api/history/999999")
+        response = client.get("/api/v1/history/999999")
         assert response.status_code == 404
 
     def test_delete_nonexistent_history_item_returns_404(self, client):
-        response = client.delete("/api/history/999999")
+        response = client.delete("/api/v1/history/999999")
         assert response.status_code == 404
 
     def test_sync_empty_list(self, client):
-        response = client.post("/api/history/sync", json={"predictions": []})
+        response = client.post("/api/v1/history/sync", json={"predictions": []})
         assert response.status_code == 200
         data = response.json()
         assert data["synced"] == 0
@@ -123,7 +123,7 @@ class TestAnalyticsEndpoints:
     """Analytics endpoints return valid structure with an empty database."""
 
     def test_analytics_summary_returns_valid_structure(self, client):
-        response = client.get("/api/analytics/summary")
+        response = client.get("/api/v1/analytics/summary")
         assert response.status_code == 200
         data = response.json()
         assert "total_predictions" in data
@@ -131,7 +131,7 @@ class TestAnalyticsEndpoints:
         assert "average_confidence" in data
 
     def test_analytics_performance_returns_valid_structure(self, client):
-        response = client.get("/api/analytics/performance")
+        response = client.get("/api/v1/analytics/performance")
         assert response.status_code == 200
         data = response.json()
         assert "models" in data
