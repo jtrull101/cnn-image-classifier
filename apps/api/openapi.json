@@ -76,10 +76,28 @@
             },
             "title": "Models",
             "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null on the last page",
+            "title": "Next Cursor"
+          },
+          "total": {
+            "description": "Number of models in all pages",
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
-          "models"
+          "models",
+          "total"
         ],
         "title": "AvailableModelsResponse",
         "type": "object"
@@ -778,7 +796,20 @@
             "title": "Datasets Dir",
             "type": "string"
           },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null on the last page",
+            "title": "Next Cursor"
+          },
           "total": {
+            "description": "Number of datasets in all pages",
             "title": "Total",
             "type": "integer"
           }
@@ -1986,8 +2017,55 @@
     },
     "/api/v1/datasets": {
       "get": {
-        "description": "List datasets available in the local datasets directory.",
+        "description": "List datasets in the local datasets directory by name, a page at a time.",
         "operationId": "list_datasets",
+        "parameters": [
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Items per page",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items to skip; use `cursor` instead",
+            "in": "query",
+            "name": "skip",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Items to skip; use `cursor` instead",
+              "minimum": 0,
+              "title": "Skip",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page; not allowed together with `skip`",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; not allowed together with `skip`",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -1998,6 +2076,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The cursor is not valid, or is combined with skip"
           },
           "401": {
             "content": {
@@ -2018,6 +2106,16 @@
               }
             },
             "description": "The token's roles do not allow this"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "503": {
             "content": {
@@ -3062,8 +3160,55 @@
     },
     "/api/v1/models": {
       "get": {
-        "description": "List all loaded models.\n\nArgs:\n    request: FastAPI request object\n\nReturns:\n    AvailableModelsResponse: List of loaded models and current active model",
+        "description": "List loaded models by name, a page at a time.\n\nArgs:\n    request: FastAPI request object\n    limit: Maximum number of models to return\n    skip: Number of models to skip (old clients; prefer ``cursor``)\n    cursor: ``next_cursor`` of the previous page\n\nReturns:\n    AvailableModelsResponse: A page of models, the current active model and the next cursor\n\nRaises:\n    HTTPException: 400 if the cursor is invalid or is combined with skip",
         "operationId": "list_models",
+        "parameters": [
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Items per page",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items to skip; use `cursor` instead",
+            "in": "query",
+            "name": "skip",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Items to skip; use `cursor` instead",
+              "minimum": 0,
+              "title": "Skip",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page; not allowed together with `skip`",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; not allowed together with `skip`",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3074,6 +3219,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The cursor is not valid, or is combined with skip"
           },
           "401": {
             "content": {
@@ -3094,6 +3249,16 @@
               }
             },
             "description": "The token's roles do not allow this"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "503": {
             "content": {

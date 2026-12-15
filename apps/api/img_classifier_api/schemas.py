@@ -69,6 +69,10 @@ class AvailableModelsResponse(BaseModel):
 
     models: list[ModelInfo]
     current_model: str | None = None
+    total: int = Field(..., description="Number of models in all pages")
+    next_cursor: str | None = Field(
+        None, description="Pass as `cursor` to get the next page; null on the last page"
+    )
 
 
 class PredictionResponse(BaseModel):

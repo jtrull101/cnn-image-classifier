@@ -15,16 +15,16 @@ import { FieldError } from './fieldError';
  */
 export interface Problem { 
     /**
-     * Makes a retry safe: repeating the same request with the same key returns the first response (marked `Idempotent-Replayed: true`) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.
+     * `next_cursor` of the previous page; not allowed together with `skip`
      */
     code?: string | null;
     /**
-     * Makes a retry safe: repeating the same request with the same key returns the first response (marked `Idempotent-Replayed: true`) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.
+     * `next_cursor` of the previous page; not allowed together with `skip`
      */
     detail?: string | null;
     errors?: Array<FieldError> | null;
     /**
-     * Makes a retry safe: repeating the same request with the same key returns the first response (marked `Idempotent-Replayed: true`) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.
+     * `next_cursor` of the previous page; not allowed together with `skip`
      */
     instance?: string | null;
     status: number;

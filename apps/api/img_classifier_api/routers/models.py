@@ -8,11 +8,20 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from img_classifier_api.pagination import (
+    DEFAULT_PAGE_SIZE,
+    InvalidCursorError,
+    PageCursor,
+    PageLimit,
+    PageSkip,
+    page_by_name,
+)
 from img_classifier_api.schemas import (
     AvailableModelsResponse,
     LoadModelResponse,
     MessageResponse,
     ModelInfo,
+    error_response,
 )
 
 logger = logging.getLogger(__name__)
@@ -40,20 +49,42 @@ class DiscoveredModelsResponse(BaseModel):
 router = APIRouter()
 
 
-@router.get("/models", response_model=AvailableModelsResponse)
-async def list_models(request: Request) -> AvailableModelsResponse:
-    """List all loaded models.
+@router.get(
+    "/models",
+    response_model=AvailableModelsResponse,
+    responses={400: error_response("The cursor is not valid, or is combined with skip")},
+)
+async def list_models(
+    request: Request,
+    limit: PageLimit = DEFAULT_PAGE_SIZE,
+    skip: PageSkip = 0,
+    cursor: PageCursor = None,
+) -> AvailableModelsResponse:
+    """List loaded models by name, a page at a time.
 
     Args:
         request: FastAPI request object
+        limit: Maximum number of models to return
+        skip: Number of models to skip (old clients; prefer ``cursor``)
+        cursor: ``next_cursor`` of the previous page
 
     Returns:
-        AvailableModelsResponse: List of loaded models and current active model
+        AvailableModelsResponse: A page of models, the current active model and the next cursor
+
+    Raises:
+        HTTPException: 400 if the cursor is invalid or is combined with skip
     """
     model_manager = request.app.state.model_manager
+    models = list(model_manager.model_info.values())
+    try:
+        page, next_cursor = page_by_name(models, lambda model: model.name, limit, cursor, skip)
+    except InvalidCursorError as error:
+        raise HTTPException(400, str(error)) from None
     return AvailableModelsResponse(
-        models=list(model_manager.model_info.values()),
+        models=list(page),
         current_model=model_manager.current_model_name,
+        total=len(models),
+        next_cursor=next_cursor,
     )
 
 

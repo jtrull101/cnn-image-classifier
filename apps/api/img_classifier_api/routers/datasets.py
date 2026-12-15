@@ -33,6 +33,14 @@ from img_classifier_api.openbao import (
     SecretStoreError,
     fetch_kaggle_credentials,
 )
+from img_classifier_api.pagination import (
+    DEFAULT_PAGE_SIZE,
+    InvalidCursorError,
+    PageCursor,
+    PageLimit,
+    PageSkip,
+    page_by_name,
+)
 from img_classifier_api.problem import ProblemError
 from img_classifier_api.safe_download import DownloadRefused, download, parse_download_url
 from img_classifier_api.safe_extract import ExtractionLimits, extract_zip
@@ -138,7 +146,10 @@ class ListDatasetsResponse(BaseModel):
 
     datasets: list[DatasetSummary]
     datasets_dir: str
-    total: int
+    total: int = Field(..., description="Number of datasets in all pages")
+    next_cursor: str | None = Field(
+        None, description="Pass as `cursor` to get the next page; null on the last page"
+    )
 
 
 class DownloadUrlRequest(BaseModel):
@@ -210,15 +221,28 @@ def publish_download_status(job_id: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-@router.get("/datasets", response_model=ListDatasetsResponse)
-async def list_datasets() -> ListDatasetsResponse:
-    """List datasets available in the local datasets directory."""
+@router.get(
+    "/datasets",
+    response_model=ListDatasetsResponse,
+    responses={400: error_response("The cursor is not valid, or is combined with skip")},
+)
+async def list_datasets(
+    limit: PageLimit = DEFAULT_PAGE_SIZE,
+    skip: PageSkip = 0,
+    cursor: PageCursor = None,
+) -> ListDatasetsResponse:
+    """List datasets in the local datasets directory by name, a page at a time."""
     datasets_dir = _datasets_dir()
     summaries = await asyncio.to_thread(_list_datasets_sync, datasets_dir)
+    try:
+        page, next_cursor = page_by_name(summaries, lambda s: s.name, limit, cursor, skip)
+    except InvalidCursorError as error:
+        raise HTTPException(400, str(error)) from None
     return ListDatasetsResponse(
-        datasets=summaries,
+        datasets=list(page),
         datasets_dir=str(datasets_dir),
         total=len(summaries),
+        next_cursor=next_cursor,
     )
 
 

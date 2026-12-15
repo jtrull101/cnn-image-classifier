@@ -100,6 +100,7 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_idempotency_routes.py",
     "tests/unit/test_idempotency_store.py",
     "tests/unit/test_job_events.py",
+    "tests/unit/test_list_paging.py",
     "tests/unit/test_structured_logging.py",
     "tests/unit/test_telemetry.py",
     "tests/integration/test_otlp_export.py",
