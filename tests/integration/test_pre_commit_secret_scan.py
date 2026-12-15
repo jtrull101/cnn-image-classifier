@@ -55,8 +55,10 @@ def test_a_staged_secret_blocks_the_commit(tmp_path: Path) -> None:
 
     done = _git(repo, "commit", "-q", "-m", "chore: add settings", check=False)
 
+    output = done.stdout + done.stderr
     assert done.returncode != 0
-    assert token not in done.stdout + done.stderr
+    assert "leaks found" in output  # blocked by the scan, not by a missing tool
+    assert token not in output
 
 
 def test_a_clean_change_commits(tmp_path: Path) -> None:
