@@ -1,0 +1,23 @@
+#!/bin/sh
+# Blocks a commit unless the code is formatted, lints clean and the staged changes hold no secret.
+# Runs every check even after one fails, so a single pass lists everything to fix.
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+failed=0
+
+# The format check only reports: rewriting files here would change what is not staged.
+make format-check || failed=1
+make lint || failed=1
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --staged --redact --no-banner || failed=1
+else
+  echo "gitleaks is not installed: https://github.com/gitleaks/gitleaks#installing" >&2
+  failed=1
+fi
+
+if [ "$failed" -ne 0 ]; then
+  echo "Commit blocked. Fix the findings above (make format fixes formatting)." >&2
+  exit 1
+fi

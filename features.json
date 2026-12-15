@@ -424,6 +424,17 @@
     "notes": "Tailwind CDN, Google Fonts and apt packages cannot be pinned yet."
   },
   {
+    "id": "pre-commit-hooks",
+    "title": "Pre-commit hook: format check, lint and staged secret scan",
+    "status": "done",
+    "plan": "plans/pre-commit-hooks/plan.md",
+    "tests": [
+      "tests/unit/test_git_hooks.py",
+      "tests/integration/test_pre_commit_secret_scan.py"
+    ],
+    "notes": "core.hooksPath=.githooks, installed by make install-hooks"
+  },
+  {
     "id": "problem-json-errors",
     "title": "Send every API error as RFC 9457 problem+json",
     "status": "done",

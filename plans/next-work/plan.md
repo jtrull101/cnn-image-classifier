@@ -15,8 +15,8 @@ Taken one at a time; each gets its own `features.json` entry and plan when it st
   - [x] typed job stores (#172)
   - [x] structured logs with trace IDs (#173; OpenTelemetry still to do)
   - [x] `/v1` versioning with cursor pagination (#174)
-  - [ ] TypeScript/Angular SDK generation with `oasdiff`
-  - [ ] pre-commit hooks
+  - [x] TypeScript/Angular SDK generation with `oasdiff` (#175)
+  - [x] pre-commit hooks
 
 ## Remote branch cleanup
 
