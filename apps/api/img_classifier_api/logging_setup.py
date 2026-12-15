@@ -15,6 +15,7 @@ from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import UTC, datetime
 
+from opentelemetry import trace
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 TRACE_HEADER = "X-Trace-Id"
@@ -71,10 +72,14 @@ def configure_logging() -> None:
 
 
 def _trace_from(scope: Scope) -> str:
-    """The trace id of a valid ``traceparent`` header, else a new one.
+    """The trace id of the active span, else of a valid ``traceparent`` header, else a new one.
 
-    ASGI header names are lower-case bytes, so they are compared as they come.
+    An active span (see telemetry.py) already applied the W3C rules, so its id is the one the
+    exported spans carry. ASGI header names are lower-case bytes, so they are compared as they come.
     """
+    span_context = trace.get_current_span().get_span_context()
+    if span_context.is_valid:
+        return format(span_context.trace_id, "032x")
     for name, value in scope["headers"]:
         if name == b"traceparent":
             match = _TRACEPARENT.fullmatch(value)

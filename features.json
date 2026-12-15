@@ -414,6 +414,17 @@
     "notes": ""
   },
   {
+    "id": "opentelemetry",
+    "title": "OpenTelemetry traces and metrics over OTLP",
+    "status": "done",
+    "plan": "plans/opentelemetry/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_telemetry.py",
+      "apps/api/tests/integration/test_otlp_export.py"
+    ],
+    "notes": ""
+  },
+  {
     "id": "pin-dependencies",
     "title": "Pin every dependency to an exact version",
     "status": "in_progress",
