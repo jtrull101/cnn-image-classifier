@@ -1,4 +1,4 @@
-.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks security licenses check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs docs docs-serve
+.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format format-check typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks security licenses check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs docs docs-serve
 
 INSTALL_UV_CMD := bash scripts/install_uv.sh
 INSTALL_HOOKS_CMD := bash scripts/install_hooks.sh
@@ -77,6 +77,9 @@ lint: ## Lint with ruff
 format: ## Format with ruff
 	@echo "Formatting all packages..."
 	uv run ruff format apps packages scripts tests
+
+format-check: ## Fail if any file needs formatting (the pre-commit hook runs this)
+	uv run ruff format --check apps packages scripts tests
 
 # Type checking
 typecheck: ## Run pyright
@@ -157,7 +160,7 @@ docker-logs: ## Follow Compose logs
 	docker compose logs -f
 
 # Git hooks
-install-hooks: ## Install Git pre-commit hooks
+install-hooks: ## Point Git at .githooks (format check, lint, staged secret scan)
 	@echo "Installing Git hooks..."
 	@$(INSTALL_HOOKS_CMD)
 

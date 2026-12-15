@@ -21,6 +21,8 @@ staging. Python 3.12 to 3.13.
 - `make format`, `make lint` and `make typecheck` run Ruff and Pyright. `make security` runs gitleaks,
   pip-audit and semgrep (needs `gitleaks` installed and network access).
 - `make check` runs format, lint, type check and tests.
+- `make install-hooks` points Git at `.githooks`. Its pre-commit hook runs `make format-check`, `make lint`
+  and `gitleaks git --staged`, and blocks the commit if any fails (`make format` fixes formatting).
 - `make test` runs the test suite. Scoped targets: `make test-api`, `test-config`, `test-utils`,
   `test-data`, `test-models`, `test-training` and `test-cli`.
 - `make mutation` mutation-tests the guarded API modules (listed in `apps/api/pyproject.toml`) and

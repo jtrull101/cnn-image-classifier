@@ -86,6 +86,10 @@ jobs:
         uv run pytest -v -m smoke --maxfail=5 --tb=short
         echo "::endgroup::"
 
+    # The pre-commit hook test runs the real gitleaks
+    - name: Install gitleaks
+      run: bash scripts/install_gitleaks.sh
+
     # Full test suite with coverage
     - name: Run full test suite with coverage
       run: |
