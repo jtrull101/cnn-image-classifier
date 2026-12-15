@@ -51,7 +51,7 @@ def test_the_limit_in_force_is_the_one_in_the_environment(monkeypatch: pytest.Mo
     """A request is judged against the current setting."""
     monkeypatch.setenv(_VARIABLE, "100")
     client = TestClient(app)
-    over = client.post("/api/predict", files={"file": ("a.jpg", b"x" * 101, "image/jpeg")})
-    within = client.post("/api/predict", files={"file": ("a.jpg", b"x" * 100, "image/jpeg")})
+    over = client.post("/api/v1/predict", files={"file": ("a.jpg", b"x" * 101, "image/jpeg")})
+    within = client.post("/api/v1/predict", files={"file": ("a.jpg", b"x" * 100, "image/jpeg")})
 
     assert (over.status_code, within.status_code != 413) == (413, True)

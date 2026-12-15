@@ -2,14 +2,14 @@
   {
     "id": "api-v1-cursor-pagination",
     "title": "Serve the API under /api/v1 and page lists by cursor",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/api-v1-cursor-pagination/plan.md",
     "tests": [
       "apps/api/tests/unit/test_api_versioning.py",
       "apps/api/tests/unit/test_pagination.py",
       "apps/api/tests/unit/test_cursor_pagination.py"
     ],
-    "notes": "Item 7 of next-work, 4 of 5; SDK generation and oasdiff are the next PR"
+    "notes": "Item 7 of next-work, 4 of 5 (#174); aliases removed by typescript-sdk"
   },
   {
     "id": "archive-extraction-limit",
@@ -561,6 +561,18 @@
       "tests/integration/test_api_training_job.py"
     ],
     "notes": ""
+  },
+  {
+    "id": "typescript-sdk",
+    "title": "Generate an Angular client, gate breaking changes, remove the /api aliases",
+    "status": "in_progress",
+    "plan": "plans/typescript-sdk/plan.md",
+    "tests": [
+      "tests/unit/test_sdk_wiring.py",
+      "apps/api/tests/unit/test_api_versioning.py",
+      "apps/api/tests/unit/test_openapi_spec.py::test_operation_ids_are_the_handler_names_and_unique"
+    ],
+    "notes": "Item 7 of next-work, 5 of 5 with pre-commit hooks after it"
   },
   {
     "id": "xla-opt-in",

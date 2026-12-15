@@ -51,8 +51,6 @@ from img_classifier_api.routers import analytics, datasets, history, models, pre
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo, error_response
 from img_classifier_api.sse_openapi import install as install_sse_openapi
 from img_classifier_api.upload_limit import max_upload_bytes
-from img_classifier_api.versioning import DeprecationMiddleware
-from img_classifier_api.versioning import mount as mount_versioned
 from img_classifier_api.websocket_manager import manager as ws_manager
 
 logger = logging.getLogger(__name__)
@@ -326,17 +324,21 @@ app = FastAPI(
     description="Generic CNN-based image classification system with multi-model support",
     version="0.2.0",
     lifespan=lifespan,
+    # Client generators name methods after the operation id, so use the handler's own name.
+    generate_unique_id_function=lambda route: route.name,
 )
 
 install_sse_openapi(app)
 install_problem_errors(app)
 app.add_middleware(CSPMiddleware)
 app.add_middleware(TraceMiddleware)
-app.add_middleware(DeprecationMiddleware)
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 app.state.model_manager = model_manager
 app.state.ws_manager = ws_manager
+
+# The API is versioned in its path; a breaking change goes into a new prefix (ADR 17).
+API_PREFIX = "/api/v1"
 
 # All /api routes need a Keycloak token (see auth.py). Models, datasets and training jobs also need
 # the creator role to change anything.
@@ -354,9 +356,9 @@ for _module, _tag, _requirement in (
     (training, "training", require_creator_for_writes),
     (datasets, "datasets", require_creator_for_writes),
 ):
-    mount_versioned(
-        app,
+    app.include_router(
         _module.router,
+        prefix=API_PREFIX,
         tags=[_tag],
         dependencies=[Depends(_requirement)],
         responses=_AUTH_RESPONSES,

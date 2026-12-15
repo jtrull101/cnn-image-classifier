@@ -175,7 +175,7 @@
         "title": "BatchPredictionResult",
         "type": "object"
       },
-      "Body_batch_predict_api_v1_predict_batch_post": {
+      "Body_batch_predict": {
         "properties": {
           "files": {
             "items": {
@@ -189,10 +189,10 @@
         "required": [
           "files"
         ],
-        "title": "Body_batch_predict_api_v1_predict_batch_post",
+        "title": "Body_batch_predict",
         "type": "object"
       },
-      "Body_compare_predictions_api_v1_predict_compare_post": {
+      "Body_compare_predictions": {
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
@@ -203,10 +203,10 @@
         "required": [
           "file"
         ],
-        "title": "Body_compare_predictions_api_v1_predict_compare_post",
+        "title": "Body_compare_predictions",
         "type": "object"
       },
-      "Body_predict_image_api_v1_predict_post": {
+      "Body_predict_image": {
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
@@ -217,7 +217,7 @@
         "required": [
           "file"
         ],
-        "title": "Body_predict_image_api_v1_predict_post",
+        "title": "Body_predict_image",
         "type": "object"
       },
       "ComparePredictionResponse": {
@@ -1749,7 +1749,7 @@
     "/": {
       "get": {
         "description": "Serve the main web interface.",
-        "operationId": "home__get",
+        "operationId": "home",
         "responses": {
           "200": {
             "content": {
@@ -1768,7 +1768,7 @@
     "/api/v1/analytics/performance": {
       "get": {
         "description": "Get detailed model performance comparison.\n\nProvides per-model statistics for performance analysis and comparison.\n\nArgs:\n    start_date: Optional start date for filtering\n    end_date: Optional end date for filtering\n    db: Database session\n\nReturns:\n    ModelPerformanceResponse: Performance metrics by model",
-        "operationId": "get_performance_api_v1_analytics_performance_get",
+        "operationId": "get_performance",
         "parameters": [
           {
             "description": "Filter start date",
@@ -1875,7 +1875,7 @@
     "/api/v1/analytics/summary": {
       "get": {
         "description": "Get overall analytics summary.\n\nReturns HTML for HTMX requests, JSON for API requests.\n\nProvides aggregated statistics including:\n- Total predictions count\n- Predictions grouped by model\n- Predictions grouped by predicted class\n- Average confidence scores overall and by model\n\nArgs:\n    request: FastAPI request object\n    start_date: Optional start date for filtering\n    end_date: Optional end date for filtering\n    db: Database session\n\nReturns:\n    HTMLResponse or AnalyticsSummaryResponse: Analytics summary",
-        "operationId": "get_summary_api_v1_analytics_summary_get",
+        "operationId": "get_summary",
         "parameters": [
           {
             "description": "Filter start date",
@@ -1987,7 +1987,7 @@
     "/api/v1/datasets": {
       "get": {
         "description": "List datasets available in the local datasets directory.",
-        "operationId": "list_datasets_api_v1_datasets_get",
+        "operationId": "list_datasets",
         "responses": {
           "200": {
             "content": {
@@ -2044,7 +2044,7 @@
     "/api/v1/datasets/download/kaggle": {
       "post": {
         "description": "Queue a dataset download from Kaggle using the Kaggle REST API.\n\nThe Kaggle username and key are read from OpenBao when the request arrives, so a missing or\nunreachable secret store fails here with 503 instead of in the background. They authenticate\nwith Basic auth against\n``https://www.kaggle.com/api/v1/datasets/download/<owner>/<dataset>``.",
-        "operationId": "download_dataset_from_kaggle_api_v1_datasets_download_kaggle_post",
+        "operationId": "download_dataset_from_kaggle",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2121,7 +2121,7 @@
     "/api/v1/datasets/download/url": {
       "post": {
         "description": "Queue a dataset download from a public HTTPS URL.\n\nSupports GitHub release assets and any publicly accessible direct link.\nPass an ``authorization`` value to handle authenticated endpoints\n(e.g. ``'Bearer <token>'``).  ZIP archives are extracted automatically\nwhen *extract* is ``true``.",
-        "operationId": "download_dataset_from_url_api_v1_datasets_download_url_post",
+        "operationId": "download_dataset_from_url",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2198,7 +2198,7 @@
     "/api/v1/datasets/download/{job_id}": {
       "get": {
         "description": "Get the status of a dataset download job.",
-        "operationId": "get_download_status_api_v1_datasets_download__job_id__get",
+        "operationId": "get_download_status",
         "parameters": [
           {
             "in": "path",
@@ -2286,7 +2286,7 @@
     "/api/v1/datasets/download/{job_id}/events": {
       "get": {
         "description": "Stream a dataset download job's status as Server-Sent Events.\n\nThe first event is the job's current status, each later event is a change, and the stream\nends after a terminal one (completed or failed). Every event is a ``DownloadStatusResponse``.\nUse GET /datasets/download/{job_id} for a single read.",
-        "operationId": "stream_download_events_api_v1_datasets_download__job_id__events_get",
+        "operationId": "stream_download_events",
         "parameters": [
           {
             "in": "path",
@@ -2374,7 +2374,7 @@
     "/api/v1/datasets/{dataset_name}": {
       "delete": {
         "description": "Delete a local dataset directory.",
-        "operationId": "delete_dataset_api_v1_datasets__dataset_name__delete",
+        "operationId": "delete_dataset",
         "parameters": [
           {
             "in": "path",
@@ -2452,7 +2452,7 @@
     "/api/v1/history": {
       "get": {
         "description": "Get paginated prediction history with optional filters.\n\nReturns HTML for HTMX requests, JSON for API requests.\n\nArgs:\n    request: FastAPI request object\n    skip: Number of records to skip (for pagination)\n    limit: Maximum number of records to return\n    cursor: ``next_cursor`` of the previous page (instead of skip)\n    model_name: Filter by model name\n    user_session: Filter by user session ID\n    db: Database session\n\nReturns:\n    HTMLResponse or PredictionHistoryResponse: History data\n\nRaises:\n    HTTPException: 400 if the cursor is invalid or is combined with skip",
-        "operationId": "get_history_api_v1_history_get",
+        "operationId": "get_history",
         "parameters": [
           {
             "description": "Number of records to skip",
@@ -2607,7 +2607,7 @@
     "/api/v1/history/export": {
       "get": {
         "description": "Export prediction history as CSV or JSON.\n\nArgs:\n    export_format: Export format (json or csv)\n    model_name: Filter by model name\n    start_date: Filter by start date\n    end_date: Filter by end date\n    db: Database session\n\nReturns:\n    Response: Exported data with appropriate content type",
-        "operationId": "export_history_api_v1_history_export_get",
+        "operationId": "export_history",
         "parameters": [
           {
             "description": "Export format",
@@ -2685,7 +2685,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ExportedPrediction"
                   },
-                  "title": "Response 200 Export History Api V1 History Export Get",
+                  "title": "Response 200 Export History",
                   "type": "array"
                 }
               },
@@ -2752,7 +2752,7 @@
     "/api/v1/history/sync": {
       "post": {
         "description": "Sync local storage predictions with server database.\n\nThis endpoint accepts predictions from browser localStorage and\nsaves them to the server database, avoiding duplicates based on\nimage_hash and timestamp.\n\nArgs:\n    request: SyncRequest with list of predictions\n    db: Database session\n\nReturns:\n    dict: Summary of sync operation",
-        "operationId": "sync_history_api_v1_history_sync_post",
+        "operationId": "sync_history",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2829,7 +2829,7 @@
     "/api/v1/history/{prediction_id}": {
       "delete": {
         "description": "Delete a prediction by ID.\n\nArgs:\n    prediction_id: Prediction ID\n    db: Database session\n\nReturns:\n    MessageResponse: Success message\n\nRaises:\n    HTTPException: 404 if not found",
-        "operationId": "delete_history_item_api_v1_history__prediction_id__delete",
+        "operationId": "delete_history_item",
         "parameters": [
           {
             "in": "path",
@@ -2905,7 +2905,7 @@
       },
       "get": {
         "description": "Get a single prediction by ID.\n\nArgs:\n    prediction_id: Prediction ID\n    db: Database session\n\nReturns:\n    PredictionHistoryItem: Prediction details\n\nRaises:\n    HTTPException: 404 if not found",
-        "operationId": "get_history_item_api_v1_history__prediction_id__get",
+        "operationId": "get_history_item",
         "parameters": [
           {
             "in": "path",
@@ -2983,7 +2983,7 @@
     "/api/v1/models": {
       "get": {
         "description": "List all loaded models.\n\nArgs:\n    request: FastAPI request object\n\nReturns:\n    AvailableModelsResponse: List of loaded models and current active model",
-        "operationId": "list_models_api_v1_models_get",
+        "operationId": "list_models",
         "responses": {
           "200": {
             "content": {
@@ -3040,7 +3040,7 @@
     "/api/v1/models/discover": {
       "get": {
         "description": "Re-scan for available model files in default directories.\n\nArgs:\n    request: FastAPI request object\n\nReturns:\n    DiscoveredModelsResponse: List of discovered model file paths",
-        "operationId": "discover_models_api_v1_models_discover_get",
+        "operationId": "discover_models",
         "responses": {
           "200": {
             "content": {
@@ -3097,7 +3097,7 @@
     "/api/v1/models/load": {
       "post": {
         "description": "Load a model from a file path.\n\nThe supplied path must resolve to a location inside one of the configured\nallowed model directories (``IMG_CLASSIFIER_MODEL_DIR`` env var or the\nbuilt-in defaults).  Paths outside those directories are rejected with 403\nto prevent path-traversal attacks.\n\nArgs:\n    request_body: LoadModelRequest with model_path and optional model_name\n    request: FastAPI request object\n\nReturns:\n    dict: Success message with loaded model name\n\nRaises:\n    HTTPException: 403 if path not allowed, 404 if file not found, 500 on load error",
-        "operationId": "load_model_endpoint_api_v1_models_load_post",
+        "operationId": "load_model_endpoint",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3174,7 +3174,7 @@
     "/api/v1/models/{model_name}": {
       "delete": {
         "description": "Unload a model from memory.\n\nRemoves the model from the in-memory registry. The model file on disk is not\naffected.  If the unloaded model was the active model, the active model is\nautomatically switched to another loaded model if one is available.\n\nArgs:\n    model_name: Name of the model to unload\n    request: FastAPI request object\n\nReturns:\n    MessageResponse: Success message\n\nRaises:\n    HTTPException: 404 if model not found",
-        "operationId": "unload_model_api_v1_models__model_name__delete",
+        "operationId": "unload_model",
         "parameters": [
           {
             "in": "path",
@@ -3250,7 +3250,7 @@
       },
       "get": {
         "description": "Get information about a specific loaded model.\n\nArgs:\n    model_name: Name of the model\n    request: FastAPI request object\n\nReturns:\n    ModelInfo: Model information\n\nRaises:\n    HTTPException: 404 if model not found",
-        "operationId": "get_model_info_api_v1_models__model_name__get",
+        "operationId": "get_model_info",
         "parameters": [
           {
             "in": "path",
@@ -3328,7 +3328,7 @@
     "/api/v1/models/{model_name}/activate": {
       "post": {
         "description": "Set a model as the current active model.\n\nArgs:\n    model_name: Name of the model to activate\n    request: FastAPI request object\n\nReturns:\n    MessageResponse: Success message\n\nRaises:\n    HTTPException: 404 if model not found",
-        "operationId": "activate_model_api_v1_models__model_name__activate_post",
+        "operationId": "activate_model",
         "parameters": [
           {
             "in": "path",
@@ -3406,7 +3406,7 @@
     "/api/v1/predict": {
       "post": {
         "description": "Predict the class of an uploaded image.\n\nArgs:\n    request: FastAPI request object\n    file: Image file to classify\n    model_name: Optional model name (uses current model if not specified)\n    save_to_history: Whether to save prediction to database (default: True)\n    user_session: Optional user session identifier for tracking\n    db: Database session (injected by FastAPI)\n\nReturns:\n    PredictionResponse with class prediction and confidence",
-        "operationId": "predict_image_api_v1_predict_post",
+        "operationId": "predict_image",
         "parameters": [
           {
             "in": "query",
@@ -3455,7 +3455,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_predict_image_api_v1_predict_post"
+                "$ref": "#/components/schemas/Body_predict_image"
               }
             }
           },
@@ -3527,7 +3527,7 @@
     "/api/v1/predict/batch": {
       "post": {
         "description": "Batch prediction endpoint with WebSocket progress updates.\n\nArgs:\n    request: FastAPI request object\n    files: List of image files to classify\n    model_name: Optional model name\n    save_to_history: Whether to save predictions to database\n    user_session: Optional user session identifier\n    db: Database session (injected by FastAPI)\n\nReturns:\n    BatchPredictionResponse: Summary of batch predictions",
-        "operationId": "batch_predict_api_v1_predict_batch_post",
+        "operationId": "batch_predict",
         "parameters": [
           {
             "in": "query",
@@ -3576,7 +3576,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_batch_predict_api_v1_predict_batch_post"
+                "$ref": "#/components/schemas/Body_batch_predict"
               }
             }
           },
@@ -3648,7 +3648,7 @@
     "/api/v1/predict/compare": {
       "post": {
         "description": "Compare predictions across multiple models for a single image.\n\nArgs:\n    request: FastAPI request object\n    file: Image file to classify\n    model_names: List of model names to compare (uses all loaded if not specified)\n\nReturns:\n    ComparePredictionResponse: Predictions from each model",
-        "operationId": "compare_predictions_api_v1_predict_compare_post",
+        "operationId": "compare_predictions",
         "parameters": [
           {
             "in": "query",
@@ -3674,7 +3674,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_compare_predictions_api_v1_predict_compare_post"
+                "$ref": "#/components/schemas/Body_compare_predictions"
               }
             }
           },
@@ -3746,7 +3746,7 @@
     "/api/v1/training/dataset-info": {
       "post": {
         "description": "Get information about a dataset.\n\nAnalyzes the dataset structure and returns metadata including\nnumber of classes, class distribution, recommended architecture, etc.\n\nArgs:\n    request: DatasetInfoRequest with dataset path\n\nReturns:\n    DatasetInfoResponse: Dataset information\n\nRaises:\n    HTTPException: 404 if dataset not found, 400 if invalid",
-        "operationId": "get_dataset_info_api_v1_training_dataset_info_post",
+        "operationId": "get_dataset_info",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3823,7 +3823,7 @@
     "/api/v1/training/jobs": {
       "get": {
         "description": "List training jobs, newest first, a page at a time.\n\nArgs:\n    limit: Maximum number of jobs to return\n    skip: Number of jobs to skip\n    cursor: ``next_cursor`` of the previous page (instead of skip)\n\nReturns:\n    TrainingJobsListResponse: A page of jobs, and the cursor of the next page if there is one\n\nRaises:\n    HTTPException: 400 if the cursor is invalid or is combined with skip",
-        "operationId": "list_training_jobs_api_v1_training_jobs_get",
+        "operationId": "list_training_jobs",
         "parameters": [
           {
             "description": "Jobs per page",
@@ -3947,7 +3947,7 @@
     "/api/v1/training/jobs/{job_id}": {
       "delete": {
         "description": "Cancel a training job.\n\nNote: This only removes the job from the list. Active training\ncannot be stopped once started in the current implementation.\n\nArgs:\n    job_id: Training job ID\n\nReturns:\n    dict: Success message\n\nRaises:\n    HTTPException: 404 if job not found",
-        "operationId": "cancel_training_job_api_v1_training_jobs__job_id__delete",
+        "operationId": "cancel_training_job",
         "parameters": [
           {
             "in": "path",
@@ -4035,7 +4035,7 @@
     "/api/v1/training/jobs/{job_id}/events": {
       "get": {
         "description": "Stream a training job's status as Server-Sent Events.\n\nThe first event is the job's current status, each later event is a change, and the stream\nends after a terminal one (completed, failed or cancelled). Every event is a\n``TrainingStatusResponse``. Use GET /training/status/{job_id} for a single read.",
-        "operationId": "stream_training_events_api_v1_training_jobs__job_id__events_get",
+        "operationId": "stream_training_events",
         "parameters": [
           {
             "in": "path",
@@ -4123,7 +4123,7 @@
     "/api/v1/training/start": {
       "post": {
         "description": "Start a new training job.\n\nCreates a training job that runs in the background. The job can be\nmonitored using the job_id returned in the response.\n\nArgs:\n    request: TrainingJobRequest with training parameters\n    background_tasks: FastAPI background tasks\n\nReturns:\n    TrainingJobResponse: Job information\n\nRaises:\n    HTTPException: 404 if dataset not found, 400 if invalid parameters",
-        "operationId": "start_training_job_api_v1_training_start_post",
+        "operationId": "start_training_job",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4200,7 +4200,7 @@
     "/api/v1/training/status/{job_id}": {
       "get": {
         "description": "Get status of a training job.\n\nArgs:\n    job_id: Training job ID\n\nReturns:\n    TrainingStatusResponse: Job status and progress\n\nRaises:\n    HTTPException: 404 if job not found",
-        "operationId": "get_training_status_api_v1_training_status__job_id__get",
+        "operationId": "get_training_status",
         "parameters": [
           {
             "in": "path",
@@ -4288,7 +4288,7 @@
     "/compare": {
       "get": {
         "description": "Serve the multi-model comparison interface.",
-        "operationId": "compare_page_compare_get",
+        "operationId": "compare_page",
         "responses": {
           "200": {
             "content": {
@@ -4307,7 +4307,7 @@
     "/datasets-ui": {
       "get": {
         "description": "Serve the dataset management interface.",
-        "operationId": "datasets_page_datasets_ui_get",
+        "operationId": "datasets_page",
         "responses": {
           "200": {
             "content": {
@@ -4326,7 +4326,7 @@
     "/health": {
       "get": {
         "description": "Health check endpoint.",
-        "operationId": "health_check_health_get",
+        "operationId": "health_check",
         "responses": {
           "200": {
             "content": {
@@ -4345,7 +4345,7 @@
     "/models-ui": {
       "get": {
         "description": "Serve the model management interface.",
-        "operationId": "models_page_models_ui_get",
+        "operationId": "models_page",
         "responses": {
           "200": {
             "content": {
@@ -4364,7 +4364,7 @@
     "/predict": {
       "get": {
         "description": "Serve the enhanced single-prediction interface.",
-        "operationId": "predict_page_predict_get",
+        "operationId": "predict_page",
         "responses": {
           "200": {
             "content": {
@@ -4383,7 +4383,7 @@
     "/train": {
       "get": {
         "description": "Serve the training interface.",
-        "operationId": "training_page_train_get",
+        "operationId": "training_page",
         "responses": {
           "200": {
             "content": {

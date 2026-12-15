@@ -87,7 +87,7 @@ class TestSafeDatasetPath:
 
 
 # ---------------------------------------------------------------------------
-# GET /api/datasets
+# GET /api/v1/datasets
 # ---------------------------------------------------------------------------
 
 
@@ -95,7 +95,7 @@ class TestListDatasets:
     def test_empty_when_no_datasets_dir(self, client, tmp_path):
         missing = tmp_path / "no_datasets"
         with patch("img_classifier_api.routers.datasets._datasets_dir", return_value=missing):
-            response = client.get("/api/datasets")
+            response = client.get("/api/v1/datasets")
         assert response.status_code == 200
         data = response.json()
         assert data["datasets"] == []
@@ -106,7 +106,7 @@ class TestListDatasets:
         (tmp_path / "dogs").mkdir()
         (tmp_path / "cats" / "img1.jpg").touch()
         with patch("img_classifier_api.routers.datasets._datasets_dir", return_value=tmp_path):
-            response = client.get("/api/datasets")
+            response = client.get("/api/v1/datasets")
         data = response.json()
         assert data["total"] == 2
         names = [d["name"] for d in data["datasets"]]
@@ -117,7 +117,7 @@ class TestListDatasets:
         (tmp_path / "file.txt").touch()
         (tmp_path / "actual_dataset").mkdir()
         with patch("img_classifier_api.routers.datasets._datasets_dir", return_value=tmp_path):
-            response = client.get("/api/datasets")
+            response = client.get("/api/v1/datasets")
         data = response.json()
         assert data["total"] == 1
         assert data["datasets"][0]["name"] == "actual_dataset"
@@ -128,17 +128,17 @@ class TestListDatasets:
         (ds / "a").touch()
         (ds / "b").touch()
         with patch("img_classifier_api.routers.datasets._datasets_dir", return_value=tmp_path):
-            response = client.get("/api/datasets")
+            response = client.get("/api/v1/datasets")
         assert response.json()["datasets"][0]["num_items"] == 2
 
     def test_datasets_dir_path_in_response(self, client, tmp_path):
         with patch("img_classifier_api.routers.datasets._datasets_dir", return_value=tmp_path):
-            response = client.get("/api/datasets")
+            response = client.get("/api/v1/datasets")
         assert response.json()["datasets_dir"] == str(tmp_path)
 
 
 # ---------------------------------------------------------------------------
-# POST /api/datasets/download/url
+# POST /api/v1/datasets/download/url
 # ---------------------------------------------------------------------------
 
 
@@ -146,7 +146,7 @@ class TestDownloadDatasetFromUrl:
     def test_queues_job(self, client):
         with patch("img_classifier_api.routers.datasets._run_url_download"):
             response = client.post(
-                "/api/datasets/download/url",
+                "/api/v1/datasets/download/url",
                 json={"url": "https://example.com/data.zip"},
             )
         assert response.status_code == 200
@@ -158,7 +158,7 @@ class TestDownloadDatasetFromUrl:
     def test_job_stored_in_memory(self, client):
         with patch("img_classifier_api.routers.datasets._run_url_download"):
             response = client.post(
-                "/api/datasets/download/url",
+                "/api/v1/datasets/download/url",
                 json={"url": "https://example.com/data.zip"},
             )
         job_id = response.json()["job_id"]
@@ -167,7 +167,7 @@ class TestDownloadDatasetFromUrl:
     def test_default_extract_true(self, client):
         with patch("img_classifier_api.routers.datasets._run_url_download"):
             response = client.post(
-                "/api/datasets/download/url",
+                "/api/v1/datasets/download/url",
                 json={"url": "https://example.com/data.zip"},
             )
         assert response.status_code == 200
@@ -175,7 +175,7 @@ class TestDownloadDatasetFromUrl:
     def test_accepts_authorization_field(self, client):
         with patch("img_classifier_api.routers.datasets._run_url_download"):
             response = client.post(
-                "/api/datasets/download/url",
+                "/api/v1/datasets/download/url",
                 json={
                     "url": "https://example.com/data.zip",
                     "authorization": "Bearer mytoken",
@@ -185,7 +185,7 @@ class TestDownloadDatasetFromUrl:
 
 
 # ---------------------------------------------------------------------------
-# POST /api/datasets/download/kaggle
+# POST /api/v1/datasets/download/kaggle
 # ---------------------------------------------------------------------------
 
 
@@ -205,7 +205,7 @@ class TestDownloadDatasetFromKaggle:
     def test_503_with_typed_code_when_secret_store_fails(self, client, code):
         failing = AsyncMock(side_effect=SecretStoreError(code, "fix it"))
         with patch("img_classifier_api.routers.datasets.fetch_kaggle_credentials", new=failing):
-            response = client.post("/api/datasets/download/kaggle", json={"dataset": "o/d"})
+            response = client.post("/api/v1/datasets/download/kaggle", json={"dataset": "o/d"})
         body = response.json()
         assert (response.status_code, body["code"], body["detail"]) == (503, code.value, "fix it")
         assert not any(
@@ -216,7 +216,7 @@ class TestDownloadDatasetFromKaggle:
     def test_request_body_no_longer_accepts_credentials(self, client):
         with _vault_returns(), patch("img_classifier_api.routers.datasets._run_kaggle_download"):
             response = client.post(
-                "/api/datasets/download/kaggle", json={"dataset": "o/d", "kaggle_key": "x"}
+                "/api/v1/datasets/download/kaggle", json={"dataset": "o/d", "kaggle_key": "x"}
             )
         assert response.status_code == 200
         assert "kaggle_key" not in datasets_module.KaggleDownloadRequest.model_fields
@@ -226,13 +226,13 @@ class TestDownloadDatasetFromKaggle:
             _vault_returns(),
             patch("img_classifier_api.routers.datasets._run_kaggle_download") as run,
         ):
-            client.post("/api/datasets/download/kaggle", json={"dataset": "o/d"})
+            client.post("/api/v1/datasets/download/kaggle", json={"dataset": "o/d"})
         assert run.call_args.args[2] == _CREDENTIALS
 
     def test_queues_job(self, client):
         with _vault_returns(), patch("img_classifier_api.routers.datasets._run_kaggle_download"):
             response = client.post(
-                "/api/datasets/download/kaggle",
+                "/api/v1/datasets/download/kaggle",
                 json={
                     "dataset": "owner/my-dataset",
                 },
@@ -244,7 +244,7 @@ class TestDownloadDatasetFromKaggle:
 
     def test_400_when_dataset_missing_slash(self, client):
         response = client.post(
-            "/api/datasets/download/kaggle",
+            "/api/v1/datasets/download/kaggle",
             json={
                 "dataset": "nodash",
             },
@@ -254,7 +254,7 @@ class TestDownloadDatasetFromKaggle:
     def test_job_stored_in_memory(self, client):
         with _vault_returns(), patch("img_classifier_api.routers.datasets._run_kaggle_download"):
             response = client.post(
-                "/api/datasets/download/kaggle",
+                "/api/v1/datasets/download/kaggle",
                 json={
                     "dataset": "owner/dataset",
                 },
@@ -264,7 +264,7 @@ class TestDownloadDatasetFromKaggle:
 
 
 # ---------------------------------------------------------------------------
-# GET /api/datasets/download/{job_id}
+# GET /api/v1/datasets/download/{job_id}
 # ---------------------------------------------------------------------------
 
 
@@ -287,25 +287,25 @@ class TestGetDownloadStatus:
 
     def test_returns_job_status(self, client):
         self._insert_job("abc", "running")
-        response = client.get("/api/datasets/download/abc")
+        response = client.get("/api/v1/datasets/download/abc")
         assert response.status_code == 200
         data = response.json()
         assert data["job_id"] == "abc"
         assert data["status"] == "running"
 
     def test_404_for_unknown_job(self, client):
-        response = client.get("/api/datasets/download/does-not-exist")
+        response = client.get("/api/v1/datasets/download/does-not-exist")
         assert response.status_code == 404
 
     def test_all_fields_present(self, client):
         self._insert_job("xyz", "completed")
-        data = client.get("/api/datasets/download/xyz").json()
+        data = client.get("/api/v1/datasets/download/xyz").json()
         for field in ("job_id", "status", "message", "dataset_name", "dataset_path", "error"):
             assert field in data
 
 
 # ---------------------------------------------------------------------------
-# DELETE /api/datasets/{dataset_name}
+# DELETE /api/v1/datasets/{dataset_name}
 # ---------------------------------------------------------------------------
 
 
@@ -314,25 +314,25 @@ class TestDeleteDataset:
         ds = tmp_path / "cats"
         ds.mkdir()
         with patch("img_classifier_api.routers.datasets._datasets_dir", return_value=tmp_path):
-            response = client.delete("/api/datasets/cats")
+            response = client.delete("/api/v1/datasets/cats")
         assert response.status_code == 200
         assert not ds.exists()
 
     def test_returns_message_response(self, client, tmp_path):
         (tmp_path / "dogs").mkdir()
         with patch("img_classifier_api.routers.datasets._datasets_dir", return_value=tmp_path):
-            data = client.delete("/api/datasets/dogs").json()
+            data = client.delete("/api/v1/datasets/dogs").json()
         assert "message" in data
 
     def test_404_when_dataset_missing(self, client, tmp_path):
         with patch("img_classifier_api.routers.datasets._datasets_dir", return_value=tmp_path):
-            response = client.delete("/api/datasets/nonexistent")
+            response = client.delete("/api/v1/datasets/nonexistent")
         assert response.status_code == 404
 
     def test_400_when_not_a_directory(self, client, tmp_path):
         (tmp_path / "file.txt").touch()
         with patch("img_classifier_api.routers.datasets._datasets_dir", return_value=tmp_path):
-            response = client.delete("/api/datasets/file.txt")
+            response = client.delete("/api/v1/datasets/file.txt")
         assert response.status_code == 400
 
 

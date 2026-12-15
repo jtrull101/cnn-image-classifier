@@ -103,17 +103,17 @@ class TestHealth:
 
 class TestModelManagement:
     def test_list_models_returns_at_least_one_model(self, client: httpx.Client) -> None:
-        data = client.get("/api/models").json()
+        data = client.get("/api/v1/models").json()
         assert len(data["models"]) >= 1
 
     def test_current_model_is_set(self, client: httpx.Client) -> None:
-        data = client.get("/api/models").json()
+        data = client.get("/api/v1/models").json()
         assert data["current_model"] is not None
         assert len(data["current_model"]) > 0
 
     def test_get_model_info_by_name(self, client: httpx.Client) -> None:
-        current = client.get("/api/models").json()["current_model"]
-        resp = client.get(f"/api/models/{current}")
+        current = client.get("/api/v1/models").json()["current_model"]
+        resp = client.get(f"/api/v1/models/{current}")
         assert resp.status_code == 200
         data = resp.json()
         assert "name" in data
@@ -121,7 +121,7 @@ class TestModelManagement:
         assert "input_shape" in data
 
     def test_get_nonexistent_model_returns_404(self, client: httpx.Client) -> None:
-        resp = client.get("/api/models/does_not_exist")
+        resp = client.get("/api/v1/models/does_not_exist")
         assert resp.status_code == 404
 
 
@@ -133,14 +133,14 @@ class TestModelManagement:
 class TestPredictions:
     def test_predict_valid_image_returns_200(self, client: httpx.Client, test_jpeg: bytes) -> None:
         resp = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("test.jpg", test_jpeg, "image/jpeg")},
         )
         assert resp.status_code == 200
 
     def test_predict_response_schema(self, client: httpx.Client, test_jpeg: bytes) -> None:
         data = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("test.jpg", test_jpeg, "image/jpeg")},
         ).json()
         assert isinstance(data["class_name"], str)
@@ -151,19 +151,19 @@ class TestPredictions:
 
     def test_predict_probabilities_sum_to_one(self, client: httpx.Client, test_jpeg: bytes) -> None:
         data = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("test.jpg", test_jpeg, "image/jpeg")},
         ).json()
         total = sum(data["probabilities"].values())
         assert abs(total - 1.0) < 0.01
 
     def test_predict_without_file_returns_422(self, client: httpx.Client) -> None:
-        resp = client.post("/api/predict")
+        resp = client.post("/api/v1/predict")
         assert resp.status_code == 422
 
     def test_predict_non_image_returns_400(self, client: httpx.Client) -> None:
         resp = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("test.txt", b"hello world", "text/plain")},
         )
         assert resp.status_code == 400
@@ -179,28 +179,28 @@ class TestSecurity:
         # 11 MB > 10 MB default limit
         big_payload = b"\xff\xd8\xff" + b"\x00" * (11 * 1024 * 1024)
         resp = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("big.jpg", big_payload, "image/jpeg")},
         )
         assert resp.status_code == 413
 
     def test_path_traversal_returns_403(self, client: httpx.Client) -> None:
         resp = client.post(
-            "/api/models/load",
+            "/api/v1/models/load",
             json={"model_path": "../../etc/passwd"},
         )
         assert resp.status_code == 403
 
     def test_garbage_bytes_as_image_returns_400(self, client: httpx.Client) -> None:
         resp = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("garbage.jpg", b"not-an-image", "image/jpeg")},
         )
         assert resp.status_code == 400
 
     def test_empty_content_type_returns_400(self, client: httpx.Client) -> None:
         resp = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("test.bin", b"\x00" * 100, "")},
         )
         assert resp.status_code == 400
@@ -213,25 +213,25 @@ class TestSecurity:
 
 class TestHistory:
     def test_history_endpoint_returns_200(self, client: httpx.Client) -> None:
-        resp = client.get("/api/history")
+        resp = client.get("/api/v1/history")
         assert resp.status_code == 200
 
     def test_predict_increments_history(self, client: httpx.Client, test_jpeg: bytes) -> None:
         # Make a prediction so there is at least one record.
         predict_resp = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("incr.jpg", test_jpeg, "image/jpeg")},
         )
         assert predict_resp.status_code == 200
 
-        history_resp = client.get("/api/history")
+        history_resp = client.get("/api/v1/history")
         assert history_resp.status_code == 200
         data = history_resp.json()
         # Response has either a `total` field or a non-empty predictions list.
         assert data.get("total", len(data.get("predictions", []))) >= 1
 
     def test_history_export_returns_json(self, client: httpx.Client) -> None:
-        resp = client.get("/api/history/export?export_format=json")
+        resp = client.get("/api/v1/history/export?export_format=json")
         assert resp.status_code == 200
         assert "application/json" in resp.headers.get("content-type", "")
 

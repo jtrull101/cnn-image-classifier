@@ -112,6 +112,18 @@ build-api: ## Build the api package
 openapi: ## Regenerate the committed OpenAPI spec (apps/api/openapi.json) from the app
 	uv run python -m img_classifier_api.openapi_spec
 
+sdk: ## Regenerate the TypeScript/Angular client (sdk/typescript/src) from the OpenAPI spec; needs Docker
+	@bash scripts/generate_sdk.sh
+
+sdk-check: ## Fail if the committed TypeScript client is not what the spec generates; needs Docker
+	@bash scripts/generate_sdk.sh --check
+
+sdk-build: ## Install the client's pinned packages and compile it with the Angular compiler; needs Node
+	cd sdk/typescript && npm ci --ignore-scripts && npm run typecheck
+
+api-breaking: ## Fail if the OpenAPI spec breaks clients of origin/main's spec (needs Docker, git fetch origin main)
+	@bash scripts/api_breaking.sh
+
 # Application commands
 up: docker-up ## Start the Docker Compose stack
 down: docker-down ## Stop the Docker Compose stack

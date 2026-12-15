@@ -66,7 +66,7 @@ def _fake_model_info(name: str = "test_model") -> ModelInfo:
 
 
 # ---------------------------------------------------------------------------
-# POST /api/predict  — save_to_history=True
+# POST /api/v1/predict  — save_to_history=True
 # ---------------------------------------------------------------------------
 
 
@@ -102,7 +102,7 @@ class TestPredictSavesToHistory:
         assert get_predictions(db) == []
 
         response = client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("test.jpg", b"fake-img-data", "image/jpeg")},
         )
         assert response.status_code == 200
@@ -137,7 +137,7 @@ class TestPredictSavesToHistory:
         mock_info.return_value = _fake_model_info()
 
         client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("img.jpg", b"some-bytes", "image/jpeg")},
         )
         record = get_predictions(db)[0]
@@ -170,7 +170,7 @@ class TestPredictSavesToHistory:
         mock_info.return_value = _fake_model_info()
 
         client.post(
-            "/api/predict",
+            "/api/v1/predict",
             files={"file": ("img.jpg", b"data", "image/jpeg")},
         )
         record = get_predictions(db)[0]
@@ -203,7 +203,7 @@ class TestPredictSavesToHistory:
         mock_info.return_value = _fake_model_info()
 
         response = client.post(
-            "/api/predict?save_to_history=false",
+            "/api/v1/predict?save_to_history=false",
             files={"file": ("img.jpg", b"data", "image/jpeg")},
         )
         assert response.status_code == 200
@@ -211,7 +211,7 @@ class TestPredictSavesToHistory:
 
 
 # ---------------------------------------------------------------------------
-# POST /api/predict/compare
+# POST /api/v1/predict/compare
 # ---------------------------------------------------------------------------
 
 
@@ -240,7 +240,7 @@ class TestComparePredict:
         )
 
         response = plain_client.post(
-            "/api/predict/compare?model_names=model_a",
+            "/api/v1/predict/compare?model_names=model_a",
             files={"file": ("img.jpg", b"data", "image/jpeg")},
         )
         assert response.status_code == 200
@@ -256,7 +256,7 @@ class TestComparePredict:
         mock_run.side_effect = Exception("inference failed")
 
         response = plain_client.post(
-            "/api/predict/compare?model_names=bad_model",
+            "/api/v1/predict/compare?model_names=bad_model",
             files={"file": ("img.jpg", b"data", "image/jpeg")},
         )
         assert response.status_code == 200
@@ -268,7 +268,7 @@ class TestComparePredict:
         """Returns 400 when no models are loaded and no model_names specified."""
         with patch.object(app.state.model_manager, "models", {}):
             response = plain_client.post(
-                "/api/predict/compare",
+                "/api/v1/predict/compare",
                 files={"file": ("img.jpg", b"data", "image/jpeg")},
             )
         assert response.status_code == 400
@@ -290,7 +290,7 @@ class TestComparePredict:
             Mock(),
         )
         response = plain_client.post(
-            "/api/predict/compare?model_names=m",
+            "/api/v1/predict/compare?model_names=m",
             files={"file": ("photo.jpg", b"data", "image/jpeg")},
         )
         assert response.status_code == 200

@@ -20,6 +20,7 @@ nav:
   - Dataset safety: DATASET_SAFETY.md
   - Single sign-on: SSO.md
   - GPU: GPU.md
+  - TypeScript client: SDK.md
   - Architecture decisions:
       - 1. Use Renovate for dependency updates: adr/0001-use-renovate-for-dependency-updates.md
       - 2. Renovate merges minor and patch updates under the shared policy: adr/0002-renovate-auto-merge.md
@@ -37,3 +38,4 @@ nav:
       - 14. Send errors as problem+json: adr/0014-send-errors-as-problem-json.md
       - 15. Write JSON logs with a trace id: adr/0015-write-json-logs-with-a-trace-id.md
       - 16. Version the API under /api/v1 and page lists by cursor: adr/0016-version-the-api-under-v1-and-page-by-cursor.md
+      - 17. Generate an Angular client, gate breaking changes, remove the /api aliases: adr/0017-generate-an-angular-client-and-remove-the-api-aliases.md

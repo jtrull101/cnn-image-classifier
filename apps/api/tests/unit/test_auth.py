@@ -21,8 +21,8 @@ pytestmark = pytest.mark.unit
 _SIGNER = Signer.generate()
 _OTHER_SIGNER = Signer.generate()
 _NOW = int(time.time())
-_READ = "/api/models"
-_WRITE = "/api/models/missing"
+_READ = "/api/v1/models"
+_WRITE = "/api/v1/models/missing"
 _ISSUER_REFUSED = "IMG_CLASSIFIER_OIDC_ISSUER_URL must be an https:// URL"
 
 
@@ -97,10 +97,12 @@ def test_a_request_without_a_bearer_token_is_refused(
         pytest.param("GET", _READ, ["DOCTOR"], 403, id="other-apps-role->403"),
         pytest.param("DELETE", _WRITE, [USER_ROLE], 403, id="user-deletes-model->403"),
         pytest.param("DELETE", _WRITE, [CREATOR_ROLE], 404, id="creator-deletes-model->404"),
-        pytest.param("DELETE", "/api/datasets/x", [USER_ROLE], 403, id="user-dataset->403"),
-        pytest.param("DELETE", "/api/training/jobs/x", [USER_ROLE], 403, id="user-training->403"),
+        pytest.param("DELETE", "/api/v1/datasets/x", [USER_ROLE], 403, id="user-dataset->403"),
         pytest.param(
-            "POST", "/api/predict", [USER_ROLE], 422, id="user-predicts-without-file->422"
+            "DELETE", "/api/v1/training/jobs/x", [USER_ROLE], 403, id="user-training->403"
+        ),
+        pytest.param(
+            "POST", "/api/v1/predict", [USER_ROLE], 422, id="user-predicts-without-file->422"
         ),
     ],
 )
