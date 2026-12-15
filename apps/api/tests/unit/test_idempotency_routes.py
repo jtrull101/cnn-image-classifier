@@ -1,5 +1,6 @@
 """The job-starting routes of the real app honour ``Idempotency-Key``; nothing else does."""
 
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import patch
 
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from img_classifier_api.app import app
 from img_classifier_api.auth import require_creator_for_writes
-from img_classifier_api.idempotency import IDEMPOTENCY_KEY_HEADER, REPLAYED_HEADER
+from img_classifier_api.idempotency import IDEMPOTENCY_KEY_HEADER, REPLAYED_HEADER, IdempotencyStore
 from img_classifier_api.routers import datasets as datasets_module
 from img_classifier_api.routers import training as training_module
 
@@ -24,9 +25,16 @@ _URL_BODY = {"url": "https://example.com/data.zip"}
 
 
 @pytest.fixture(autouse=True)
-def _clean_jobs() -> None:
+def _clean_state() -> Iterator[None]:
+    """Fresh jobs and a fresh key store per test: the app's store lives as long as the process."""
     datasets_module.download_jobs.clear()
     training_module.training_jobs.clear()
+    original = app.state.idempotency
+    app.state.idempotency = IdempotencyStore()
+    try:
+        yield
+    finally:
+        app.state.idempotency = original
 
 
 def _keyed_parameters() -> dict[str, list[str]]:
