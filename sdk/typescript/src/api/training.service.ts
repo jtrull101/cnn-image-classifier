@@ -337,19 +337,23 @@ export class TrainingService extends BaseService {
      * Start a new training job.  Creates a training job that runs in the background. The job can be monitored using the job_id returned in the response.  Args:     request: TrainingJobRequest with training parameters     background_tasks: FastAPI background tasks  Returns:     TrainingJobResponse: Job information  Raises:     HTTPException: 404 if dataset not found, 400 if invalid parameters
      * @endpoint post /api/v1/training/start
      * @param trainingJobRequest 
+     * @param idempotencyKey Makes a retry safe: repeating the same request with the same key returns the first response (marked &#x60;Idempotent-Replayed: true&#x60;) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public startTrainingJob(trainingJobRequest: TrainingJobRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<TrainingJobResponse>;
-    public startTrainingJob(trainingJobRequest: TrainingJobRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<TrainingJobResponse>>;
-    public startTrainingJob(trainingJobRequest: TrainingJobRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<TrainingJobResponse>>;
-    public startTrainingJob(trainingJobRequest: TrainingJobRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public startTrainingJob(trainingJobRequest: TrainingJobRequest, idempotencyKey?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<TrainingJobResponse>;
+    public startTrainingJob(trainingJobRequest: TrainingJobRequest, idempotencyKey?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<TrainingJobResponse>>;
+    public startTrainingJob(trainingJobRequest: TrainingJobRequest, idempotencyKey?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<TrainingJobResponse>>;
+    public startTrainingJob(trainingJobRequest: TrainingJobRequest, idempotencyKey?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (trainingJobRequest === null || trainingJobRequest === undefined) {
             throw new Error('Required parameter trainingJobRequest was null or undefined when calling startTrainingJob.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (idempotencyKey !== undefined && idempotencyKey !== null) {
+            localVarHeaders = localVarHeaders.set('Idempotency-Key', String(idempotencyKey));
+        }
 
         // authentication (HTTPBearer) required
         localVarHeaders = this.configuration.addCredentialToHeaders('HTTPBearer', 'Authorization', localVarHeaders, 'Bearer ');

@@ -97,3 +97,10 @@ def test_the_breaking_change_check_compares_against_the_base_branch() -> None:
     script = _read("scripts", "api_breaking.sh")
     assert "origin/main" in script and "apps/api/openapi.json" in script
     assert "--fail-on ERR" in script
+
+
+@pytest.mark.parametrize("target", ["sdk", "sdk-check", "sdk-build", "api-breaking"])
+def test_make_targets_are_phony(target: str) -> None:
+    """`sdk` is also a directory, so without .PHONY make says 'up to date' and does nothing."""
+    first_line = _read("Makefile").splitlines()[0]
+    assert target in first_line.removeprefix(".PHONY:").split()

@@ -113,19 +113,23 @@ export class DatasetsService extends BaseService {
      * Queue a dataset download from Kaggle using the Kaggle REST API.  The Kaggle username and key are read from OpenBao when the request arrives, so a missing or unreachable secret store fails here with 503 instead of in the background. They authenticate with Basic auth against &#x60;&#x60;https://www.kaggle.com/api/v1/datasets/download/&lt;owner&gt;/&lt;dataset&gt;&#x60;&#x60;.
      * @endpoint post /api/v1/datasets/download/kaggle
      * @param kaggleDownloadRequest 
+     * @param idempotencyKey Makes a retry safe: repeating the same request with the same key returns the first response (marked &#x60;Idempotent-Replayed: true&#x60;) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public downloadDatasetFromKaggle(kaggleDownloadRequest: KaggleDownloadRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<DownloadJobResponse>;
-    public downloadDatasetFromKaggle(kaggleDownloadRequest: KaggleDownloadRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<DownloadJobResponse>>;
-    public downloadDatasetFromKaggle(kaggleDownloadRequest: KaggleDownloadRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<DownloadJobResponse>>;
-    public downloadDatasetFromKaggle(kaggleDownloadRequest: KaggleDownloadRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public downloadDatasetFromKaggle(kaggleDownloadRequest: KaggleDownloadRequest, idempotencyKey?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<DownloadJobResponse>;
+    public downloadDatasetFromKaggle(kaggleDownloadRequest: KaggleDownloadRequest, idempotencyKey?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<DownloadJobResponse>>;
+    public downloadDatasetFromKaggle(kaggleDownloadRequest: KaggleDownloadRequest, idempotencyKey?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<DownloadJobResponse>>;
+    public downloadDatasetFromKaggle(kaggleDownloadRequest: KaggleDownloadRequest, idempotencyKey?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (kaggleDownloadRequest === null || kaggleDownloadRequest === undefined) {
             throw new Error('Required parameter kaggleDownloadRequest was null or undefined when calling downloadDatasetFromKaggle.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (idempotencyKey !== undefined && idempotencyKey !== null) {
+            localVarHeaders = localVarHeaders.set('Idempotency-Key', String(idempotencyKey));
+        }
 
         // authentication (HTTPBearer) required
         localVarHeaders = this.configuration.addCredentialToHeaders('HTTPBearer', 'Authorization', localVarHeaders, 'Bearer ');
@@ -184,19 +188,23 @@ export class DatasetsService extends BaseService {
      * Queue a dataset download from a public HTTPS URL.  Supports GitHub release assets and any publicly accessible direct link. Pass an &#x60;&#x60;authorization&#x60;&#x60; value to handle authenticated endpoints (e.g. &#x60;&#x60;\&#39;Bearer &lt;token&gt;\&#39;&#x60;&#x60;).  ZIP archives are extracted automatically when *extract* is &#x60;&#x60;true&#x60;&#x60;.
      * @endpoint post /api/v1/datasets/download/url
      * @param downloadUrlRequest 
+     * @param idempotencyKey Makes a retry safe: repeating the same request with the same key returns the first response (marked &#x60;Idempotent-Replayed: true&#x60;) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public downloadDatasetFromUrl(downloadUrlRequest: DownloadUrlRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<DownloadJobResponse>;
-    public downloadDatasetFromUrl(downloadUrlRequest: DownloadUrlRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<DownloadJobResponse>>;
-    public downloadDatasetFromUrl(downloadUrlRequest: DownloadUrlRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<DownloadJobResponse>>;
-    public downloadDatasetFromUrl(downloadUrlRequest: DownloadUrlRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public downloadDatasetFromUrl(downloadUrlRequest: DownloadUrlRequest, idempotencyKey?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<DownloadJobResponse>;
+    public downloadDatasetFromUrl(downloadUrlRequest: DownloadUrlRequest, idempotencyKey?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<DownloadJobResponse>>;
+    public downloadDatasetFromUrl(downloadUrlRequest: DownloadUrlRequest, idempotencyKey?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<DownloadJobResponse>>;
+    public downloadDatasetFromUrl(downloadUrlRequest: DownloadUrlRequest, idempotencyKey?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (downloadUrlRequest === null || downloadUrlRequest === undefined) {
             throw new Error('Required parameter downloadUrlRequest was null or undefined when calling downloadDatasetFromUrl.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (idempotencyKey !== undefined && idempotencyKey !== null) {
+            localVarHeaders = localVarHeaders.set('Idempotency-Key', String(idempotencyKey));
+        }
 
         // authentication (HTTPBearer) required
         localVarHeaders = this.configuration.addCredentialToHeaders('HTTPBearer', 'Authorization', localVarHeaders, 'Bearer ');

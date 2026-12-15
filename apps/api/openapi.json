@@ -2045,6 +2045,26 @@
       "post": {
         "description": "Queue a dataset download from Kaggle using the Kaggle REST API.\n\nThe Kaggle username and key are read from OpenBao when the request arrives, so a missing or\nunreachable secret store fails here with 503 instead of in the background. They authenticate\nwith Basic auth against\n``https://www.kaggle.com/api/v1/datasets/download/<owner>/<dataset>``.",
         "operationId": "download_dataset_from_kaggle",
+        "parameters": [
+          {
+            "description": "Makes a retry safe: repeating the same request with the same key returns the first response (marked `Idempotent-Replayed: true`) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a retry safe: repeating the same request with the same key returns the first response (marked `Idempotent-Replayed: true`) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2066,6 +2086,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The Idempotency-Key is malformed"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -2086,6 +2116,16 @@
             },
             "description": "The token's roles do not allow this"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A request with this Idempotency-Key is still running"
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -2094,7 +2134,7 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "The Idempotency-Key was used for a different request"
           },
           "503": {
             "content": {
@@ -2122,6 +2162,26 @@
       "post": {
         "description": "Queue a dataset download from a public HTTPS URL.\n\nSupports GitHub release assets and any publicly accessible direct link.\nPass an ``authorization`` value to handle authenticated endpoints\n(e.g. ``'Bearer <token>'``).  ZIP archives are extracted automatically\nwhen *extract* is ``true``.",
         "operationId": "download_dataset_from_url",
+        "parameters": [
+          {
+            "description": "Makes a retry safe: repeating the same request with the same key returns the first response (marked `Idempotent-Replayed: true`) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a retry safe: repeating the same request with the same key returns the first response (marked `Idempotent-Replayed: true`) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2143,6 +2203,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The Idempotency-Key is malformed"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -2163,6 +2233,16 @@
             },
             "description": "The token's roles do not allow this"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A request with this Idempotency-Key is still running"
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -2171,7 +2251,7 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "The Idempotency-Key was used for a different request"
           },
           "503": {
             "content": {
@@ -4124,6 +4204,26 @@
       "post": {
         "description": "Start a new training job.\n\nCreates a training job that runs in the background. The job can be\nmonitored using the job_id returned in the response.\n\nArgs:\n    request: TrainingJobRequest with training parameters\n    background_tasks: FastAPI background tasks\n\nReturns:\n    TrainingJobResponse: Job information\n\nRaises:\n    HTTPException: 404 if dataset not found, 400 if invalid parameters",
         "operationId": "start_training_job",
+        "parameters": [
+          {
+            "description": "Makes a retry safe: repeating the same request with the same key returns the first response (marked `Idempotent-Replayed: true`) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes a retry safe: repeating the same request with the same key returns the first response (marked `Idempotent-Replayed: true`) instead of starting the work again. 1 to 255 printable ASCII characters; remembered for 24 hours.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4145,6 +4245,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The Idempotency-Key is malformed"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -4165,6 +4275,16 @@
             },
             "description": "The token's roles do not allow this"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A request with this Idempotency-Key is still running"
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -4173,7 +4293,7 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "The Idempotency-Key was used for a different request"
           },
           "503": {
             "content": {

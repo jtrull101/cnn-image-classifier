@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from img_classifier_api.dataset_paths import confine
 from img_classifier_api.dataset_paths import datasets_dir as _datasets_dir
+from img_classifier_api.idempotency import IDEMPOTENCY_RESPONSES, idempotency
 from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.job_store import JobStore
 from img_classifier_api.openbao import (
@@ -221,7 +222,12 @@ async def list_datasets() -> ListDatasetsResponse:
     )
 
 
-@router.post("/datasets/download/url", response_model=DownloadJobResponse)
+@router.post(
+    "/datasets/download/url",
+    response_model=DownloadJobResponse,
+    dependencies=[Depends(idempotency)],
+    responses=IDEMPOTENCY_RESPONSES,
+)
 async def download_dataset_from_url(
     request: DownloadUrlRequest,
     background_tasks: BackgroundTasks,
@@ -268,7 +274,11 @@ async def download_dataset_from_url(
 @router.post(
     "/datasets/download/kaggle",
     response_model=DownloadJobResponse,
-    responses={503: error_response("OpenBao credentials unavailable; the `code` member says why")},
+    dependencies=[Depends(idempotency)],
+    responses={
+        **IDEMPOTENCY_RESPONSES,
+        503: error_response("OpenBao credentials unavailable; the `code` member says why"),
+    },
 )
 async def download_dataset_from_kaggle(
     request: KaggleDownloadRequest,

@@ -46,6 +46,8 @@ from img_classifier_api.compute_device import (
     describe_compute_device,
 )
 from img_classifier_api.database import init_db
+from img_classifier_api.idempotency import IdempotencyStore
+from img_classifier_api.idempotency import install as install_idempotency
 from img_classifier_api.logging_setup import TraceMiddleware, configure_logging
 from img_classifier_api.problem import install as install_problem_errors
 from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
@@ -334,6 +336,7 @@ app = FastAPI(
 
 install_sse_openapi(app)
 install_problem_errors(app)
+install_idempotency(app, IdempotencyStore())
 app.add_middleware(CSPMiddleware)
 app.add_middleware(TraceMiddleware)
 # Added last so its span is current when TraceMiddleware reads the trace id.
