@@ -10,6 +10,8 @@ import tensorflow as tf
 from img_classifier_config import BaseConfig, DatasetConfig, DatasetDetector
 from img_classifier_data import BaseDataLoader, ImageDataLoader
 from img_classifier_models import ArchitectureFactory, BaseModel
+from img_classifier_models.hardware import Hardware, probe_hardware
+from img_classifier_models.sizing import fit_to_hardware
 
 from img_classifier_training.optimizer import (
     HyperparameterOptimizer,
@@ -69,6 +71,7 @@ class TrainingOrchestrator:
         search_space: HyperparameterSpace | None = None,
         max_trials: int = 20,
         on_epoch: Callable[[int, Mapping[str, float]], None] | None = None,
+        hardware_probe: Callable[[], Hardware | None] | None = None,
     ):
         """Initialize the orchestrator.
 
@@ -81,8 +84,10 @@ class TrainingOrchestrator:
             max_trials: Maximum number of optimization trials
             on_epoch: Optional function told about each epoch of a single, unoptimised run.
                 Optimisation runs many short trials, so they do not report.
+            hardware_probe: Reads the free memory each model is sized to; the real hardware by default.
         """
         self.on_epoch = on_epoch
+        self.hardware_probe = hardware_probe or probe_hardware
         self.config = config
         self.data_loader = data_loader or ImageDataLoader(config)
         self.optimize_hyperparameters = optimize_hyperparameters
@@ -94,6 +99,10 @@ class TrainingOrchestrator:
         self.best_model: BaseModel | None = None
         self.best_config: BaseConfig | None = None
         self.best_model_path: Path | None = None
+
+    def sized_to_hardware(self, config: BaseConfig) -> BaseConfig:
+        """``config`` with a batch, and ``auto`` architecture, that fit the free memory."""
+        return fit_to_hardware(config, self.hardware_probe())
 
     @classmethod
     def from_dataset_path(
@@ -180,17 +189,19 @@ class TrainingOrchestrator:
         """
         logger.info("Running single training session...")
 
+        config = self.sized_to_hardware(self.config)
+
         # Create model from architecture factory
-        model_keras = ArchitectureFactory.create(self.config)
-        model = _DynamicModel(self.config, model_keras)
+        model_keras = ArchitectureFactory.create(config)
+        model = _DynamicModel(config, model_keras)
         model.compile()
 
         # Create trainer and run
-        trainer = Trainer(self.config, model, self.data_loader, on_epoch=self.on_epoch)
+        trainer = Trainer(config, model, self.data_loader, on_epoch=self.on_epoch)
         acc, loss = trainer.run(plot=plot, force_save=True)
 
         self.best_model = model
-        self.best_config = self.config
+        self.best_config = config
 
         logger.info("Training completed! Final accuracy: %.4f  Final loss: %.4f", acc, loss)
         if trainer.history is None:
@@ -320,6 +331,7 @@ class TrainingOrchestrator:
         start_time = time.time()
 
         try:
+            trial_config = self.sized_to_hardware(trial_config)
             # Create model from architecture factory
             model_keras = ArchitectureFactory.create(trial_config)
             model = _DynamicModel(trial_config, model_keras)

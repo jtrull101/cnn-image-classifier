@@ -16,7 +16,7 @@ from keras.layers import (
 )
 from keras.models import Sequential
 
-# Thresholds for automatic complexity selection (used by _auto_select_complexity)
+# Thresholds for automatic complexity selection (used by auto_select_complexity)
 _SIMPLE_MAX_CLASSES = 3
 _MEDIUM_MAX_CLASSES = 10
 _SIMPLE_MAX_IMAGE_AREA = 64 * 64  # 4 096 px²
@@ -95,17 +95,15 @@ class ArchitectureFactory:
             )
 
         if complexity == ArchitectureComplexity.AUTO:
-            complexity = ArchitectureFactory._auto_select_complexity(config)
+            complexity = ArchitectureFactory.auto_select_complexity(config)
 
         # Get architecture spec based on complexity
-        spec = ArchitectureFactory._get_spec_for_complexity(
-            complexity, config.input_shape, config.num_classes
-        )
+        spec = ArchitectureFactory.spec_for(complexity)
 
         return ArchitectureFactory._build_from_spec(config, spec)
 
     @staticmethod
-    def _auto_select_complexity(config: BaseConfig) -> ArchitectureComplexity:
+    def auto_select_complexity(config: BaseConfig) -> ArchitectureComplexity:
         """Automatically select complexity based on dataset characteristics.
 
         Args:
@@ -125,20 +123,11 @@ class ArchitectureFactory:
             return ArchitectureComplexity.DEEP
 
     @staticmethod
-    def _get_spec_for_complexity(
-        complexity: ArchitectureComplexity,
-        input_shape: tuple,
-        num_classes: int,
-    ) -> ArchitectureSpec:
-        """Get architecture specification for given complexity.
+    def spec_for(complexity: ArchitectureComplexity) -> ArchitectureSpec:
+        """The layers of one complexity level.
 
-        Args:
-            complexity: Complexity level
-            input_shape: Input shape tuple
-            num_classes: Number of output classes
-
-        Returns:
-            ArchitectureSpec instance
+        Raises:
+            ValueError: for a level with no layers of its own, such as ``auto``.
         """
         if complexity == ArchitectureComplexity.SIMPLE:
             return ArchitectureSpec(

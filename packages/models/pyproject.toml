@@ -35,3 +35,14 @@ target-version = "py313"
 [tool.pyright]
 typeCheckingMode = "basic"
 pythonVersion = "3.13"
+
+[tool.mutmut]
+source_paths = ["img_classifier_models"]
+only_mutate = [
+    "img_classifier_models/hardware.py",
+    "img_classifier_models/sizing.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/unit/test_hardware.py",
+    "tests/unit/test_sizing.py",
+]

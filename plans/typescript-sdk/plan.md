@@ -17,7 +17,7 @@ spec change from silently breaking clients. See ADR 17.
 - [x] docs/SDK.md, ADR 17
 - [x] `make check`, CI; Health Scan AI told (done, 2026-12-14)
 - [x] `API Contract` made a required status check (2026-12-16)
-- [ ] Publish to GitHub Packages on an `sdk-v*` tag (ADR 20); tests first, `make check`, CI
+- [x] Publish to GitHub Packages on an `sdk-v*` tag (ADR 20); tests first, `make check`, CI
 
 ## Open questions
 

@@ -42,3 +42,4 @@ nav:
       - 18. Export OpenTelemetry traces and metrics over OTLP: adr/0018-export-opentelemetry-traces-and-metrics-over-otlp.md
       - 19. Accept idempotency keys on job-starting requests: adr/0019-accept-idempotency-keys-on-job-starting-requests.md
       - 20. Publish the SDK to GitHub Packages on a tag: adr/0020-publish-the-sdk-to-github-packages-on-a-tag.md
+      - 21. Size training to the free memory: adr/0021-size-training-to-the-free-memory.md

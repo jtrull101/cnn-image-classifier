@@ -69,11 +69,15 @@
   },
   {
     "id": "dynamic-models",
-    "title": "Dynamic model generation: pretrained backbones and hardware-aware sizing",
-    "status": "planned",
+    "title": "Size the model and batch to the hardware",
+    "status": "in_progress",
     "plan": "plans/dynamic-models/plan.md",
-    "tests": [],
-    "notes": "Unmerged work kept on branch feat/dynamic-models; scope to confirm with the owner"
+    "tests": [
+      "packages/models/tests/unit/test_sizing.py",
+      "packages/models/tests/unit/test_hardware.py",
+      "packages/training/tests/unit/test_orchestrator_sizing.py"
+    ],
+    "notes": "Hardware-only shrink (ADR 21); no ImageNet weights"
   },
   {
     "id": "fastapi-ui-enhancement",
@@ -610,7 +614,7 @@
   {
     "id": "typescript-sdk",
     "title": "Generate an Angular client, gate breaking changes, remove the /api aliases, publish it",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/typescript-sdk/plan.md",
     "tests": [
       "tests/unit/test_sdk_wiring.py",
@@ -618,7 +622,7 @@
       "apps/api/tests/unit/test_openapi_spec.py::test_operation_ids_are_the_handler_names_and_unique",
       "tests/unit/test_sdk_wiring.py::test_the_release_workflow_publishes_on_an_sdk_version_tag"
     ],
-    "notes": "Item 7 of next-work; publish to GitHub Packages on sdk-v* tag (ADR 20)"
+    "notes": "Item 7 of next-work; 0.2.0 published to GitHub Packages 2026-12-16 (ADR 20)"
   },
   {
     "id": "xla-opt-in",
