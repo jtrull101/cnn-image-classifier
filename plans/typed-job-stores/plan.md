@@ -21,7 +21,7 @@ only failed at run time. Keep them in a typed store instead.
 - [x] Training router on the store
 - [x] Download router on the store
 - [x] Existing tests build typed records
-- [ ] `make check` and CI
+- [x] `make check` and CI (#172)
 
 ## Decisions
 

@@ -266,7 +266,7 @@
     "tests": [
       "apps/api/tests/unit/test_error_leaks.py"
     ],
-    "notes": "404 details and the allowed-directories 403 are not covered."
+    "notes": ""
   },
   {
     "id": "idempotency-keys",
@@ -283,17 +283,17 @@
   {
     "id": "image-scan-ci",
     "title": "Scan the API image with Trivy and publish an SBOM",
-    "status": "blocked",
+    "status": "done",
     "plan": "plans/image-scan-ci/plan.md",
     "tests": [
       "tests/unit/test_workflows.py::test_pipeline_scans_the_image_and_fails_on_every_serious_finding"
     ],
-    "notes": "Job fails while Debian findings have no fix; not a required check until decided."
+    "notes": "Required check on main"
   },
   {
     "id": "image-tests-own-job",
     "title": "Run the image-building tests in the Docker job",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/image-tests-own-job/plan.md",
     "tests": [
       "tests/unit/test_image_tests_are_isolated.py"
@@ -303,12 +303,12 @@
   {
     "id": "image-vulnerabilities",
     "title": "Fix vulnerabilities in the API image",
-    "status": "blocked",
+    "status": "done",
     "plan": "plans/image-vulnerabilities/plan.md",
     "tests": [
       "apps/api/tests/integration/test_live_api.py::TestImageRuntime::test_image_has_no_package_manager"
     ],
-    "notes": "63 OS findings have no fix yet; CI scan policy awaits the owner."
+    "notes": "Image Scan passes with unfixed findings counted"
   },
   {
     "id": "job-events-sse",
@@ -326,25 +326,25 @@
   {
     "id": "keras-array-warning",
     "title": "Remove the Keras __array__ warning filter",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/keras-array-warning/plan.md",
     "tests": [
       "packages/models/tests/unit/test_models.py",
       "packages/training/tests/unit/test_training.py::TestTrainer::test_get_callbacks_returns_list"
     ],
-    "notes": ""
+    "notes": "#167"
   },
   {
     "id": "keycloak-jwt",
     "title": "Replace the API key with Keycloak tokens",
-    "status": "blocked",
+    "status": "done",
     "plan": "plans/keycloak-jwt/plan.md",
     "tests": [
       "apps/api/tests/unit/test_auth.py",
       "tests/integration/test_nginx_sso.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Shipped. The classifier clients wait for the Health Scan AI realm to reach its main."
+    "notes": "Classifier clients added to the Health Scan AI realm (their #69)"
   },
   {
     "id": "keycloak-sso",
@@ -424,10 +424,10 @@
   {
     "id": "next-work",
     "title": "Ordered backlog: image trim, CI cost, licences, Keras warning, branch cleanup, audit gaps",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/next-work/plan.md",
     "tests": [],
-    "notes": "Index only; each item gets its own entry when started"
+    "notes": "All items shipped"
   },
   {
     "id": "openapi-spec",
@@ -496,12 +496,12 @@
   {
     "id": "remove-suppressions",
     "title": "Remove lint, type and test warning suppressions",
-    "status": "blocked",
+    "status": "done",
     "plan": "plans/remove-suppressions/plan.md",
     "tests": [
       "apps/api/tests/unit/test_database.py"
     ],
-    "notes": "One upstream Keras warning filter remains, pending a decision"
+    "notes": "Only the error filter remains"
   },
   {
     "id": "renovate-automerge",
@@ -534,13 +534,13 @@
   {
     "id": "retag-image",
     "title": "Manual workflow that adds a tag to a published image",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/retag-image/plan.md",
     "tests": [
       "tests/unit/test_workflows.py::test_retag_is_manual_and_may_only_write_packages",
       "tests/unit/test_workflows.py::test_retag_passes_inputs_through_the_environment_and_validates_them"
     ],
-    "notes": "Run once for the API-key image after merge"
+    "notes": "Run once on 2026-12-13"
   },
   {
     "id": "security-dependency-updates",

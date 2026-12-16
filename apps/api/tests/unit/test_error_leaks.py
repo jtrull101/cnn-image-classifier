@@ -7,6 +7,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -153,3 +154,67 @@ async def test_a_download_failure_shows_only_deliberate_messages(
         )
 
     assert datasets_module.download_jobs.get("leak").error == message
+
+
+@pytest.mark.parametrize(
+    ("cause", "message"),
+    [
+        pytest.param(OSError(_SECRET), "Prediction failed", id="unexpected->generic"),
+        pytest.param(
+            HTTPException(400, "File must be an image"),
+            "File must be an image",
+            id="refusal->its-own-message",
+        ),
+    ],
+)
+def test_a_batch_item_failure_shows_only_deliberate_messages(
+    client: TestClient, caplog: pytest.LogCaptureFixture, cause: Exception, message: str
+) -> None:
+    """One bad file is reported without what TensorFlow or OpenCV said about it."""
+    with (
+        patch("img_classifier_api.routers.predictions._run_prediction", side_effect=cause),
+        caplog.at_level(logging.WARNING),
+    ):
+        response = client.post(
+            "/api/v1/predict/batch", files=[("files", ("a.png", b"not-checked", "image/png"))]
+        )
+
+    assert response.json()["errors"] == [{"filename": "a.png", "error": message}]
+    assert str(cause) in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("allowed", "status", "message"),
+    [
+        pytest.param(
+            "/srv/models",
+            403,
+            "Model path is not within an allowed directory",
+            id="outside->no-directory-list",
+        ),
+        pytest.param("/", 404, "Model file not found", id="missing->no-path"),
+    ],
+)
+def test_a_refused_model_load_names_no_server_path(
+    client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+    allowed: str,
+    status: int,
+    message: str,
+) -> None:
+    """Where models live on the server is for its log."""
+    with (
+        patch(
+            "img_classifier_api.routers.models._get_allowed_model_dirs",
+            return_value=[Path(allowed).resolve()],
+        ),
+        patch(
+            "img_classifier_api.app.model_manager.load_model",
+            side_effect=FileNotFoundError(_SECRET),
+        ),
+        caplog.at_level(logging.WARNING),
+    ):
+        response = client.post("/api/v1/models/load", json={"model_path": "/m/model.keras"})
+
+    assert (response.status_code, response.json()["detail"]) == (status, message)
+    assert (_SECRET if status == 404 else allowed) in caplog.text

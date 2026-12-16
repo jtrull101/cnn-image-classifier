@@ -6,4 +6,5 @@ tag.
 
 - [x] Test: the metadata step adds `type=sha,format=long` and keeps `latest`
 - [x] Add `type=sha,format=long` to `publish.yml`; the tag is `sha-<40 hex characters>`
-- [ ] After merge, read the tag and digest from the publish run and tell Health Scan AI
+- [x] The publish run pushes `sha-<commit>` tags. Health Scan AI's `main` does not reference the
+  image yet.

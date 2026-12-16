@@ -12,7 +12,7 @@ not repeat or skip items. See ADR 16.
 - [x] `pagination.py`: opaque cursors; history and training jobs take `cursor`, return `next_cursor`
 - [x] Move the web UI, e2e tests and docs to `/api/v1`; regenerate the spec
 - [x] ADR 16, AGENTS.md; add both modules to the mutation scope
-- [ ] `make check`, `make mutation`, CI
+- [x] `make check`, `make mutation`, CI (#174)
 
 ## Open questions
 
