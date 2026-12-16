@@ -15,10 +15,11 @@ spec change from silently breaking clients. See ADR 17.
 - [x] `scripts/api_breaking.sh`, `make api-breaking` (oasdiff, no ignore list); proved it fails on a removed path
 - [x] `API Contract` job in `pr-checks.yml`
 - [x] docs/SDK.md, ADR 17
-- [ ] `make check`, CI; Health Scan AI told (done, 2026-12-14)
+- [x] `make check`, CI; Health Scan AI told (done, 2026-12-14)
+- [x] `API Contract` made a required status check (2026-12-16)
+- [ ] Publish to GitHub Packages on an `sdk-v*` tag (ADR 20); tests first, `make check`, CI
 
 ## Open questions
 
-- Make `API Contract` a required status check (repository setting, owner's call).
-- Publishing the client (registry, signing, `ng-packagr` replacement) when the frontend needs it.
+- Provenance attestations: not supported by GitHub Packages, so revisit if the package moves to npmjs.
 - The Alpine pages still use `fetch`; they move with the Angular frontend.

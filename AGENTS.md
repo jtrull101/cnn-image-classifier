@@ -63,7 +63,8 @@ staging. Python 3.12 to 3.13.
   prefix, never into `v1` (`make api-breaking` fails it). Lists take an opaque `cursor` and return
   `next_cursor` (`pagination.py`); `skip` is for old clients.
 - The TypeScript/Angular client in `sdk/typescript` is generated from `apps/api/openapi.json` (`make sdk`);
-  never edit it by hand. UI code calls the API only through it.
+  never edit it by hand. UI code calls the API only through it. It is published to GitHub Packages as
+  `@jtrull101/api-client` when an `sdk-v<version>` tag is pushed (`publish-sdk.yml`).
 - `/api` requests need a Keycloak access token (`Authorization: Bearer`). Changing models, datasets
   or training jobs needs the creator role. `IMG_CLASSIFIER_AUTH_DISABLED=true` turns this off for
   development and tests. See `docs/SSO.md`.

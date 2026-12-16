@@ -8,7 +8,7 @@ set -euo pipefail
 
 IMAGE="openapitools/openapi-generator-cli:v7.28.0@sha256:249e571fca62e542534772bbc20a9f9f76bccedd3632c865a9c12a0450cbfb30"
 NG_VERSION="22.3.2"
-PACKAGE_NAME="@img-classifier/api-client"
+PACKAGE_NAME="@jtrull101/api-client"
 
 cd "$(dirname "$0")/.."
 SPEC="apps/api/openapi.json"

@@ -1,0 +1,40 @@
+name: Publish SDK
+
+# Publishes the generated Angular client to GitHub Packages when an `sdk-v<version>` tag is pushed.
+# The tag must name the version in sdk/typescript/package.json.
+
+on:
+  push:
+    tags:
+      - "sdk-v*"
+
+jobs:
+  publish:
+    name: Publish @jtrull101/api-client
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the tag names the manifest version
+        run: bash scripts/check_sdk_tag.sh "$GITHUB_REF_NAME"
+
+      - name: Check the committed SDK is what the spec generates
+        run: make sdk-check
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.22.3"
+          registry-url: https://npm.pkg.github.com
+
+      - name: Compile the SDK
+        run: make sdk-build
+
+      - name: Publish
+        working-directory: sdk/typescript
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
