@@ -20,7 +20,7 @@ Not a longer timeout or a retry. Give the image tests their own runner and daemo
 - [x] Mark `image` registered in `pyproject.toml` and added to the five modules
 - [x] Quality Gates run `-m "not e2e and not image"` (1531 tests); the Docker job runs
   `-m image -n0` (50 tests) after its own build and start check
-- [ ] Confirm on the PR run that Quality Gates passes and the Docker job runs the 50 tests
+- [x] Quality Gates passes and the Docker job runs the image tests (53 passed on `main`, 2026-12-16)
 
 The build in the Docker job's first steps and the one in the tests do not share a cache (different
 builders), so that job now builds twice. Its time is recorded below once measured.
