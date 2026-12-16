@@ -6,4 +6,4 @@ had the same problem with the Actions cache and stalled for 40 minutes.
 
 - [x] Test: no workflow's image build uses `cache-from` or `cache-to`
 - [x] Remove them from `publish.yml`
-- [ ] Watch the next publish run on `main` and confirm the image is pushed
+- [x] Publish runs on `main` succeed and push the image

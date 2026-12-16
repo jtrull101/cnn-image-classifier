@@ -11,7 +11,7 @@ One JSON object per log line, each with the trace id of the request behind it. S
 - [x] Wire into the app; uvicorn access log off (Dockerfile, `run_api.py`)
 - [x] Image test: container logs are JSON and carry the caller's trace id
 - [x] Add the module to the mutation scope
-- [ ] `make check`, `make mutation`, CI
+- [x] `make check`, `make mutation`, CI (#173)
 
 ## Open questions
 

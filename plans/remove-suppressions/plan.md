@@ -10,7 +10,7 @@ No ignored lint rules, disabled type reports, inline suppression comments or tes
 - [x] Re-enable both Pyright reports and remove `type: ignore` comments
 - [x] Remove the `pytest_sessionfinish` warning filter
 - [x] Make warnings errors, remove three of the four filters and fix what raised them
-- [ ] Decide whether the remaining upstream Keras filter stays
+- [x] The last Keras filter is gone (`plans/keras-array-warning`, #167); only `error` remains.
 
 ## Decisions
 

@@ -7,7 +7,7 @@ Goal: secrets, vulnerable dependencies and insecure code fail the build.
 - [x] CI job "Security Scan" runs it on every push and PR.
 - [x] Fix the first findings: the dataset cache no longer uses `pickle` (numpy files, no pickle
   loading), and the unused `empty_state.html` template is deleted.
-- [ ] Make "Security Scan" a required check (shared setting; needs the owner's approval).
+- [x] "Security Scan" is a required check on `main`.
 
 Decisions:
 

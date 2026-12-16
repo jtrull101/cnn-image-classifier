@@ -17,4 +17,4 @@ cuDNN license name what may be redistributed; everything else is for internal us
 - [x] The GPU image test trains through the project's `compile` step
 - [x] ADR 12, `docs/GPU.md`
 - [x] Image tests pass on the GPU host (RTX 2060): 11 contents tests, 4 GPU tests
-- [ ] CI green
+- [x] CI green (#164)
