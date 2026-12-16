@@ -1,11 +1,31 @@
 {
-  "name": "@img-classifier/api-client",
+  "name": "@jtrull101/api-client",
   "version": "0.2.0",
   "description": "Angular client for the Image Classification API, generated from its OpenAPI spec",
   "license": "MIT",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jtrull101/cnn-image-classifier.git",
+    "directory": "sdk/typescript"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "module": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
-    "typecheck": "ngc -p tsconfig.json --noEmit"
+    "typecheck": "ngc -p tsconfig.json --noEmit",
+    "build": "ngc -p tsconfig.build.json"
   },
   "peerDependencies": {
     "@angular/common": "22.3.2",

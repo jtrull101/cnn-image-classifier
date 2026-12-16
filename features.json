@@ -609,15 +609,16 @@
   },
   {
     "id": "typescript-sdk",
-    "title": "Generate an Angular client, gate breaking changes, remove the /api aliases",
+    "title": "Generate an Angular client, gate breaking changes, remove the /api aliases, publish it",
     "status": "in_progress",
     "plan": "plans/typescript-sdk/plan.md",
     "tests": [
       "tests/unit/test_sdk_wiring.py",
       "apps/api/tests/unit/test_api_versioning.py",
-      "apps/api/tests/unit/test_openapi_spec.py::test_operation_ids_are_the_handler_names_and_unique"
+      "apps/api/tests/unit/test_openapi_spec.py::test_operation_ids_are_the_handler_names_and_unique",
+      "tests/unit/test_sdk_wiring.py::test_the_release_workflow_publishes_on_an_sdk_version_tag"
     ],
-    "notes": "Item 7 of next-work, 5 of 5 with pre-commit hooks after it"
+    "notes": "Item 7 of next-work; publish to GitHub Packages on sdk-v* tag (ADR 20)"
   },
   {
     "id": "xla-opt-in",

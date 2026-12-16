@@ -121,8 +121,8 @@ sdk: ## Regenerate the TypeScript/Angular client (sdk/typescript/src) from the O
 sdk-check: ## Fail if the committed TypeScript client is not what the spec generates; needs Docker
 	@bash scripts/generate_sdk.sh --check
 
-sdk-build: ## Install the client's pinned packages and compile it with the Angular compiler; needs Node
-	cd sdk/typescript && npm ci --ignore-scripts && npm run typecheck
+sdk-build: ## Install the client's pinned packages and compile the distributable with the Angular compiler; needs Node
+	cd sdk/typescript && npm ci --ignore-scripts && npm run build
 
 api-breaking: ## Fail if the OpenAPI spec breaks clients of origin/main's spec (needs Docker, git fetch origin main)
 	@bash scripts/api_breaking.sh

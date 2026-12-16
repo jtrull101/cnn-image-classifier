@@ -9,13 +9,13 @@
 | `make openapi` | Writes the spec from the app |
 | `make sdk` | Regenerates the client from the spec (needs Docker) |
 | `make sdk-check` | Fails if the committed client is not what the spec generates |
-| `make sdk-build` | Installs the pinned packages and compiles the client with `ngc` (needs Node) |
+| `make sdk-build` | Installs the pinned packages and compiles the distributable into `sdk/typescript/dist` with `ngc` (needs Node) |
 | `make api-breaking` | Fails if the spec breaks clients of `origin/main`'s spec (needs Docker) |
 
 ## Use
 
 ```ts
-import { ModelsService } from '@img-classifier/api-client';
+import { ModelsService } from '@jtrull101/api-client';
 
 constructor(private readonly models: ModelsService) {}
 
@@ -30,6 +30,34 @@ schema an interface. Errors arrive as `HttpErrorResponse` whose `error` is a `Pr
 
 Every request needs a Keycloak access token: add an `HttpInterceptor` that sets
 `Authorization: Bearer`. Set the base URL with `provideApi('https://host')`.
+
+## Install
+
+The package is on GitHub Packages, which needs a token with `read:packages` even for a public
+package. In the consuming project's `.npmrc`:
+
+```
+@jtrull101:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```
+
+Then `npm install @jtrull101/api-client@<version>`. The scope has to be the repository owner's, which
+is why the package is not `@img-classifier/...`.
+
+## Release
+
+1. Change `version` in `sdk/typescript/package.json` and commit it (a new spec release is a new version;
+   a removed or narrowed API is a new major).
+2. Tag the merged commit and push the tag:
+
+   ```fish
+   git tag sdk-v0.3.0 origin/main
+   git push origin sdk-v0.3.0
+   ```
+
+`publish-sdk.yml` refuses a tag that does not name the manifest version (`scripts/check_sdk_tag.sh`),
+checks the client is what the spec generates, compiles it and runs `npm publish`. A published
+version cannot be replaced; fix forward with the next one.
 
 ## Breaking changes
 

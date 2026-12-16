@@ -2,6 +2,7 @@
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -104,3 +105,97 @@ def test_make_targets_are_phony(target: str) -> None:
     """`sdk` is also a directory, so without .PHONY make says 'up to date' and does nothing."""
     first_line = _read("Makefile").splitlines()[0]
     assert target in first_line.removeprefix(".PHONY:").split()
+
+
+# --- publishing -------------------------------------------------------------------------------
+
+_REGISTRY = "https://npm.pkg.github.com"
+_WORKFLOW = Path(".github") / "workflows" / "publish-sdk.yml"
+_CHECK_TAG = _ROOT / "scripts" / "check_sdk_tag.sh"
+
+
+def _manifest() -> dict[str, object]:
+    return json.loads((_SDK / "package.json").read_text(encoding="utf-8"))
+
+
+def test_the_package_is_publishable_under_the_repository_owner_scope() -> None:
+    """GitHub Packages only accepts a scope equal to the owner of the repository."""
+    manifest = _manifest()
+    assert manifest["name"] == "@jtrull101/api-client"
+    assert "private" not in manifest
+    assert manifest["publishConfig"] == {"registry": _REGISTRY}
+
+
+def test_the_package_ships_only_the_compiled_output() -> None:
+    manifest = _manifest()
+    assert manifest["files"] == ["dist"]
+    assert manifest["types"] == "./dist/index.d.ts"
+    assert manifest["module"] == "./dist/index.js"
+    assert manifest["sideEffects"] is False
+
+
+def test_the_build_emits_partially_compiled_declarations() -> None:
+    """Partial compilation is what lets the consuming app's Angular linker finish the job."""
+    config = json.loads((_SDK / "tsconfig.build.json").read_text(encoding="utf-8"))
+    assert config["extends"] == "./tsconfig.json"
+    assert config["compilerOptions"]["noEmit"] is False
+    assert config["compilerOptions"]["declaration"] is True
+    assert config["angularCompilerOptions"]["compilationMode"] == "partial"
+
+
+def test_the_build_output_is_not_committed() -> None:
+    assert "sdk/typescript/dist" in _read(".gitignore").splitlines()
+
+
+def test_sdk_build_compiles_the_distributable() -> None:
+    rule = re.search(r"^sdk-build: ##.*\n((?:\t.*\n)+)", _read("Makefile"), re.MULTILINE)
+    assert rule is not None
+    assert "npm run build" in rule.group(1)
+    scripts = _manifest()["scripts"]
+    assert isinstance(scripts, dict)
+    assert "build" in scripts
+
+
+def test_the_generator_names_the_published_package() -> None:
+    assert f'PACKAGE_NAME="{_manifest()["name"]}"' in _read("scripts", "generate_sdk.sh")
+
+
+def test_the_release_workflow_publishes_on_an_sdk_version_tag() -> None:
+    workflow = _read(str(_WORKFLOW))
+    assert re.search(r"tags:\s*\n\s*- ['\"]?sdk-v\*", workflow)
+    assert "packages: write" in workflow
+    assert "make sdk-check" in workflow and "make sdk-build" in workflow
+    assert "scripts/check_sdk_tag.sh" in workflow
+    assert "npm publish" in workflow
+    assert "NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}" in workflow
+    assert _REGISTRY in workflow
+
+
+def test_the_release_workflow_pins_every_action_by_sha() -> None:
+    uses = re.findall(r"uses: (\S+) # (v\d+\.\d+\.\d+)", _read(str(_WORKFLOW)))
+    assert uses
+    assert all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", action) for action, _ in uses)
+    assert len(uses) == _read(str(_WORKFLOW)).count("uses:")
+
+
+def _check_tag(tag: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", str(_CHECK_TAG), tag],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_a_tag_matching_the_manifest_version_passes() -> None:
+    assert _check_tag(f"sdk-v{_manifest()['version']}").returncode == 0
+
+
+@pytest.mark.parametrize(
+    "tag",
+    ["sdk-v99.0.0", "v0.2.0", "sdk-v", "sdk-v0.2", "", "sdk-v0.2.0-rc1", "refs/tags/sdk-v0.2.0"],
+)
+def test_a_tag_that_does_not_match_the_manifest_version_is_refused(tag: str) -> None:
+    result = _check_tag(tag)
+    assert result.returncode == 1
+    assert "sdk-v" in result.stderr

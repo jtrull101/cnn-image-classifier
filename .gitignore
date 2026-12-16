@@ -215,3 +215,4 @@ keycloak/local.env
 
 # NVIDIA's ptxas, fetched by `make cuda-tools` (not ours to redistribute)
 cuda-tools/
+sdk/typescript/dist
