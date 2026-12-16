@@ -139,11 +139,12 @@ async def load_model_endpoint(
         safe_path = Path(request_body.model_path).resolve()
         allowed_dirs = _get_allowed_model_dirs()
         if not any(safe_path.is_relative_to(allowed) for allowed in allowed_dirs):
-            raise HTTPException(
-                403,
-                "Model path is not within an allowed directory. "
-                f"Allowed locations: {[str(d) for d in allowed_dirs]}",
+            logger.warning(
+                "Refused model path %s; allowed directories: %s",
+                safe_path,
+                [str(d) for d in allowed_dirs],
             )
+            raise HTTPException(403, "Model path is not within an allowed directory")
         loaded_name = await asyncio.to_thread(
             model_manager.load_model, safe_path, request_body.model_name
         )
@@ -151,7 +152,8 @@ async def load_model_endpoint(
     except HTTPException:
         raise
     except FileNotFoundError as e:
-        raise HTTPException(404, str(e))
+        logger.warning("Model load failed: %s", e)
+        raise HTTPException(404, "Model file not found") from e
     except Exception as e:
         logger.exception("Model load failed")
         raise HTTPException(500, "Error loading model") from e
