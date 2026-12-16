@@ -266,7 +266,7 @@
     "tests": [
       "apps/api/tests/unit/test_error_leaks.py"
     ],
-    "notes": "404 details and the allowed-directories 403 are not covered."
+    "notes": ""
   },
   {
     "id": "idempotency-keys",

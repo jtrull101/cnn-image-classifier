@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 _THUMBNAIL_SIZE = (100, 100)
 _MAX_BATCH_FILES = 100
 _DEFAULT_FILENAME = "unknown.jpg"
+_PREDICTION_FAILED = "Prediction failed"
 
 
 class ComparePredictionResponse(BaseModel):
@@ -165,8 +166,8 @@ async def predict_image(
     except HTTPException:
         raise
     except Exception as e:
-        logger.exception("Prediction failed")
-        raise HTTPException(500, "Prediction failed") from e
+        logger.exception(_PREDICTION_FAILED)
+        raise HTTPException(500, _PREDICTION_FAILED) from e
 
     if save_to_history:
         info = request.app.state.model_manager.get_info(model_name)
@@ -259,9 +260,12 @@ async def batch_predict(
                     total_files,
                     f"Processed {file.filename}",
                 )
+        except HTTPException as refusal:
+            logger.warning("Batch item %r refused: %s", file.filename, refusal)
+            errors.append(BatchPredictionError(filename=file.filename, error=refusal.detail))
         except Exception as e:
             logger.warning("Batch item %r failed: %s", file.filename, e, exc_info=True)
-            errors.append(BatchPredictionError(filename=file.filename, error=str(e)))
+            errors.append(BatchPredictionError(filename=file.filename, error=_PREDICTION_FAILED))
 
     if ws_manager:
         await ws_manager.send_batch_progress(
