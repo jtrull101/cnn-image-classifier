@@ -165,10 +165,13 @@ install-hooks: ## Point Git at .githooks (format check, lint, staged secret scan
 	@$(INSTALL_HOOKS_CMD)
 
 # Run all pre-commit checks (format check, lint, typecheck, tests)
-mutation: ## Mutation-test the API's guarded modules; fails if any mutant goes undetected
+mutation: ## Mutation-test the guarded API and models modules; fails if any mutant goes undetected
 	cd apps/api && uv run mutmut run
 	cd apps/api && uv run mutmut export-cicd-stats
 	uv run python scripts/check_mutation.py || { cd apps/api && uv run mutmut results; exit 1; }  # list the survivors, still failing
+	cd packages/models && CUDA_VISIBLE_DEVICES= uv run mutmut run  # CPU: mutant workers crash sharing one GPU
+	cd packages/models && uv run mutmut export-cicd-stats
+	cd packages/models && uv run python ../../scripts/check_mutation.py mutants/mutmut-cicd-stats.json || { uv run mutmut results; exit 1; }
 
 security: ## Scan for secrets, vulnerable dependencies and insecure code
 	@bash scripts/security.sh

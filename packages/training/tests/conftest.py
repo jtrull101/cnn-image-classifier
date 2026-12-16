@@ -30,3 +30,9 @@ def isolated_tmp_dir(tmp_path_factory, worker_id) -> Iterator[Path]:
     # Cleanup
     if temp_dir.exists():
         shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
+def unknown_hardware(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep training tests independent of this machine's free memory; sizing tests inject theirs."""
+    monkeypatch.setattr("img_classifier_training.orchestrator.probe_hardware", lambda: None)

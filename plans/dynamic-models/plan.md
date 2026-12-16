@@ -2,42 +2,58 @@
 
 ## Goal
 
-Pick up the unmerged work on branch `feat/dynamic-models` (kept on the remote, last commit
-2026-06-06): models built to fit the dataset and hardware, including pretrained backbones, not only
-the from-scratch CNNs `ArchitectureFactory` makes today.
+Training fits the hardware it runs on: the from-scratch CNN and the batch size are sized to the
+memory that is free on the GPU, or in RAM when training on the CPU.
 
-## What the branch holds
+## Scope (owner, 2026-12-16)
 
-Three commits on a 2026-05-31 base that `main` has since moved far past (101 files differ):
-
-- `ArchitectureFactory.create_backbone`: transfer learning on a pretrained ImageNet backbone
-  (`mobilenetv2`, `efficientnetb0`) with a `Rescaling` layer for each backbone's input range, a
-  frozen base returned for later fine-tuning, and a `config.backbone` setting that takes precedence
-  over the from-scratch CNN.
-- `use_global_pooling_head`: a global-average-pooling head so a from-scratch model can train at
-  224 px without the Flatten to Dense out-of-memory.
-- Trainer and optimizer changes (`trainer.py`, `optimizer.py`), `ty` type checking and a
-  centralised Ruff config, `scripts/commit-msg`. Much of the CUDA, quality-gate and guideline work
-  has since landed on `main` another way.
+- Yes: size the model to the hardware.
+- No: ImageNet weights or pretrained backbones.
 
 ## Approach
 
-Do not merge the branch: it is too stale. Re-apply the model-generation parts on current `main`,
-one small PR each, with tests first.
+- `img_classifier_models.sizing`: a pure estimate of the memory a training step needs, from the
+  `ArchitectureSpec`, input shape and batch size, and a plan that fits it into 80 % of free memory.
+- The dataset choice is a ceiling. Hardware only shrinks: it never picks a bigger model than the
+  data warrants.
+- Batch size is halved first (down to 8), then a simpler architecture is taken (only when
+  `architecture_complexity` is `auto`), then the batch goes down to 1.
+- `img_classifier_models.hardware`: free GPU memory from NVML (`libnvidia-ml.so.1` through
+  `ctypes`, no new dependency), else free RAM capped by the container's cgroup limit. When nothing
+  can be read, training keeps its settings.
 
 ## Steps
 
-- [ ] Decide scope with the owner: backbones only, or also hardware-aware sizing
-- [ ] Backbone support: `config.backbone`, `create_backbone`, unknown-backbone error, tests with the
-  weights stubbed so unit tests need no download
-- [ ] Global-pooling head option
-- [ ] Fine-tuning: unfreeze the base after the head trains
-- [ ] Decide whether the `ty` and trainer changes are wanted; they are separate from this feature
-- [ ] Delete `feat/dynamic-models` once its useful parts are re-applied (owner approves)
+- [x] Tests first: estimate against Keras parameter counts, plan, probe, orchestrator
+- [x] `sizing.py`, `hardware.py`, wired into the orchestrator (single run and trials)
+- [x] `make mutation` covers the new modules
+- [x] Measure the estimate against real GPU peak memory and record it here
+- [ ] Check NVML is readable inside the GPU image
+- [ ] docs, ADR 21, `make check`, CI
+- [ ] Delete `feat/dynamic-models` (owner approves); its backbone work is not wanted
 
-## Open questions
+## Measurements (RTX 2060, 2026-12-16)
 
-- Which backbones, and are ImageNet weights acceptable for the medical-imaging use (licence and
-  domain fit)? Downloading weights at runtime also needs the offline story for the GPU image.
-- Is "dynamic" also meant to cover choosing the architecture by dataset size and hardware? The
-  existing `ArchitectureFactory` already chooses simple, medium or deep from the dataset.
+Peak memory of one `fit` epoch against the estimate, in MiB (4 classes, 3 channels).
+
+| Model | Side | Batch | Estimate | GPU peak | CPU peak |
+|---|---|---|---|---|---|
+| simple | 128 | 32 | 282 | 881 | 589 |
+| medium | 128 | 32 | 454 | 1586 | 932 |
+| deep | 128 | 32 | 1005 | 1893 | 1685 |
+| simple | 224 | 64 | 1679 | 2636 | 1747 |
+| medium | 224 | 64 | 2721 | 3827 | 3393 |
+| deep | 224 | 32 | 3041 | 2792 | 3736 |
+| deep | 128 | 8 | 265 | 1320 | 693 |
+
+The peak is at most about 1.1 GiB (GPU) and 0.7 GiB (CPU) above the estimate, so 1.25 GiB and
+0.75 GiB are reserved before 80 % of the rest is budgeted. The GPU column is TensorFlow's peak; the
+CPU column is the growth of the process's peak resident size during `fit`.
+
+## Limits
+
+- The training images are loaded after sizing, so on a CPU the free RAM is overestimated by the
+  size of the dataset.
+- Only one GPU is used for training, and the card with the least free memory sets the budget.
+- The CLI's `train` keeps the architecture the dataset detector chose (only `-a auto` lets it
+  shrink); the batch is sized either way.

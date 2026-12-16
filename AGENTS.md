@@ -25,8 +25,8 @@ staging. Python 3.12 to 3.13.
   and `gitleaks git --staged`, and blocks the commit if any fails (`make format` fixes formatting).
 - `make test` runs the test suite. Scoped targets: `make test-api`, `test-config`, `test-utils`,
   `test-data`, `test-models`, `test-training` and `test-cli`.
-- `make mutation` mutation-tests the guarded API modules (listed in `apps/api/pyproject.toml`) and
-  fails if any mutant goes undetected; CI runs it.
+- `make mutation` mutation-tests the guarded API and models modules (listed in their `pyproject.toml`)
+  and fails if any mutant goes undetected; CI runs it.
 - `make test-e2e` runs the Playwright browser tests (`make install-playwright` first); CI runs them.
 - `make openapi` regenerates `apps/api/openapi.json`, the committed spec clients generate SDKs from.
   Run it with any route or schema change; a unit test fails while it is out of date.
@@ -56,6 +56,12 @@ staging. Python 3.12 to 3.13.
 - Coverage covers all `img_classifier_*` packages. New code needs tests; do not delete tests to meet
   coverage.
 - Use temporary directories and fixtures for I/O. Test split logic, shapes and error cases.
+
+## Training
+
+- Every model is sized to the free GPU memory or RAM before it is built
+  (`img_classifier_models/sizing.py`, ADR 21): the batch shrinks first, then an `auto`
+  architecture. No pretrained or ImageNet weights.
 
 ## API Conventions
 

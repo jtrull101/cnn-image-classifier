@@ -99,6 +99,8 @@ X_test, y_test = loader.load_test_data()
 - `BaseModel`: Abstract base class for all models
 - `CNNClassifier`: Convolutional neural network implementation
 - `SimpleCNN`: Lighter CNN for quick experiments
+- `sizing.py`: fits the batch size and an `auto` architecture into the free memory (ADR 21)
+- `hardware.py`: reads free GPU memory (NVML) or free RAM
 
 **Key Features**:
 - Consistent interface for all models
