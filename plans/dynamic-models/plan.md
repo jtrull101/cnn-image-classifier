@@ -28,9 +28,9 @@ memory that is free on the GPU, or in RAM when training on the CPU.
 - [x] `sizing.py`, `hardware.py`, wired into the orchestrator (single run and trials)
 - [x] `make mutation` covers the new modules
 - [x] Measure the estimate against real GPU peak memory and record it here
-- [ ] Check NVML is readable inside the GPU image
-- [ ] docs, ADR 21, `make check`, CI
-- [ ] Delete `feat/dynamic-models` (owner approves); its backbone work is not wanted
+- [x] Check NVML is readable inside the GPU image
+- [x] docs, ADR 21, `make check`, CI (#181)
+- [x] Delete `feat/dynamic-models` (owner approved; last commit `8220498c`); its backbone work is not wanted
 
 ## Measurements (RTX 2060, 2026-12-16)
 

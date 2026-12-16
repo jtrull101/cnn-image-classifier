@@ -70,14 +70,14 @@
   {
     "id": "dynamic-models",
     "title": "Size the model and batch to the hardware",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/dynamic-models/plan.md",
     "tests": [
       "packages/models/tests/unit/test_sizing.py",
       "packages/models/tests/unit/test_hardware.py",
       "packages/training/tests/unit/test_orchestrator_sizing.py"
     ],
-    "notes": "Hardware-only shrink (ADR 21); no ImageNet weights"
+    "notes": "Hardware-only shrink (ADR 21, #181); no ImageNet weights"
   },
   {
     "id": "fastapi-ui-enhancement",
