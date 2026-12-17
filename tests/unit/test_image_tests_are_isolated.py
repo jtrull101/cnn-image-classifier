@@ -16,7 +16,9 @@ pytestmark = pytest.mark.unit
 _ROOT = Path(__file__).parents[2]
 _WORKFLOWS = _ROOT / ".github" / "workflows"
 # Fixtures and commands that build or start the application image.
-_IMAGE_TRIGGERS = ("built_image", "start_api", "api_server", "--build")
+_SHARED_IMAGE_FIXTURES = ("built_image", "run_api", "api_server")
+_IMAGE_TRIGGERS = (*_SHARED_IMAGE_FIXTURES, "start_api", "--build")
+_SHARED_IMAGE_GROUP = 'xdist_group("live_api")'
 _IMAGE_MARK = "image"
 
 
@@ -55,6 +57,7 @@ def test_the_image_tests_are_found() -> None:
 
     assert {
         "test_live_api.py",
+        "test_json_logs_image.py",
         "test_compute_device_image.py",
         "test_image_contents.py",
         "test_gpu_compose.py",
@@ -70,6 +73,21 @@ def test_the_image_tests_are_found() -> None:
 def test_modules_that_build_the_image_carry_the_image_mark(module: Path) -> None:
     """The mark is what keeps them out of the job that runs the other container tests."""
     assert _IMAGE_MARK in _module_marks(module)
+
+
+@pytest.mark.parametrize(
+    "module",
+    [
+        path
+        for path in _test_modules()
+        if _builds_the_image(path)
+        and any(fixture in path.read_text(encoding="utf-8") for fixture in _SHARED_IMAGE_FIXTURES)
+    ],
+    ids=lambda path: path.name,
+)
+def test_modules_that_share_the_image_run_on_one_worker(module: Path) -> None:
+    """A worker removes the image when it finishes, even while another still needs it."""
+    assert _SHARED_IMAGE_GROUP in module.read_text(encoding="utf-8")
 
 
 def _workflow(name: str) -> dict[str, dict[str, object]]:

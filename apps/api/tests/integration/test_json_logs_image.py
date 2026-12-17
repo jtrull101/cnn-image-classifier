@@ -9,7 +9,11 @@ import httpx
 import pytest
 from testcontainers.core.container import DockerContainer
 
-pytestmark = [pytest.mark.integration, pytest.mark.image]
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.image,
+    pytest.mark.xdist_group("live_api"),
+]
 
 _TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
 _HEALTH_TIMEOUT_SECONDS = 10

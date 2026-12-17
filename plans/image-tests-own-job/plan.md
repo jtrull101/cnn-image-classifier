@@ -35,3 +35,12 @@ socket. A request sent on that line reaches Docker's port proxy with nothing lis
 - [x] Test first: a log with only the lifespan line must not count as started (it did)
 - [x] Wait for "Uvicorn running on", which uvicorn logs after it is listening: still an event on
   the log stream, no polling, no retry
+
+## Follow-up: one worker for the shared image (2026-12-16)
+
+`test_json_logs_image.py` used the image through `run_api` without the `live_api` group, so a
+second worker removed the image when it finished and three tests failed in local `make check`. CI
+did not see it (`-n0`).
+
+- [x] Test first: every module using a shared image fixture must be in the group (1 failed)
+- [x] Add the group
