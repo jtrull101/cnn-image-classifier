@@ -57,10 +57,24 @@ def test_missing_docker_only_skips_outside_ci(
 
 
 def test_broken_image_build_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A standalone pytest run must surface a failed Docker build."""
+    monkeypatch.delenv("CLASSIFIER_CHECK_IMAGE", raising=False)
     monkeypatch.delenv("CI", raising=False)
     monkeypatch.setattr(subprocess, "run", _fake_docker("build"))
 
     assert _outcome(_fixture("built_image")()) == "failed"
+
+
+def test_check_image_belongs_to_make(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A worker must neither rebuild nor remove the image shared with other workers."""
+    image = "img-classifier-api:test-fixture"
+    monkeypatch.setenv("CLASSIFIER_CHECK_IMAGE", image)
+    docker = MagicMock(side_effect=_fake_docker("build"))
+    monkeypatch.setattr(subprocess, "run", docker)
+
+    assert tuple(_fixture("built_image")()) == (image,)
+    docker.assert_called_once()
+    assert docker.call_args.args[0] == ["docker", "info"]
 
 
 def test_unhealthy_container_fails_and_is_stopped(monkeypatch: pytest.MonkeyPatch) -> None:

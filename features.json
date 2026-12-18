@@ -25,10 +25,16 @@
   {
     "id": "ci-log-trace",
     "title": "Verify request traces alongside Docker health probes",
-    "status": "blocked",
+    "status": "done",
     "plan": "plans/ci-log-trace/plan.md",
-    "tests": ["apps/api/tests/integration/test_json_logs_image.py"],
-    "notes": "Image regression passed. Verify that sharing the check image resolves Compose timeouts."
+    "tests": [
+      "apps/api/tests/integration/test_json_logs_image.py",
+      "apps/api/tests/unit/test_container_fixture_outcomes.py",
+      "tests/unit/test_makefile.py::test_check_shares_its_own_image_until_every_worker_finishes",
+      "tests/integration/test_gpu_compose.py",
+      "tests/integration/test_keycloak_stack.py"
+    ],
+    "notes": "Trace, GPU and Keycloak tests passed with one build per check."
   },
   {
     "id": "ci-one-uv-cache",
