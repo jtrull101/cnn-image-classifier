@@ -6,7 +6,16 @@ COVERAGE_CMD := bash scripts/run_coverage.sh
 PRE_COMMIT_CMD := bash scripts/run-pre-commit.sh
 CLEAN_CMD := bash scripts/clean.sh
 API_DOCKERFILE := apps/api/Dockerfile
+# Make evaluates shared prerequisites only once, even for "make test-image check".
+ifneq ($(filter check,$(MAKECMDGOALS)),)
+override CHECK_ID := $(shell python3 -c 'import uuid; print(uuid.uuid4().hex)')
+ifeq ($(CHECK_ID),)
+$(error Could not allocate a unique test image)
+endif
+override TEST_IMAGE := img-classifier-api:test-$(CHECK_ID)
+else
 TEST_IMAGE := img-classifier-api:test
+endif
 
 help: ## Show available targets
 	@echo "Image Classifier - Python/UV Monorepo"
@@ -32,6 +41,10 @@ build: build-config build-utils build-data build-models build-training build-cli
 
 # Build the image the container tests run. A cold build inside the first container test would use
 # up its timeout, so it is built here; the test fixture then reuses the Docker layer cache.
+# Finish fallible prerequisites before allocating a tag that only check can release.
+ifneq ($(filter check,$(MAKECMDGOALS)),)
+test-image: security docs
+endif
 test-image: ## Build the Docker image the container tests run
 	@if docker info >/dev/null 2>&1; then \
 		docker build -f $(API_DOCKERFILE) -t $(TEST_IMAGE) .; \
@@ -185,8 +198,14 @@ docs: ## Build the documentation site; broken links fail
 docs-serve: ## Serve the documentation site locally
 	uv run mkdocs serve
 
-check: test-image security docs ## Format, lint, type check, scan, build docs and test
-	@$(PRE_COMMIT_CMD)
+check: security docs test-image ## Format, lint, type check, scan, build docs and test
+	@if docker info >/dev/null 2>&1; then \
+		status=0; \
+		CLASSIFIER_CHECK_IMAGE=$(TEST_IMAGE) $(PRE_COMMIT_CMD) || status=$$?; \
+		docker image rm $(TEST_IMAGE) && exit $$status; \
+	else \
+		$(PRE_COMMIT_CMD); \
+	fi
 
 # Package-specific tests
 test-config: ## Run config tests

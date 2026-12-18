@@ -62,6 +62,38 @@ class TestImageRuntime:
     def test_app_does_not_run_as_root(self, runtime_probe: tuple[str, str, int]) -> None:
         assert runtime_probe[2] != 0
 
+    @pytest.mark.parametrize(
+        "probe",
+        [
+            pytest.param("import cv2, sqlite3, ssl", id="native-libraries"),
+            pytest.param(
+                "import ssl; assert ssl.create_default_context().get_ca_certs()",
+                id="trusted-roots",
+            ),
+            pytest.param(
+                "import shutil; assert not any(map(shutil.which, ('sh', 'bash', 'rpm', 'dnf')))",
+                id="no-shell-or-package-manager",
+            ),
+        ],
+    )
+    def test_minimal_runtime(self, built_image: str, probe: str) -> None:
+        """Check the final image without network access or a writable root filesystem."""
+        subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--network=none",
+                "--read-only",
+                built_image,
+                "python",
+                "-c",
+                probe,
+            ],
+            check=True,
+            timeout=120,
+        )
+
     def test_image_has_no_package_manager(self, built_image: str) -> None:
         """Nothing installs packages at runtime, and pip's vendored libraries carry advisories."""
         base_python = f"{_IMAGE_PYTHON_PREFIX}/bin/python"
