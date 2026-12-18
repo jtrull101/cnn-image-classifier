@@ -20,3 +20,11 @@ The regression passed in the Docker image and against local Uvicorn.
 `make check` stopped after 2,064 passes and four setup errors. Keycloak
 hit the 720-second fixture deadline and GPU Compose hit the 900-second
 subprocess deadline. Both were running `docker compose up --build`.
+
+## Reuse the check image
+
+- [x] Reproduce competing image exports during the three parallel fixture setups.
+- [x] Prove the Make recipe must pass its build to all workers.
+- [x] Use a unique image tag per check and separate Compose projects. Keep standalone
+  pytest builds working. Let the parent release the tag after all workers finish.
+- [ ] Verify both invocation modes and run the complete suite without changing deadlines.

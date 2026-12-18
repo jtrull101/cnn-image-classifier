@@ -184,3 +184,19 @@ def test_install_playwright_explains_what_to_do_without_apt_get(tmp_path: Path) 
 def test_check_includes_the_security_scan() -> None:
     """The full check scans for secrets, vulnerable dependencies and insecure code too."""
     assert "security" in _TARGETS["check"].split("##")[0].split()
+
+
+def test_check_shares_its_own_image_until_every_worker_finishes() -> None:
+    """All workers use the current build without colliding with a concurrent check."""
+    images = set()
+    for _ in range(2):
+        commands = subprocess.run(
+            ["make", "-n", "check"], cwd=_ROOT, check=True, capture_output=True, text=True
+        ).stdout
+        build = re.search(r"docker build .* -t (\S+) \.", commands)
+        assert build
+        image = build.group(1)
+        assert f"CLASSIFIER_CHECK_IMAGE={image} bash scripts/run-pre-commit.sh" in commands
+        assert f"docker image rm {image}" in commands
+        images.add(image)
+    assert len(images) == 2

@@ -1,0 +1,5 @@
+# Only make check sets this tag. Start separate containers from the same local build.
+services:
+  api:
+    image: ${CLASSIFIER_CHECK_IMAGE:?missing make check image}
+    pull_policy: never

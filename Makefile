@@ -197,8 +197,16 @@ docs: ## Build the documentation site; broken links fail
 docs-serve: ## Serve the documentation site locally
 	uv run mkdocs serve
 
-check: test-image security docs ## Format, lint, type check, scan, build docs and test
-	@$(PRE_COMMIT_CMD)
+# Give the parallel Compose and Testcontainers workers one image owned by this run.
+check: override TEST_IMAGE := img-classifier-api:test-$(shell python3 -c 'import uuid; print(uuid.uuid4().hex)')
+check: security docs test-image ## Format, lint, type check, scan, build docs and test
+	@if docker info >/dev/null 2>&1; then \
+		status=0; \
+		CLASSIFIER_CHECK_IMAGE=$(TEST_IMAGE) $(PRE_COMMIT_CMD) || status=$$?; \
+		docker image rm $(TEST_IMAGE) && exit $$status; \
+	else \
+		$(PRE_COMMIT_CMD); \
+	fi
 
 # Package-specific tests
 test-config: ## Run config tests

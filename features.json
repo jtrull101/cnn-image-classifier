@@ -28,7 +28,7 @@
     "status": "blocked",
     "plan": "plans/ci-log-trace/plan.md",
     "tests": ["apps/api/tests/integration/test_json_logs_image.py"],
-    "notes": "Image regression passed. Full check blocked by Keycloak and GPU Compose startup timeouts."
+    "notes": "Image regression passed. Verify that sharing the check image resolves Compose timeouts."
   },
   {
     "id": "ci-one-uv-cache",

@@ -42,7 +42,10 @@ def _compose_files() -> list[str]:
         text=True,
         timeout=60,
     ).stdout
-    return chosen.split()
+    files = chosen.split()
+    if os.environ.get("CLASSIFIER_CHECK_IMAGE"):
+        files.extend(("-f", "tests/integration/check-image.yml"))
+    return files
 
 
 @pytest.fixture
@@ -66,7 +69,7 @@ def api_project() -> Generator[list[str]]:
             [
                 *prefix,
                 "up",
-                "--build",
+                "--no-build" if env.get("CLASSIFIER_CHECK_IMAGE") else "--build",
                 "--detach",
                 "--wait",
                 "--wait-timeout",

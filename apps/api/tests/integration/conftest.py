@@ -164,6 +164,11 @@ def built_image() -> Generator[str]:
         unavailable = pytest.fail if os.environ.get("CI") else pytest.skip
         unavailable(f"Docker not available: {exc}")
 
+    # The Make process owns this tag until all xdist workers have finished.
+    if image := os.environ.get("CLASSIFIER_CHECK_IMAGE"):
+        yield image
+        return
+
     build_result = subprocess.run(
         [
             "docker",
