@@ -547,14 +547,16 @@
   {
     "id": "runtime-libc",
     "title": "Evaluate a patched minimal runtime for the classifier",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/runtime-libc/plan.md",
     "tests": [
+      "tests/unit/test_makefile.py::test_check_shares_its_own_image_until_every_worker_finishes",
+      "apps/api/tests/unit/test_container_fixture_outcomes.py::test_check_image_belongs_to_make",
       "tests/unit/test_pinned_dependencies.py::test_api_runtime_is_pinned_and_does_not_restore_the_vulnerable_base",
       "apps/api/tests/integration/test_live_api.py::TestImageRuntime",
       "apps/api/tests/integration/test_compute_device_image.py"
     ],
-    "notes": "Verify a fix for CVE-2026-146838 without weakening image scanning."
+    "notes": "UBI Micro includes the CVE-2026-146838 fix. Full runtime scan and make check passed locally."
   },
   {
     "id": "security-dependency-updates",

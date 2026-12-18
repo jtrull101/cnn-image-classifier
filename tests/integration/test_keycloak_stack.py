@@ -81,8 +81,12 @@ def _compose(project: str, env_file: Path, ports: Path, env: dict[str, str], *ar
         *("docker", "compose", "--project-name", project, "--env-file", str(env_file)),
         *("-f", str(_ROOT / "docker-compose.yml")),
         *("-f", str(_ROOT / "docker-compose.keycloak.yml")),
-        *("-f", str(ports), *args),
+        "-f",
+        str(ports),
     ]
+    if env.get("CLASSIFIER_CHECK_IMAGE"):
+        command.extend(("-f", str(_ROOT / "tests/integration/check-image.yml")))
+    command.extend(args)
     done = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
     assert done.returncode == 0, done.stderr[-4000:]
     return done.stdout.strip()
@@ -115,7 +119,8 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Generator[_Stack]:
         return _compose(project, env_file, ports, env, *args)
 
     try:
-        run("up", "--build", "--detach", "--wait", "--wait-timeout", str(_STARTUP_SECONDS))
+        build = "--no-build" if env.get("CLASSIFIER_CHECK_IMAGE") else "--build"
+        run("up", build, "--detach", "--wait", "--wait-timeout", str(_STARTUP_SECONDS))
         tls = ssl.create_default_context(cafile=str(work / "keycloak" / "ca.crt"))
         tls.load_verify_locations(cafile=str(work / "tls" / "cert.pem"))
         settings = dict(

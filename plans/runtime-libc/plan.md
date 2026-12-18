@@ -8,7 +8,7 @@ Debian 13 libc6 2.41-12+deb13u6. Debian lists no fixed stable package.
 - [x] Verify the candidate package database, image provenance and scanner coverage.
 - [x] Test the patched runtime and the shared libraries needed by Python and OpenCV.
 - [x] Build the full API image and scan it using the same Trivy policy as CI.
-- [ ] Run make check, including CPU and GPU paths, and review deployment tradeoffs.
+- [x] Run make check, including CPU and GPU paths, and review deployment tradeoffs.
 
 ## Evidence and decisions
 
@@ -45,10 +45,14 @@ Will the candidate preserve native imports, GPU detection, certificates and leas
 
 The first full run stopped after 2,053 passes. Docker timed out creating Ryuk while
 workers built the image again. The next two starts conflicted with the unstarted helper.
-- [ ] Reuse the isolated build from PR 194 for the concurrent image tests.
-- [ ] Verify worker ownership, cleanup and the full suite with the UBI image.
+- [x] Reuse the isolated build from PR 194 for the concurrent image tests.
+- [x] Verify worker ownership, cleanup and the full suite with the UBI image.
 
 The full runtime passed Trivy with vulnerability and secret scanning enabled. Trivy
 reported a memory-use warning for a 12 MB TensorFlow header. No files were excluded.
 The offline read-only smoke test loaded OpenCV, SQLite and TensorFlow as UID 10001
 and found 148 trusted roots. The old runtime failed the pin test, and the new pin passed.
+
+Four ownership checks failed before image reuse. All 190 focused checks passed after
+the change. Full make check passed 2,085 tests with 96.69% coverage and removed its
+unique tag. The CI image scan will verify the final image with the test changes included.
