@@ -23,6 +23,14 @@
     "notes": ""
   },
   {
+    "id": "ci-log-trace",
+    "title": "Verify request traces alongside Docker health probes",
+    "status": "blocked",
+    "plan": "plans/ci-log-trace/plan.md",
+    "tests": ["apps/api/tests/integration/test_json_logs_image.py"],
+    "notes": "Image regression passed. Full check blocked by Keycloak and GPU Compose startup timeouts."
+  },
+  {
     "id": "ci-one-uv-cache",
     "title": "Restore uv dependencies once per CI job",
     "status": "done",
@@ -259,6 +267,14 @@
     "notes": "Throwaway Keycloak and oauth2-proxy trusted proxies not covered."
   },
   {
+    "id": "healthscan-grpc",
+    "title": "Trial gRPC for every HealthScanAI call to the classifier",
+    "status": "planned",
+    "plan": "plans/healthscan-grpc/plan.md",
+    "tests": [],
+    "notes": "Verify 17 operations and two event streams with classifier HTTP blocked and no automatic fallback."
+  },
+  {
     "id": "hide-internal-errors",
     "title": "Keep internal error text away from API clients",
     "status": "done",
@@ -457,9 +473,10 @@
     "status": "in_progress",
     "plan": "plans/pin-dependencies/plan.md",
     "tests": [
-      "tests/unit/test_pinned_dependencies.py"
+      "tests/unit/test_pinned_dependencies.py",
+      "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
-    "notes": "Tailwind CDN, Google Fonts and apt packages cannot be pinned yet."
+    "notes": "UI styles and Inter use a separate npm lockfile. Debian snapshot pinning and update automation remain."
   },
   {
     "id": "pre-commit-hooks",

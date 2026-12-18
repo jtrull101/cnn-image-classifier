@@ -17,12 +17,6 @@ _ASSET_TAG = re.compile(r"<(script|link)\b[^>]*>", re.IGNORECASE)
 _EXTERNAL_URL = re.compile(r"""(?:src|href)=["'](https://[^"']+)["']""")
 _EXACT_VERSION_IN_URL = re.compile(r"[@/]\d+\.\d+\.\d+(?:[/.]|$)")
 _INTEGRITY = re.compile(r"""integrity=["']sha384-[A-Za-z0-9+/]{64}["']""")
-# Hosts that cannot be pinned: Google Fonts serves different CSS per browser, so neither a version
-# nor an integrity hash exists. Self-hosting the font would remove this; it awaits a decision.
-_UNPINNABLE_HOSTS = ("https://fonts.googleapis.com",)
-# Pinned to a version, but without an integrity hash: this CDN sends no CORS header, so a browser
-# would refuse a hashed script. Replacing it with a self-hosted build would allow one.
-_NO_INTEGRITY_HOSTS = ("https://cdn.tailwindcss.com/",)
 
 
 def _workflow(path: Path) -> dict:
@@ -68,11 +62,11 @@ def test_external_assets_have_an_exact_version_and_an_integrity_hash(template: P
     problems = []
     for tag in _ASSET_TAG.finditer(template.read_text(encoding="utf-8")):
         for url in _EXTERNAL_URL.findall(tag.group(0)):
-            if url.startswith(_UNPINNABLE_HOSTS) or "preconnect" in tag.group(0):
+            if "preconnect" in tag.group(0):
                 continue
             if not _EXACT_VERSION_IN_URL.search(url):
                 problems.append(f"{url}: no exact version")
-            if not url.startswith(_NO_INTEGRITY_HOSTS) and not _INTEGRITY.search(tag.group(0)):
+            if not _INTEGRITY.search(tag.group(0)):
                 problems.append(f"{url}: no sha384 integrity")
 
     assert problems == []

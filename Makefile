@@ -115,6 +115,18 @@ build-api: ## Build the api package
 openapi: ## Regenerate the committed OpenAPI spec (apps/api/openapi.json) from the app
 	uv run python -m img_classifier_api.openapi_spec
 
+UI_ASSETS := apps/api/img_classifier_api/static/ui
+
+.PHONY: ui-assets
+ui-assets: ## Rebuild the committed UI stylesheet, font and licences with locked npm packages
+	cd scripts/ui && npm ci --ignore-scripts
+	mkdir -p $(UI_ASSETS)
+	cd scripts/ui && node_modules/.bin/tailwindcss -i input.css -o ../../$(UI_ASSETS)/bundle.css
+	cd scripts/ui && cp node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2 ../../$(UI_ASSETS)/
+	cd scripts/ui && cp node_modules/@fontsource-variable/inter/LICENSE ../../$(UI_ASSETS)/Inter-LICENSE
+	cd scripts/ui && cp node_modules/daisyui/LICENSE ../../$(UI_ASSETS)/daisyUI-LICENSE
+	cd scripts/ui && cp node_modules/tailwindcss/LICENSE ../../$(UI_ASSETS)/Tailwind-LICENSE
+
 sdk: ## Regenerate the TypeScript/Angular client (sdk/typescript/src) from the OpenAPI spec; needs Docker
 	@bash scripts/generate_sdk.sh
 

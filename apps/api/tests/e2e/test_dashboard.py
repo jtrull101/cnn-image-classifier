@@ -164,3 +164,14 @@ def test_quick_action_links(page: Page, live_server_url: str, label: str, href: 
     page.goto(f"{live_server_url}/")
     link = page.locator(f"a.btn[href='{href}']").filter(has_text=label)
     expect(link).to_be_visible()
+
+
+def test_dashboard_styles_load_locally(page: Page, live_server_url: str) -> None:
+    """The dashboard loads its theme, utilities and Inter under the app's CSP."""
+    _stub_empty(page)
+    page.goto(f"{live_server_url}/")
+    expect(page.locator("body")).to_have_css("font-family", "Inter, ui-sans-serif, system-ui")
+    button = page.get_by_role("button", name="Manage Models", exact=True)
+    expect(button).to_have_css("display", "flex")
+    expect(button).to_have_css("height", "32px")
+    assert page.evaluate("async () => (await document.fonts.load('400 16px Inter')).length") == 1

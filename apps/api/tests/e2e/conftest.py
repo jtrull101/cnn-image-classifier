@@ -69,6 +69,8 @@ def live_server_url(tmp_path_factory: pytest.TempPathFactory) -> Generator[str]:
     # _default_model_dirs() which reads IMG_CLASSIFIER_MODEL_DIR.
     os.environ["IMG_CLASSIFIER_MODEL_DIR"] = str(model_dir)
     os.environ["IMG_CLASSIFIER_WORKING_DIR"] = str(tmp_root)
+    # Alembic otherwise resolves its relative SQLite path from the test launch directory.
+    os.environ["DATABASE_URL"] = f"sqlite:///{tmp_root}/dashboard.db"
     os.environ["IMG_CLASSIFIER_AUTH_DISABLED"] = "true"
 
     import uvicorn

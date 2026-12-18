@@ -28,6 +28,12 @@ jobs:
       with:
         node-version: "24.22.3"
 
+    - name: Verify committed UI assets
+      run: |
+        make ui-assets
+        npm audit --prefix scripts/ui
+        git diff --exit-code -- apps/api/img_classifier_api/static/ui
+
     - name: Compile the SDK
       run: make sdk-build
 
