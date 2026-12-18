@@ -6,7 +6,16 @@ COVERAGE_CMD := bash scripts/run_coverage.sh
 PRE_COMMIT_CMD := bash scripts/run-pre-commit.sh
 CLEAN_CMD := bash scripts/clean.sh
 API_DOCKERFILE := apps/api/Dockerfile
+# Make evaluates shared prerequisites only once, even for "make test-image check".
+ifneq ($(filter check,$(MAKECMDGOALS)),)
+override CHECK_ID := $(shell python3 -c 'import uuid; print(uuid.uuid4().hex)')
+ifeq ($(CHECK_ID),)
+$(error Could not allocate a unique test image)
+endif
+override TEST_IMAGE := img-classifier-api:test-$(CHECK_ID)
+else
 TEST_IMAGE := img-classifier-api:test
+endif
 
 help: ## Show available targets
 	@echo "Image Classifier - Python/UV Monorepo"
@@ -197,8 +206,6 @@ docs: ## Build the documentation site; broken links fail
 docs-serve: ## Serve the documentation site locally
 	uv run mkdocs serve
 
-# Give the parallel Compose and Testcontainers workers one image owned by this run.
-check: override TEST_IMAGE := img-classifier-api:test-$(shell python3 -c 'import uuid; print(uuid.uuid4().hex)')
 check: security docs test-image ## Format, lint, type check, scan, build docs and test
 	@if docker info >/dev/null 2>&1; then \
 		status=0; \
