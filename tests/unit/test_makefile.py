@@ -200,6 +200,8 @@ def test_check_shares_its_own_image_until_every_worker_finishes(goals: tuple[str
         ).stdout
         build = re.search(r"docker build .* -t (\S+) \.", commands)
         assert build
+        assert commands.index("bash scripts/security.sh") < build.start()
+        assert commands.index("uv run mkdocs build --strict") < build.start()
         image = build.group(1)
         assert f"CLASSIFIER_CHECK_IMAGE={image} bash scripts/run-pre-commit.sh" in commands
         assert f"docker image rm {image}" in commands

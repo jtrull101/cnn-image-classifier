@@ -41,6 +41,10 @@ build: build-config build-utils build-data build-models build-training build-cli
 
 # Build the image the container tests run. A cold build inside the first container test would use
 # up its timeout, so it is built here; the test fixture then reuses the Docker layer cache.
+# Finish fallible prerequisites before allocating a tag that only check can release.
+ifneq ($(filter check,$(MAKECMDGOALS)),)
+test-image: security docs
+endif
 test-image: ## Build the Docker image the container tests run
 	@if docker info >/dev/null 2>&1; then \
 		docker build -f $(API_DOCKERFILE) -t $(TEST_IMAGE) .; \
