@@ -34,7 +34,7 @@
       "tests/integration/test_gpu_compose.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Trace, GPU and Keycloak tests passed with one build per check."
+    "notes": "The TLS test client uses one event loop. Concurrent upgrades and make check passed locally."
   },
   {
     "id": "ci-one-uv-cache",

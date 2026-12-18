@@ -66,5 +66,24 @@ All implementation coverage is planned. A passing trial requires both repositori
 
 ## Open questions
 
-Which environment will run the comparison, who provisions the service certificates,
+Who provisions the service certificates,
 and what measured regression limits will determine adoption?
+
+## Initial HTTP measurements
+
+Use isolated local containers and synthetic images for the trial. At classifier
+`27d7e944`, a Python HTTPX client sent a Keycloak service token over HTTPS through
+nginx. Each route used a fresh client, one warmup and 100 measured calls with
+four workers. Latencies cover the request through body receipt. Percentiles use
+nearest rank. All 300 calls returned 200.
+
+| Route | p50 ms | p95 ms | p99 ms | Requests/s |
+|---|---:|---:|---:|---:|
+| GET /health | 3.66 | 5.30 | 7.70 | 1029.61 |
+| GET /api/v1/models | 6.21 | 9.65 | 13.23 | 615.17 |
+| POST /api/v1/predict | 260.68 | 313.04 | 352.40 | 15.03 |
+
+Predictions cycled through eight 224×224 RGB JPEGs from the integration suite's
+`_make_test_jpeg` with seeds 42 through 49. Confidence was in range and probabilities
+summed to one within 0.001. Repeat with the actual Java client and record resource use
+before setting budgets. These preliminary numbers cover three of the 19 operations.
