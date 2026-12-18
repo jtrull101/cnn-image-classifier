@@ -5,6 +5,7 @@ published ports differ, so the test never collides with a running stack, and ses
 soon as oauth2-proxy allows.
 """
 
+import asyncio
 import os
 import re
 import ssl
@@ -20,8 +21,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 import pytest
+from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
-from websockets.sync.client import connect
 
 
 _STARTUP_SECONDS = 600
@@ -249,16 +250,19 @@ def test_a_renewed_session_keeps_working(stack: _Stack) -> None:
     assert (after != before, again.status_code) == (True, _OK)
 
 
-def _socket(stack: _Stack, headers: dict[str, str]) -> str:
+async def _socket(stack: _Stack, headers: dict[str, str]) -> str:
     """Open the progress WebSocket through nginx and return the first message."""
     url = stack.reach("https://localhost/ws").replace("https://", "wss://")
-    # The certificate names localhost, which is also how the published port is reached.
-    with connect(url, ssl=stack.tls, additional_headers=headers, open_timeout=_TIMEOUT) as socket:
-        return str(socket.recv(timeout=_TIMEOUT))
+    # Keep TLS reads and writes on one event loop during the upgrade.
+    async with connect(
+        url, ssl=stack.tls, additional_headers=headers, open_timeout=_TIMEOUT
+    ) as socket:
+        async with asyncio.timeout(_TIMEOUT):
+            return str(await socket.recv())
 
 
 @pytest.mark.parametrize("caller", ["browser", "script"])
-def test_the_progress_socket_takes_the_callers_token(stack: _Stack, caller: str) -> None:
+async def test_the_progress_socket_takes_the_callers_token(stack: _Stack, caller: str) -> None:
     """Browsers get their token added by nginx; scripts send their own."""
     with stack.client() as client:
         if caller == "browser":
@@ -268,13 +272,20 @@ def test_the_progress_socket_takes_the_callers_token(stack: _Stack, caller: str)
         else:
             headers = {"Authorization": f"Bearer {_service_token(stack)}"}
 
-    assert "connected" in _socket(stack, headers)
+    assert "connected" in await _socket(stack, headers)
 
 
-def test_the_progress_socket_refuses_a_forged_token(stack: _Stack) -> None:
+async def test_concurrent_script_sockets_complete_the_handshake(stack: _Stack) -> None:
+    """Every simultaneous TLS upgrade must return the authenticated welcome message."""
+    headers = {"Authorization": f"Bearer {_service_token(stack)}"}
+    messages = await asyncio.gather(*(_socket(stack, headers) for _ in range(_LOAD_CLIENTS)))
+    assert all("connected" in message for message in messages)
+
+
+async def test_the_progress_socket_refuses_a_forged_token(stack: _Stack) -> None:
     """The handshake fails before the connection opens."""
     with pytest.raises(InvalidStatus):
-        _socket(stack, {"Authorization": "Bearer forged.token.value"})
+        await _socket(stack, {"Authorization": "Bearer forged.token.value"})
 
 
 def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:

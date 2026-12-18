@@ -28,6 +28,13 @@ jobs:
       with:
         node-version: "24.22.3"
 
+    - name: Verify committed UI assets
+      run: |
+        generated=$(mktemp -d)
+        make ui-assets UI_ASSETS="$generated"
+        npm audit --prefix scripts/ui
+        diff -ru apps/api/img_classifier_api/static/ui "$generated"
+
     - name: Compile the SDK
       run: make sdk-build
 

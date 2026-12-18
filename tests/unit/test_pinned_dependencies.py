@@ -17,12 +17,6 @@ _ASSET_TAG = re.compile(r"<(script|link)\b[^>]*>", re.IGNORECASE)
 _EXTERNAL_URL = re.compile(r"""(?:src|href)=["'](https://[^"']+)["']""")
 _EXACT_VERSION_IN_URL = re.compile(r"[@/]\d+\.\d+\.\d+(?:[/.]|$)")
 _INTEGRITY = re.compile(r"""integrity=["']sha384-[A-Za-z0-9+/]{64}["']""")
-# Hosts that cannot be pinned: Google Fonts serves different CSS per browser, so neither a version
-# nor an integrity hash exists. Self-hosting the font would remove this; it awaits a decision.
-_UNPINNABLE_HOSTS = ("https://fonts.googleapis.com",)
-# Pinned to a version, but without an integrity hash: this CDN sends no CORS header, so a browser
-# would refuse a hashed script. Replacing it with a self-hosted build would allow one.
-_NO_INTEGRITY_HOSTS = ("https://cdn.tailwindcss.com/",)
 
 
 def _workflow(path: Path) -> dict:
@@ -68,14 +62,39 @@ def test_external_assets_have_an_exact_version_and_an_integrity_hash(template: P
     problems = []
     for tag in _ASSET_TAG.finditer(template.read_text(encoding="utf-8")):
         for url in _EXTERNAL_URL.findall(tag.group(0)):
-            if url.startswith(_UNPINNABLE_HOSTS) or "preconnect" in tag.group(0):
+            if "preconnect" in tag.group(0):
                 continue
             if not _EXACT_VERSION_IN_URL.search(url):
                 problems.append(f"{url}: no exact version")
-            if not url.startswith(_NO_INTEGRITY_HOSTS) and not _INTEGRITY.search(tag.group(0)):
+            if not _INTEGRITY.search(tag.group(0)):
                 problems.append(f"{url}: no sha384 integrity")
 
     assert problems == []
+
+
+def test_ui_build_compares_a_fresh_directory_with_the_committed_assets() -> None:
+    """Rebuilding in place masks missing files and leaves stale assets untouched."""
+    workflow = _workflow(_ROOT / ".github/workflows/pr-checks.yml")
+    commands = next(
+        step["run"] for step in _steps(workflow) if "make ui-assets" in step.get("run", "")
+    )
+    assert "generated=$(mktemp -d)" in commands
+    assert 'make ui-assets UI_ASSETS="$generated"' in commands
+    assert 'diff -ru apps/api/img_classifier_api/static/ui "$generated"' in commands
+
+
+@pytest.mark.parametrize("router", ("history", "analytics"))
+def test_dashboard_fragments_use_compiled_theme_classes(router: str) -> None:
+    """HTMX fragments must use the active theme and have styles in the shipped bundle."""
+    app = _ROOT / "apps/api/img_classifier_api"
+    source = (app / "routers" / f"{router}.py").read_text(encoding="utf-8")
+    css = (app / "static/ui/bundle.css").read_text(encoding="utf-8")
+    classes = {name for group in re.findall(r'class="([^"]+)"', source) for name in group.split()}
+    assert classes
+    for name in sorted(classes):
+        selector = "." + name.replace(":", r"\:").replace("/", r"\/")
+        assert re.search(re.escape(selector) + r"(?=[\s:,{.])", css)
+        assert "-gray-" not in name
 
 
 def test_api_runtime_is_pinned_and_does_not_restore_the_vulnerable_base() -> None:

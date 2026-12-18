@@ -192,7 +192,7 @@ async def get_history(
         if not predictions:
             return HTMLResponse(
                 """
-                <div class="text-center text-gray-500 py-4">
+                <div class="text-center text-base-content/80 py-4">
                     <p>No predictions yet</p>
                 </div>
                 """
@@ -207,16 +207,16 @@ async def get_history(
 
             html_parts.append(
                 f"""
-                <div class="flex items-center justify-between p-3 border-b border-gray-200 hover:bg-gray-50 transition">
+                <div class="flex items-center justify-between p-3 border-b border-base-300 hover:bg-base-200 transition">
                     <div class="flex-1">
                         <div class="flex items-center gap-2 mb-1">
-                            <p class="font-semibold text-gray-900">{html.escape(str(p.predicted_class))}</p>
+                            <p class="font-semibold text-base-content">{html.escape(str(p.predicted_class))}</p>
                             <span class="badge badge-sm badge-success">{confidence_pct}</span>
                         </div>
-                        <p class="text-xs text-gray-500">{html.escape(str(p.image_name))}</p>
-                        <p class="text-xs text-gray-400">{timestamp_str}</p>
+                        <p class="text-xs text-base-content/80">{html.escape(str(p.image_name))}</p>
+                        <p class="text-xs text-base-content/80">{timestamp_str}</p>
                     </div>
-                    <div class="text-xs text-gray-600">
+                    <div class="text-xs text-base-content/80">
                         {html.escape(str(p.model_name))}
                     </div>
                 </div>

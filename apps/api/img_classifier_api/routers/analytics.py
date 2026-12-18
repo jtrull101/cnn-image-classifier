@@ -86,7 +86,7 @@ async def get_summary(
             model_rows.append(
                 f"""
                 <div class="flex justify-between text-sm py-1">
-                    <span class="text-gray-600">{html.escape(model)}</span>
+                    <span class="text-base-content/80">{html.escape(model)}</span>
                     <span class="font-semibold">{count}</span>
                 </div>
                 """
@@ -97,7 +97,7 @@ async def get_summary(
             class_rows.append(
                 f"""
                 <div class="flex justify-between text-sm py-1">
-                    <span class="text-gray-600">{html.escape(cls)}</span>
+                    <span class="text-base-content/80">{html.escape(cls)}</span>
                     <span class="font-semibold">{count}</span>
                 </div>
                 """
@@ -106,15 +106,15 @@ async def get_summary(
         html_content = f"""
         <div class="space-y-4">
             <div>
-                <p class="text-sm font-medium text-gray-700 mb-2">By Model</p>
+                <p class="text-sm font-medium text-base-content mb-2">By Model</p>
                 <div class="space-y-1">
-                    {"".join(model_rows) if model_rows else '<p class="text-sm text-gray-500">No data</p>'}
+                    {"".join(model_rows) if model_rows else '<p class="text-sm text-base-content/80">No data</p>'}
                 </div>
             </div>
             <div>
-                <p class="text-sm font-medium text-gray-700 mb-2">By Class</p>
+                <p class="text-sm font-medium text-base-content mb-2">By Class</p>
                 <div class="space-y-1">
-                    {"".join(class_rows) if class_rows else '<p class="text-sm text-gray-500">No data</p>'}
+                    {"".join(class_rows) if class_rows else '<p class="text-sm text-base-content/80">No data</p>'}
                 </div>
             </div>
         </div>
