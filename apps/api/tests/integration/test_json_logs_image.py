@@ -28,12 +28,16 @@ def test_every_log_line_is_json_and_the_request_trace_is_in_its_access_line(
     """Startup lines and the access line parse as JSON; the access line has the caller's trace."""
     with run_api({}) as container:
         url = f"http://{container.get_container_host_ip()}:{container.get_exposed_port(_PORT)}"
+        # Docker can probe health during the test. Exercise that case on every run.
+        probe = httpx.get(f"{url}/health", timeout=_HEALTH_TIMEOUT_SECONDS)
+        assert probe.status_code == 200
         response = httpx.get(
             f"{url}/health",
             headers={"traceparent": f"00-{_TRACE_ID}-00f067aa0ba902b7-01"},
             timeout=_HEALTH_TIMEOUT_SECONDS,
         )
-        # The access line is written after the response has gone out.
+        # Access lines are written after the responses have gone out.
+        wait_for_log(container, probe.headers["x-trace-id"].encode() + b'", "method"')
         wait_for_log(container, _TRACE_ID.encode() + b'", "method"')
         stdout, stderr = container.get_logs()
 
@@ -45,9 +49,11 @@ def test_every_log_line_is_json_and_the_request_trace_is_in_its_access_line(
         if _is_json(line) and json.loads(line).get("logger") == "img_classifier_api.access"
     ]
     assert response.headers["x-trace-id"] == _TRACE_ID
-    assert [(a["path"], a["status"], a["trace_id"]) for a in access] == [
-        ("/health", 200, _TRACE_ID)
-    ]
+    assert probe.headers["x-trace-id"] != _TRACE_ID
+    assert all((a["path"], a["status"]) == ("/health", 200) for a in access)
+    traces = [a["trace_id"] for a in access]
+    assert traces.count(_TRACE_ID) == 1
+    assert traces.count(probe.headers["x-trace-id"]) == 1
     # TensorFlow's C++ runtime writes a line of its own ("WARNING: All log messages ..."); only
     # Python logging formats (uvicorn's "INFO:     ", alembic's "INFO  [") count as plain text.
     assert not [line for line in plain if _PYTHON_PLAIN_LINE.match(line)]
