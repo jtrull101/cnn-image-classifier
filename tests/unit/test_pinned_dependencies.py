@@ -95,3 +95,14 @@ def test_dashboard_fragments_use_compiled_theme_classes(router: str) -> None:
         selector = "." + name.replace(":", r"\:").replace("/", r"\/")
         assert re.search(re.escape(selector) + r"(?=[\s:,{.])", css)
         assert "-gray-" not in name
+
+
+def test_api_runtime_is_pinned_and_does_not_restore_the_vulnerable_base() -> None:
+    """Prevent reintroducing the runtime with CVE-2026-146838 while the scan checks new pins."""
+    dockerfile = (_ROOT / "apps/api/Dockerfile").read_text(encoding="utf-8")
+    runtime = [line.split()[1] for line in dockerfile.splitlines() if line.startswith("FROM ")][-1]
+    repository, separator, digest = runtime.partition("@sha256:")
+    assert separator
+    assert re.fullmatch(r"registry\.access\.redhat\.com/ubi10/ubi-micro:\d+\.\d+-\d+", repository)
+    assert re.fullmatch(r"[0-9a-f]{64}", digest)
+    assert digest != "147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd"

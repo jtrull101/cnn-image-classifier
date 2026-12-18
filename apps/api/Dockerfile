@@ -1,8 +1,7 @@
 # Three stages. The builder installs the locked dependencies, including the CUDA libraries that
 # let TensorFlow use an NVIDIA GPU. The library stage gathers the system libraries OpenCV needs.
-# The runtime stage is distroless: no shell, no package manager and no system Python, which leaves
-# far fewer packages for vulnerability scanners to find. The builder, library and runtime stages
-# all run Python 3.13, so the virtual environment built in the first works in the last.
+# UBI Micro supplies the patched C runtime. Remove its shell and bring the Python interpreter,
+# native extensions and CA bundle from the same Debian stage.
 # System package versions are not pinned individually.
 
 # Stage 1: install dependencies
@@ -48,7 +47,7 @@ RUN cd /app/.venv/lib/python3.13/site-packages/nvidia \
 # existing directory would keep the old owner.
 RUN rm -rf apps/api/data
 
-# Stage 2: gather what the distroless runtime lacks
+# Stage 2: gather what UBI Micro lacks
 FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS libs
 
 # Security updates published since the base image was built, then the libraries OpenCV loads.
@@ -68,22 +67,27 @@ COPY --from=builder /app/.venv /app/.venv
 RUN rm -rf /usr/local/lib/python3.13/ensurepip /usr/local/lib/python3.13/site-packages/* \
     /usr/local/bin/pip* /usr/local/bin/python3*-config /usr/local/bin/python-config
 
-# Every shared library the OpenCV and Python extension modules load, except the C and C++ runtime
-# the distroless image already has.
+# Every shared library the OpenCV and Python extension modules load, except glibc and libgcc
+# supplied by UBI. Include libstdc++ for TensorFlow even when OpenCV does not link it.
 RUN mkdir -p /deps/usr/lib/x86_64-linux-gnu \
     && find /app/.venv /usr/local/lib/python3.13/lib-dynload /usr/local/lib \
         \( -name '*.so*' \) \( -path '*cv2*' -o -path '*lib-dynload*' -o -name 'libpython*' \) \
         | xargs ldd 2>/dev/null | awk '/=> \//{print $3}' | sort -u \
-        | grep -vE '/(libc|libm|libdl|libpthread|librt|libgcc_s|libstdc\+\+)\.so' \
-        | xargs -I{} cp -L {} /deps/usr/lib/x86_64-linux-gnu/
+        | grep -vE '/(libc|libm|libdl|libpthread|librt|libgcc_s)\.so' \
+        | xargs -I{} cp -L {} /deps/usr/lib/x86_64-linux-gnu/ \
+    && cp -L /usr/lib/x86_64-linux-gnu/libstdc++.so.6 /deps/usr/lib/x86_64-linux-gnu/
 
 # The directories the app writes to, owned by the app user (UID 10001). Named volumes copy this
 # ownership on first use. Models, datasets and training output default to ~/.local/share.
 RUN mkdir -p /skel/app/apps/api/data /skel/home/app/.local/share/img_classifier
 
 # Stage 3: runtime
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
+FROM registry.access.redhat.com/ubi10/ubi-micro:10.3-1797495513@sha256:1521ee33ad17174d49e378027232eaf0ca114288e4db3a1d9e6a1a73febfd805
 
+RUN rm /usr/bin/sh /usr/bin/bash /usr/bin/bashbug /usr/bin/bashbug-64
+
+COPY --from=libs /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 COPY --from=libs /deps/ /
 COPY --from=libs /usr/local/bin/python3.13 /usr/local/bin/python3.13
 COPY --from=libs /usr/local/lib/python3.13 /usr/local/lib/python3.13
@@ -102,7 +106,7 @@ COPY --from=builder /app/apps/api /app/apps/api
 COPY --from=libs --chown=10001:10001 /skel/app/apps/api/data /app/apps/api/data
 COPY --from=libs --chown=10001:10001 /skel/home/app /home/app
 
-ENV LD_LIBRARY_PATH=/usr/local/lib
+ENV LD_LIBRARY_PATH=/usr/local/lib:/usr/lib/x86_64-linux-gnu
 # The workspace packages are installed editable, which only a .pth file in the virtual
 # environment knows about, so each one is named here.
 ENV PYTHONPATH=/app/site-packages:/app/packages/config:/app/packages/utils:/app/packages/data:/app/packages/models:/app/packages/training:/app/packages/cli:/app/apps/api
