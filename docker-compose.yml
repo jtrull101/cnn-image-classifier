@@ -1,5 +1,10 @@
 services:
   api:
+    network_mode: host
+    # Plain HTTP stays on loopback behind the TLS edge. The standalone image keeps its own defaults.
+    command: ["python", "-m", "uvicorn", "img_classifier_api.app:app", "--host", "127.0.0.1", "--port", "5042", "--workers", "1", "--no-access-log"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5042/health', timeout=4)"]
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -41,11 +46,10 @@ services:
     tmpfs:
       - /tmp
     restart: unless-stopped
-    expose:
-      - "8000"
 
   # Signs users in with Keycloak (generic OIDC provider) and tells nginx their roles. See docs/SSO.md.
   oauth2-proxy:
+    network_mode: host
     image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
     environment:
       OAUTH2_PROXY_PROVIDER: oidc
@@ -56,10 +60,10 @@ services:
       OAUTH2_PROXY_REDIRECT_URL: ${IMG_CLASSIFIER_PUBLIC_URL:?Set IMG_CLASSIFIER_PUBLIC_URL in .env}/oauth2/callback
       # Role names arrive unchanged in this top-level token claim (a Keycloak mapper adds it)
       OAUTH2_PROXY_OIDC_GROUPS_CLAIM: ${IMG_CLASSIFIER_OIDC_ROLES_CLAIM:-roles}
-      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_HTTP_ADDRESS: 127.0.0.1:4180
       OAUTH2_PROXY_REVERSE_PROXY: "true"
-      # Only nginx, inside the compose network, reaches this service and sets X-Forwarded-* headers
-      OAUTH2_PROXY_TRUSTED_PROXY_IPS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      # Trust forwarded headers only from loopback.
+      OAUTH2_PROXY_TRUSTED_PROXY_IPS: 127.0.0.1/32
       OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
       OAUTH2_PROXY_COOKIE_SECURE: "true"
       OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
@@ -71,8 +75,6 @@ services:
       OAUTH2_PROXY_OIDC_EMAIL_CLAIM: sub
       # Access is decided by role, not e-mail domain
       OAUTH2_PROXY_EMAIL_DOMAINS: "*"
-    expose:
-      - "4180"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -81,15 +83,15 @@ services:
     restart: unless-stopped
 
   nginx:
+    network_mode: host
     image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
     environment:
       IMG_CLASSIFIER_USER_ROLE: ${IMG_CLASSIFIER_USER_ROLE:-classifier-user}
       IMG_CLASSIFIER_CREATOR_ROLE: ${IMG_CLASSIFIER_CREATOR_ROLE:-classifier-creator}
       IMG_CLASSIFIER_MAX_BODY_SIZE: ${IMG_CLASSIFIER_MAX_BODY_SIZE:-1g}
+      IMG_CLASSIFIER_API_UPSTREAM: 127.0.0.1:5042
+      IMG_CLASSIFIER_AUTH_UPSTREAM: 127.0.0.1:4180
       NGINX_ENVSUBST_FILTER: ^IMG_CLASSIFIER_
-    ports:
-      - "80:80"
-      - "443:443"
     volumes:
       - ./nginx/templates/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ${IMG_CLASSIFIER_TLS_CERTS_DIR:-./nginx/certs}:/etc/nginx/certs:ro

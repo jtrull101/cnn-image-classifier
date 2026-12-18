@@ -1,8 +1,7 @@
 """The compose stack against a real Keycloak: sign-in, tokens and roles, end to end.
 
-It runs the repository's own compose files, certificate and settings scripts and realm. Only the
-published ports differ, so the test never collides with a running stack, and sessions are renewed as
-soon as oauth2-proxy allows.
+Each test project runs the repository stack in a private namespace with random published ports.
+Sessions renew as soon as oauth2-proxy allows.
 """
 
 import os
@@ -44,14 +43,21 @@ _RENEWAL_DEADLINE_SECONDS = 10
 _LOAD_REQUESTS, _LOAD_CLIENTS, _P95_BUDGET_SECONDS = 400, 20, 2.0
 _PORTS_OVERRIDE = """
 services:
+  # Share one isolated loopback namespace for each test project.
+  api:
+    network_mode: service:keycloak
   oauth2-proxy:
+    network_mode: service:keycloak
     environment:
       # Renew sessions as soon as possible, to exercise the refresh path
       OAUTH2_PROXY_COOKIE_REFRESH: 1ns
   nginx:
-    ports: !override ["127.0.0.1::443"]
+    network_mode: service:keycloak
   keycloak:
-    ports: !override ["127.0.0.1::8443"]
+    network_mode: !reset null
+    environment:
+      KC_HTTP_HOST: 0.0.0.0
+    ports: ["127.0.0.1::443", "127.0.0.1::8443"]
 """
 
 
@@ -126,7 +132,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Generator[_Stack]:
             tls=tls,
             compose=run,
             addresses={
-                "https://localhost": run("port", "nginx", "443"),
+                "https://localhost": run("port", "keycloak", "443"),
                 "https://localhost:8443": run("port", "keycloak", "8443"),
             },
         )

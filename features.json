@@ -269,6 +269,16 @@
     "notes": ""
   },
   {
+    "id": "host-network",
+    "title": "Run Compose services on Linux host networking",
+    "status": "blocked",
+    "plan": "plans/host-network/plan.md",
+    "tests": [
+      "tests/unit/test_compose_sso.py"
+    ],
+    "notes": "Compose tests passed. Full check blocked by Docker timeout starting the forced CPU test."
+  },
+  {
     "id": "idempotency-keys",
     "title": "Idempotency keys on job-starting POSTs",
     "status": "done",

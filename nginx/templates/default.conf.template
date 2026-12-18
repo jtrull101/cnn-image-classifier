@@ -6,11 +6,11 @@
 # where the API checks every token and decides by role what it may do.
 
 upstream api {
-    server api:8000;
+    server ${IMG_CLASSIFIER_API_UPSTREAM};
 }
 
 upstream oauth2_proxy {
-    server oauth2-proxy:4180;
+    server ${IMG_CLASSIFIER_AUTH_UPSTREAM};
 }
 
 # Cookies of a refreshed session; add_header skips the empty ones.

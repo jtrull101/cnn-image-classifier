@@ -31,11 +31,34 @@ def test_third_party_images_are_pinned_by_tag_and_digest(service: str) -> None:
     assert _PINNED_IMAGE.match(_services()[service]["image"])
 
 
-def test_only_nginx_publishes_ports() -> None:
-    """The API and oauth2-proxy are reachable through nginx alone."""
-    published = {name: "ports" in service for name, service in _services().items()}
+@pytest.mark.parametrize("service", ["api", "oauth2-proxy", "nginx", "keycloak"])
+def test_host_network_without_port_publication(service: str) -> None:
+    """All listeners use the host namespace, including the optional issuer."""
+    local = yaml.safe_load(_COMPOSE.with_name("docker-compose.keycloak.yml").read_text())
+    config = (_services() | {"keycloak": local["services"]["keycloak"]})[service]
+    assert config.get("network_mode") == "host"
+    assert not {"ports", "expose", "networks"} & config.keys()
+    if service == "keycloak":
+        assert config["environment"]["KC_HTTP_HOST"] == "127.0.0.1"
+        assert "https://keycloak:" not in str(local)
 
-    assert published == {"api": False, "nginx": True, "oauth2-proxy": False}
+
+def test_only_nginx_accepts_external_connections() -> None:
+    """Check actual listener arguments and matching nginx upstreams."""
+    services = _services()
+    api = services["api"]["command"]
+    assert api[api.index("--host") + 1] == "127.0.0.1"
+    assert api[api.index("--port") + 1] == "5042"
+    assert "127.0.0.1:5042/health" in str(services["api"]["healthcheck"])
+    proxy = services["oauth2-proxy"]["environment"]
+    assert proxy["OAUTH2_PROXY_HTTP_ADDRESS"] == "127.0.0.1:4180"
+    nginx = services["nginx"]["environment"]
+    assert nginx["IMG_CLASSIFIER_API_UPSTREAM"] == "127.0.0.1:5042"
+    assert nginx["IMG_CLASSIFIER_AUTH_UPSTREAM"] == "127.0.0.1:4180"
+    template = (_COMPOSE.parent / "nginx/templates/default.conf.template").read_text()
+    assert "listen 443 ssl;" in template
+    assert "server ${IMG_CLASSIFIER_API_UPSTREAM};" in template
+    assert "server ${IMG_CLASSIFIER_AUTH_UPSTREAM};" in template
 
 
 @pytest.mark.parametrize(
@@ -132,10 +155,8 @@ def test_nginx_accepts_batches_of_full_size_images_by_default() -> None:
     assert environment["IMG_CLASSIFIER_MAX_BODY_SIZE"] == "${IMG_CLASSIFIER_MAX_BODY_SIZE:-1g}"
 
 
-def test_oauth2_proxy_trusts_forwarded_headers_only_from_private_networks() -> None:
-    """It is reachable only inside the compose network, where nginx sets these headers."""
+def test_oauth2_proxy_trusts_forwarded_headers_only_from_loopback() -> None:
+    """Only local nginx should supply forwarded headers."""
     environment = _services()["oauth2-proxy"]["environment"]
 
-    assert environment["OAUTH2_PROXY_TRUSTED_PROXY_IPS"] == (
-        "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-    )
+    assert environment["OAUTH2_PROXY_TRUSTED_PROXY_IPS"] == "127.0.0.1/32"

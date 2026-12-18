@@ -251,6 +251,14 @@ acc, loss = trainer.run()
 5. **Add Model Interpretability**: Grad-CAM and attention visualizations
 6. **Add Distributed Training**: Multi-GPU and multi-node support
 
+## Linux host networking
+
+Compose uses the host network namespace. nginx listens on 443 and redirects HTTP on 80.
+It reaches FastAPI on 127.0.0.1:5042 for REST and event streams and oauth2-proxy on
+127.0.0.1:4180. Local processes can reach both listeners. Use a trusted host.
+For HealthScan, use the shared realm with `make up`. Only standalone `make up-local`
+starts another Keycloak on localhost:8443. Both issuers cannot occupy that port together.
+
 ## Container hardening
 
 The compose services run with a read-only root filesystem, all capabilities dropped,

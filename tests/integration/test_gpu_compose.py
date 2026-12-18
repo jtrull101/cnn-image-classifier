@@ -28,7 +28,7 @@ pytestmark = [
 _ROOT = Path(__file__).parents[2]
 _HEALTH_PROBE = (
     "import urllib.request; "
-    "print(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=10).read().decode())"
+    "print(urllib.request.urlopen('http://127.0.0.1:5042/health', timeout=10).read().decode())"
 )
 
 
@@ -46,10 +46,21 @@ def _compose_files() -> list[str]:
 
 
 @pytest.fixture
-def api_project() -> Generator[list[str]]:
+def api_project(tmp_path: Path) -> Generator[list[str]]:
     """A running `api` service in its own project, as the `docker compose` command prefix."""
     project = f"classifier-gpu-{uuid.uuid4().hex[:8]}"
-    prefix = ["docker", "compose", "--project-name", project, *_compose_files()]
+    # The device probe only needs loopback. Isolate it from any live classifier.
+    isolated = tmp_path / "isolated.yml"
+    isolated.write_text("services: {api: {network_mode: none}}", encoding="utf-8")
+    prefix = [
+        "docker",
+        "compose",
+        "--project-name",
+        project,
+        *_compose_files(),
+        "-f",
+        str(isolated),
+    ]
     env = {
         **os.environ,
         # The server refuses to start without an issuer; /health never contacts it.

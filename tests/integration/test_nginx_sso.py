@@ -107,6 +107,8 @@ def _nginx(network: Network, cert: Path, key: Path) -> DockerContainer:
         .with_env("IMG_CLASSIFIER_USER_ROLE", _USER_ROLE)
         .with_env("IMG_CLASSIFIER_CREATOR_ROLE", _CREATOR_ROLE)
         .with_env("IMG_CLASSIFIER_MAX_BODY_SIZE", _MAX_BODY_SIZE)
+        .with_env("IMG_CLASSIFIER_API_UPSTREAM", "api:8000")
+        .with_env("IMG_CLASSIFIER_AUTH_UPSTREAM", "oauth2-proxy:4180")
         .with_env("NGINX_ENVSUBST_FILTER", "^IMG_CLASSIFIER_")
         .with_volume_mapping(str(_TEMPLATE), "/etc/nginx/templates/default.conf.template", "ro")
         .with_volume_mapping(str(cert), "/etc/nginx/certs/cert.pem", "ro")
