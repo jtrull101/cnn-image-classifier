@@ -9,7 +9,7 @@ scanner tools in `scripts/security.sh`.
   `minor`, because they are required checks.
 - [x] External scripts have exact versions and SHA-384 integrity hashes.
 - [x] `make ui-assets` builds local CSS and copies the Latin Inter variable font and licences.
-  Tailwind reads the templates and JavaScript. Regenerate when classes change.
+  Tailwind reads templates, JavaScript and the HTML fragments in Python routers. Regenerate when classes change.
   Autoprefixer supplies current browser data. The app CSP permits local styles and fonts.
 - [ ] Debian packages in the API image are not pinned, and the build runs `apt-get upgrade`. Pinning
   `apt` versions breaks when Debian removes a version; a snapshot mirror would allow it.
@@ -29,3 +29,7 @@ require stress, chaos, load or mutation testing.
 - [x] Verify dashboard CSS and Inter in Chromium with a temporary SQLite database.
   The default Alembic path failed from the repository root. The fixture now shares
   the server's temporary directory with its database. All eight dashboard tests passed.
+- [x] Compile utilities in the history and analytics responses. Both fragments failed the
+  stylesheet test before adding the router sources and using the dashboard theme.
+- [x] Compare a fresh build with the committed directory. The in-place build missed
+  untracked generated files and retained stale ones.

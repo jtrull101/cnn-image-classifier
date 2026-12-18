@@ -30,9 +30,10 @@ jobs:
 
     - name: Verify committed UI assets
       run: |
-        make ui-assets
+        generated=$(mktemp -d)
+        make ui-assets UI_ASSETS="$generated"
         npm audit --prefix scripts/ui
-        git diff --exit-code -- apps/api/img_classifier_api/static/ui
+        diff -ru apps/api/img_classifier_api/static/ui "$generated"
 
     - name: Compile the SDK
       run: make sdk-build

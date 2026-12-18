@@ -70,3 +70,28 @@ def test_external_assets_have_an_exact_version_and_an_integrity_hash(template: P
                 problems.append(f"{url}: no sha384 integrity")
 
     assert problems == []
+
+
+def test_ui_build_compares_a_fresh_directory_with_the_committed_assets() -> None:
+    """Rebuilding in place masks missing files and leaves stale assets untouched."""
+    workflow = _workflow(_ROOT / ".github/workflows/pr-checks.yml")
+    commands = next(
+        step["run"] for step in _steps(workflow) if "make ui-assets" in step.get("run", "")
+    )
+    assert "generated=$(mktemp -d)" in commands
+    assert 'make ui-assets UI_ASSETS="$generated"' in commands
+    assert 'diff -ru apps/api/img_classifier_api/static/ui "$generated"' in commands
+
+
+@pytest.mark.parametrize("router", ("history", "analytics"))
+def test_dashboard_fragments_use_compiled_theme_classes(router: str) -> None:
+    """HTMX fragments must use the active theme and have styles in the shipped bundle."""
+    app = _ROOT / "apps/api/img_classifier_api"
+    source = (app / "routers" / f"{router}.py").read_text(encoding="utf-8")
+    css = (app / "static/ui/bundle.css").read_text(encoding="utf-8")
+    classes = {name for group in re.findall(r'class="([^"]+)"', source) for name in group.split()}
+    assert classes
+    for name in sorted(classes):
+        selector = "." + name.replace(":", r"\:").replace("/", r"\/")
+        assert re.search(re.escape(selector) + r"(?=[\s:,{.])", css)
+        assert "-gray-" not in name

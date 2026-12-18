@@ -1,6 +1,7 @@
 module.exports = {
   content: [
     "../../apps/api/img_classifier_api/templates/**/*.html",
+    "../../apps/api/img_classifier_api/routers/*.py",
     "../../apps/api/img_classifier_api/static/js/**/*.js",
   ],
   theme: {
