@@ -25,3 +25,12 @@ def test_pytest_is_held_below_the_release_that_breaks_test_grouping() -> None:
     assert [rule.get("allowedVersions") for rule in _rules("matchPackageNames", "pytest")] == [
         "<9.2"
     ]
+
+
+_PUBLIC_POLICY = "github>jtrull101/renovate-config:renovate-policy"
+
+
+def test_the_shared_policy_comes_from_a_public_repository() -> None:
+    """The Mend app gives a public repository no access to a private preset, so Renovate stops."""
+    assert _PUBLIC_POLICY in _CONFIG["extends"]
+    assert not [preset for preset in _CONFIG["extends"] if "agentic-config" in preset]
