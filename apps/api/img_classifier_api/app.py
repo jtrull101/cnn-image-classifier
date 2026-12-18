@@ -282,7 +282,7 @@ class CSPMiddleware(BaseHTTPMiddleware):
     _POLICY = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline' 'unsafe-eval' "
-        "https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; "
+        "https://unpkg.com https://cdn.jsdelivr.net; "
         "style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: blob:; "
         "connect-src 'self' ws: wss:; "
