@@ -8,6 +8,9 @@ option java_package = "com.canyouhearme.healthscan.classifier.v1";
 // All calls require mTLS, a Keycloak bearer token and a finite deadline.
 service ClassifierService {
   rpc GetHealth(GetHealthRequest) returns (GetHealthResponse);
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+  rpc ListDatasets(ListDatasetsRequest) returns (ListDatasetsResponse);
+  rpc ListTrainingJobs(ListTrainingJobsRequest) returns (ListTrainingJobsResponse);
   rpc Predict(PredictRequest) returns (PredictResponse);
   rpc GetDownloadStatus(GetDownloadStatusRequest) returns (GetDownloadStatusResponse);
   rpc GetTrainingStatus(GetTrainingStatusRequest) returns (GetTrainingStatusResponse);
@@ -114,4 +117,56 @@ message TrainingResults {
   optional double test_accuracy = 7;
   optional double test_loss = 8;
   optional string model_path = 9;
+}
+
+// List cursors are interchangeable with the HTTP endpoint for the same resource.
+// Limits are 1 through 1000. Omit the limit for the HTTP default.
+message ListModelsRequest {
+  optional uint32 limit = 1;
+  optional string cursor = 2;
+}
+
+message ListModelsResponse {
+  repeated ModelInfo models = 1;
+  optional string current_model = 2;
+  uint64 total = 3;
+  optional string next_cursor = 4;
+}
+
+message ModelInfo {
+  string name = 1;
+  string path = 2;
+  uint32 num_classes = 3;
+  repeated string class_names = 4;
+  repeated int32 input_shape = 5;
+  optional double accuracy = 6;
+}
+
+message ListDatasetsRequest {
+  optional uint32 limit = 1;
+  optional string cursor = 2;
+}
+
+message ListDatasetsResponse {
+  repeated DatasetSummary datasets = 1;
+  string datasets_dir = 2;
+  uint64 total = 3;
+  optional string next_cursor = 4;
+}
+
+message DatasetSummary {
+  string name = 1;
+  string path = 2;
+  uint64 num_items = 3;
+}
+
+message ListTrainingJobsRequest {
+  optional uint32 limit = 1;
+  optional string cursor = 2;
+}
+
+message ListTrainingJobsResponse {
+  repeated TrainingSnapshot jobs = 1;
+  uint64 total = 2;
+  optional string next_cursor = 3;
 }

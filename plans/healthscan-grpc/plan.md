@@ -129,4 +129,11 @@ upload limit, event queue and OpenTelemetry providers.
 - [x] Add GetDownloadStatus, GetTrainingStatus and WatchTraining using shared snapshots.
 - [x] Check missing jobs, absent metrics, terminal states, cancellation and bounded queues.
 - [x] Verify generated clients, authenticated container calls, outage recovery and load.
-- [ ] Run the full suite and mutation gate before review.
+- [x] Run the full suite and mutation gate before review.
+
+## Paginated reads
+
+- [x] Share HTTP ordering, limits and opaque cursors for models, datasets and jobs.
+- [x] Preserve optional values, full totals and dataset paths on every page.
+- [x] Check authenticated parity, bad cursors, bounded capacity, load and issuer outage.
+- [ ] Verify both generated clients, mutation coverage and the full suite.

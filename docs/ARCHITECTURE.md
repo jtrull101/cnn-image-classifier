@@ -286,6 +286,12 @@ The job RPCs read the same in-process state as HTTP. `GetDownloadStatus` and
 start with that snapshot and close after a terminal event. Training cancellation
 is terminal. Unreported scores remain absent even when other metrics are zero.
 
+`ListModels`, `ListDatasets` and `ListTrainingJobs` accept an optional limit (1 to
+1,000) and the same opaque cursor as their HTTP counterparts. The default page
+holds 100 models or datasets, or 50 training jobs. Pass `next_cursor` back as
+`cursor` until it is absent. The total covers the entire collection. Dataset
+lookups by name must follow pages until the name is found or the list ends.
+
 The default deployment remains HTTP only. To enable the trial on an internal Compose
 network, add `docker-compose.grpc.yml` to the existing Compose files. Set
 `IMG_CLASSIFIER_GRPC_TLS_DIR` to a private host directory outside the checkout.

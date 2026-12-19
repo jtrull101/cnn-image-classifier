@@ -21,10 +21,12 @@ from opentelemetry.trace import StatusCode as SpanStatus
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
 from img_classifier_api.auth import load_oidc_settings, require_user
-from img_classifier_api.routers import training
+from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from img_classifier_api.routers import models, training
 from img_classifier_api.routers.datasets import (
     DownloadStatusResponse,
     get_download_status,
+    list_datasets,
     stream_download_events,
 )
 from img_classifier_api.routers.predictions import predict_bytes
@@ -79,6 +81,25 @@ async def _authenticate(context: aio.ServicerContext) -> None:
         await context.abort(StatusCode.UNAUTHENTICATED, "Bearer token required")
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
     await asyncio.to_thread(require_user, credentials)
+
+
+type ListRequest = (
+    messages.ListModelsRequest | messages.ListDatasetsRequest | messages.ListTrainingJobsRequest
+)
+
+
+def _page_limit(request: ListRequest, default: int) -> int:
+    """Distinguish omitted limits from an explicit zero before accessing the store."""
+    if not request.HasField("limit"):
+        return default
+    if not 1 <= request.limit <= MAX_PAGE_SIZE:
+        raise HTTPException(400)
+    return request.limit
+
+
+def _cursor(request: ListRequest) -> str | None:
+    """Pass explicitly empty cursors to the HTTP validator instead of restarting the list."""
+    return request.cursor if request.HasField("cursor") else None
 
 
 def _download_snapshot(event: DownloadStatusResponse) -> messages.WatchDownloadResponse:
@@ -178,6 +199,8 @@ class ClassifierService(services.ClassifierServiceServicer):
                 raise
             except HTTPException as error:
                 code, detail = _FAILURES.get(error.status_code, _INTERNAL)
+                if error.status_code == 400 and method.startswith("List"):
+                    detail = "Invalid page limit or cursor"
                 await context.abort(code, detail)
             except Exception as error:
                 code, detail = _INTERNAL
@@ -224,6 +247,68 @@ class ClassifierService(services.ClassifierServiceServicer):
                 confidence=result.confidence,
                 model_name=result.model_name,
                 probabilities=result.probabilities,
+            )
+
+    @override
+    async def ListModels(
+        self, request: messages.ListModelsRequest, context: aio.ServicerContext
+    ) -> messages.ListModelsResponse:
+        """List loaded models with the active selection and HTTP-compatible continuation."""
+        async with self._call("ListModels", context):
+            page = models.model_page(
+                self.app, _page_limit(request, DEFAULT_PAGE_SIZE), _cursor(request)
+            )
+            return messages.ListModelsResponse(
+                models=[
+                    messages.ModelInfo(
+                        name=item.name,
+                        path=item.path,
+                        num_classes=item.num_classes,
+                        class_names=item.class_names,
+                        input_shape=item.input_shape,
+                        accuracy=item.accuracy,
+                    )
+                    for item in page.models
+                ],
+                current_model=page.current_model,
+                total=page.total,
+                next_cursor=page.next_cursor,
+            )
+
+    @override
+    async def ListDatasets(
+        self, request: messages.ListDatasetsRequest, context: aio.ServicerContext
+    ) -> messages.ListDatasetsResponse:
+        """Return dataset paths and item counts from the shared filesystem inventory."""
+        async with self._call("ListDatasets", context):
+            page = await list_datasets(
+                limit=_page_limit(request, DEFAULT_PAGE_SIZE), cursor=_cursor(request)
+            )
+            return messages.ListDatasetsResponse(
+                datasets=[
+                    messages.DatasetSummary(
+                        name=item.name, path=item.path, num_items=item.num_items
+                    )
+                    for item in page.datasets
+                ],
+                datasets_dir=page.datasets_dir,
+                total=page.total,
+                next_cursor=page.next_cursor,
+            )
+
+    @override
+    async def ListTrainingJobs(
+        self, request: messages.ListTrainingJobsRequest, context: aio.ServicerContext
+    ) -> messages.ListTrainingJobsResponse:
+        """List jobs newest first with the HTTP timestamp and job ID tie-breaker."""
+        async with self._call("ListTrainingJobs", context):
+            page = await training.list_training_jobs(
+                limit=_page_limit(request, training.DEFAULT_JOBS_PAGE), cursor=_cursor(request)
+            )
+            return messages.ListTrainingJobsResponse(
+                jobs=[_training_snapshot(job) for job in page.jobs],
+                total=page.total,
+                next_cursor=page.next_cursor,
             )
 
     @override

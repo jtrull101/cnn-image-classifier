@@ -26,6 +26,7 @@ import httpx
 import pytest
 from classifier.v1 import classifier_pb2 as rpc
 from classifier.v1.classifier_pb2_grpc import ClassifierServiceStub
+from google.protobuf.json_format import ParseDict
 from PIL import Image
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
@@ -345,9 +346,13 @@ def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:
         stack.compose("pause", "keycloak")
         try:
             during = client.get(url, headers=headers)
+            models = stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
             snapshot = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
         finally:
             stack.compose("unpause", "keycloak")
+        assert models == stub.ListModels(
+            rpc.ListModelsRequest(), metadata=_metadata(stack), timeout=_TIMEOUT
+        )
         renewed = stub.GetHealth(
             rpc.GetHealthRequest(), metadata=_metadata(stack), timeout=_TIMEOUT
         )
@@ -502,7 +507,8 @@ def test_grpc_image_errors(stack: _Stack, image: bytes, code: grpc.StatusCode) -
     assert caught.value.code() == code
 
 
-def test_grpc_concurrent_health(stack: _Stack) -> None:
+@pytest.mark.parametrize("operation", ["health", "models", "datasets", "jobs"])
+def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
     """Authenticated calls on a shared channel must meet the stack's load budget."""
     metadata = _metadata(stack)
     with _channel(stack) as channel, ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
@@ -511,8 +517,26 @@ def test_grpc_concurrent_health(stack: _Stack) -> None:
         def measure(_: int) -> float:
             """Require a successful RPC and measure its round trip."""
             start = time.monotonic()
-            response = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
-            assert response.status
+            if operation == "health":
+                response = stub.GetHealth(
+                    rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT
+                )
+                assert response.status
+            elif operation == "models":
+                models = stub.ListModels(
+                    rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT
+                )
+                assert models.current_model in {model.name for model in models.models}
+            elif operation == "datasets":
+                datasets = stub.ListDatasets(
+                    rpc.ListDatasetsRequest(), metadata=metadata, timeout=_TIMEOUT
+                )
+                assert datasets.datasets_dir
+            else:
+                jobs = stub.ListTrainingJobs(
+                    rpc.ListTrainingJobsRequest(), metadata=metadata, timeout=_TIMEOUT
+                )
+                assert jobs.total >= len(jobs.jobs)
             return time.monotonic() - start
 
         seconds = sorted(pool.map(measure, range(_LOAD_REQUESTS)))
@@ -630,6 +654,10 @@ async def test_job_snapshots_over_mtls(
                 rpc.GetTrainingStatusRequest(job_id=job_id), metadata=metadata, timeout=_TIMEOUT
             )
             assert cached.snapshot == queued
+            page = await stub.ListTrainingJobs(
+                rpc.ListTrainingJobsRequest(), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert queued in page.jobs
         finally:
             stack.compose("unpause", "keycloak")
         metadata = _metadata(stack)
@@ -681,3 +709,30 @@ async def test_job_snapshots_over_mtls(
         assert updates[-1].status == "cancelled"
         assert (await download_stream.read()).status == "completed"
         assert await download_stream.read() is grpc.aio.EOF
+
+
+@pytest.mark.parametrize("path", ["models", "datasets", "training/jobs"])
+def test_grpc_list_parity(stack: _Stack, path: str) -> None:
+    """Compare every HTTP list field, including optional metadata, with a real mTLS call."""
+    metadata = _metadata(stack)
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        url = stack.reach(f"https://localhost/api/v1/{path}")
+        expected = (
+            client.get(url, params={"limit": 1}, headers=dict(metadata)).raise_for_status().json()
+        )
+        if path == "models":
+            actual = stub.ListModels(
+                rpc.ListModelsRequest(limit=1), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert actual == ParseDict(expected, rpc.ListModelsResponse())
+        elif path == "datasets":
+            actual = stub.ListDatasets(
+                rpc.ListDatasetsRequest(limit=1), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert actual == ParseDict(expected, rpc.ListDatasetsResponse())
+        else:
+            actual = stub.ListTrainingJobs(
+                rpc.ListTrainingJobsRequest(limit=1), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert actual == ParseDict(expected, rpc.ListTrainingJobsResponse())

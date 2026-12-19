@@ -46,6 +46,99 @@ public final class ClassifierServiceGrpc {
     return getGetHealthMethod;
   }
 
+  private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ListModelsRequest,
+      com.canyouhearme.healthscan.classifier.v1.ListModelsResponse> getListModelsMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "ListModels",
+      requestType = com.canyouhearme.healthscan.classifier.v1.ListModelsRequest.class,
+      responseType = com.canyouhearme.healthscan.classifier.v1.ListModelsResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ListModelsRequest,
+      com.canyouhearme.healthscan.classifier.v1.ListModelsResponse> getListModelsMethod() {
+    io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ListModelsRequest, com.canyouhearme.healthscan.classifier.v1.ListModelsResponse> getListModelsMethod;
+    if ((getListModelsMethod = ClassifierServiceGrpc.getListModelsMethod) == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        if ((getListModelsMethod = ClassifierServiceGrpc.getListModelsMethod) == null) {
+          ClassifierServiceGrpc.getListModelsMethod = getListModelsMethod =
+              io.grpc.MethodDescriptor.<com.canyouhearme.healthscan.classifier.v1.ListModelsRequest, com.canyouhearme.healthscan.classifier.v1.ListModelsResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "ListModels"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.ListModelsRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.ListModelsResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new ClassifierServiceMethodDescriptorSupplier("ListModels"))
+              .build();
+        }
+      }
+    }
+    return getListModelsMethod;
+  }
+
+  private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest,
+      com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse> getListDatasetsMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "ListDatasets",
+      requestType = com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest.class,
+      responseType = com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest,
+      com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse> getListDatasetsMethod() {
+    io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest, com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse> getListDatasetsMethod;
+    if ((getListDatasetsMethod = ClassifierServiceGrpc.getListDatasetsMethod) == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        if ((getListDatasetsMethod = ClassifierServiceGrpc.getListDatasetsMethod) == null) {
+          ClassifierServiceGrpc.getListDatasetsMethod = getListDatasetsMethod =
+              io.grpc.MethodDescriptor.<com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest, com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "ListDatasets"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new ClassifierServiceMethodDescriptorSupplier("ListDatasets"))
+              .build();
+        }
+      }
+    }
+    return getListDatasetsMethod;
+  }
+
+  private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest,
+      com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse> getListTrainingJobsMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "ListTrainingJobs",
+      requestType = com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest.class,
+      responseType = com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest,
+      com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse> getListTrainingJobsMethod() {
+    io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest, com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse> getListTrainingJobsMethod;
+    if ((getListTrainingJobsMethod = ClassifierServiceGrpc.getListTrainingJobsMethod) == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        if ((getListTrainingJobsMethod = ClassifierServiceGrpc.getListTrainingJobsMethod) == null) {
+          ClassifierServiceGrpc.getListTrainingJobsMethod = getListTrainingJobsMethod =
+              io.grpc.MethodDescriptor.<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest, com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "ListTrainingJobs"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new ClassifierServiceMethodDescriptorSupplier("ListTrainingJobs"))
+              .build();
+        }
+      }
+    }
+    return getListTrainingJobsMethod;
+  }
+
   private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.PredictRequest,
       com.canyouhearme.healthscan.classifier.v1.PredictResponse> getPredictMethod;
 
@@ -276,6 +369,27 @@ public final class ClassifierServiceGrpc {
 
     /**
      */
+    default void listModels(com.canyouhearme.healthscan.classifier.v1.ListModelsRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListModelsResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getListModelsMethod(), responseObserver);
+    }
+
+    /**
+     */
+    default void listDatasets(com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getListDatasetsMethod(), responseObserver);
+    }
+
+    /**
+     */
+    default void listTrainingJobs(com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getListTrainingJobsMethod(), responseObserver);
+    }
+
+    /**
+     */
     default void predict(com.canyouhearme.healthscan.classifier.v1.PredictRequest request,
         io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.PredictResponse> responseObserver) {
       io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getPredictMethod(), responseObserver);
@@ -353,6 +467,30 @@ public final class ClassifierServiceGrpc {
 
     /**
      */
+    public void listModels(com.canyouhearme.healthscan.classifier.v1.ListModelsRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListModelsResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getListModelsMethod(), getCallOptions()), request, responseObserver);
+    }
+
+    /**
+     */
+    public void listDatasets(com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getListDatasetsMethod(), getCallOptions()), request, responseObserver);
+    }
+
+    /**
+     */
+    public void listTrainingJobs(com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getListTrainingJobsMethod(), getCallOptions()), request, responseObserver);
+    }
+
+    /**
+     */
     public void predict(com.canyouhearme.healthscan.classifier.v1.PredictRequest request,
         io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.PredictResponse> responseObserver) {
       io.grpc.stub.ClientCalls.asyncUnaryCall(
@@ -416,6 +554,27 @@ public final class ClassifierServiceGrpc {
     public com.canyouhearme.healthscan.classifier.v1.GetHealthResponse getHealth(com.canyouhearme.healthscan.classifier.v1.GetHealthRequest request) throws io.grpc.StatusException {
       return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
           getChannel(), getGetHealthMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.ListModelsResponse listModels(com.canyouhearme.healthscan.classifier.v1.ListModelsRequest request) throws io.grpc.StatusException {
+      return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
+          getChannel(), getListModelsMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse listDatasets(com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest request) throws io.grpc.StatusException {
+      return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
+          getChannel(), getListDatasetsMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse listTrainingJobs(com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest request) throws io.grpc.StatusException {
+      return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
+          getChannel(), getListTrainingJobsMethod(), getCallOptions(), request);
     }
 
     /**
@@ -486,6 +645,27 @@ public final class ClassifierServiceGrpc {
 
     /**
      */
+    public com.canyouhearme.healthscan.classifier.v1.ListModelsResponse listModels(com.canyouhearme.healthscan.classifier.v1.ListModelsRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getListModelsMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse listDatasets(com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getListDatasetsMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse listTrainingJobs(com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getListTrainingJobsMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
     public com.canyouhearme.healthscan.classifier.v1.PredictResponse predict(com.canyouhearme.healthscan.classifier.v1.PredictRequest request) {
       return io.grpc.stub.ClientCalls.blockingUnaryCall(
           getChannel(), getPredictMethod(), getCallOptions(), request);
@@ -551,6 +731,30 @@ public final class ClassifierServiceGrpc {
 
     /**
      */
+    public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.ListModelsResponse> listModels(
+        com.canyouhearme.healthscan.classifier.v1.ListModelsRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getListModelsMethod(), getCallOptions()), request);
+    }
+
+    /**
+     */
+    public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse> listDatasets(
+        com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getListDatasetsMethod(), getCallOptions()), request);
+    }
+
+    /**
+     */
+    public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse> listTrainingJobs(
+        com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getListTrainingJobsMethod(), getCallOptions()), request);
+    }
+
+    /**
+     */
     public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.PredictResponse> predict(
         com.canyouhearme.healthscan.classifier.v1.PredictRequest request) {
       return io.grpc.stub.ClientCalls.futureUnaryCall(
@@ -575,11 +779,14 @@ public final class ClassifierServiceGrpc {
   }
 
   private static final int METHODID_GET_HEALTH = 0;
-  private static final int METHODID_PREDICT = 1;
-  private static final int METHODID_GET_DOWNLOAD_STATUS = 2;
-  private static final int METHODID_GET_TRAINING_STATUS = 3;
-  private static final int METHODID_WATCH_TRAINING = 4;
-  private static final int METHODID_WATCH_DOWNLOAD = 5;
+  private static final int METHODID_LIST_MODELS = 1;
+  private static final int METHODID_LIST_DATASETS = 2;
+  private static final int METHODID_LIST_TRAINING_JOBS = 3;
+  private static final int METHODID_PREDICT = 4;
+  private static final int METHODID_GET_DOWNLOAD_STATUS = 5;
+  private static final int METHODID_GET_TRAINING_STATUS = 6;
+  private static final int METHODID_WATCH_TRAINING = 7;
+  private static final int METHODID_WATCH_DOWNLOAD = 8;
 
   private static final class MethodHandlers<Req, Resp> implements
       io.grpc.stub.ServerCalls.UnaryMethod<Req, Resp>,
@@ -601,6 +808,18 @@ public final class ClassifierServiceGrpc {
         case METHODID_GET_HEALTH:
           serviceImpl.getHealth((com.canyouhearme.healthscan.classifier.v1.GetHealthRequest) request,
               (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetHealthResponse>) responseObserver);
+          break;
+        case METHODID_LIST_MODELS:
+          serviceImpl.listModels((com.canyouhearme.healthscan.classifier.v1.ListModelsRequest) request,
+              (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListModelsResponse>) responseObserver);
+          break;
+        case METHODID_LIST_DATASETS:
+          serviceImpl.listDatasets((com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest) request,
+              (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse>) responseObserver);
+          break;
+        case METHODID_LIST_TRAINING_JOBS:
+          serviceImpl.listTrainingJobs((com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest) request,
+              (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse>) responseObserver);
           break;
         case METHODID_PREDICT:
           serviceImpl.predict((com.canyouhearme.healthscan.classifier.v1.PredictRequest) request,
@@ -647,6 +866,27 @@ public final class ClassifierServiceGrpc {
               com.canyouhearme.healthscan.classifier.v1.GetHealthRequest,
               com.canyouhearme.healthscan.classifier.v1.GetHealthResponse>(
                 service, METHODID_GET_HEALTH)))
+        .addMethod(
+          getListModelsMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.canyouhearme.healthscan.classifier.v1.ListModelsRequest,
+              com.canyouhearme.healthscan.classifier.v1.ListModelsResponse>(
+                service, METHODID_LIST_MODELS)))
+        .addMethod(
+          getListDatasetsMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest,
+              com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse>(
+                service, METHODID_LIST_DATASETS)))
+        .addMethod(
+          getListTrainingJobsMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest,
+              com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse>(
+                service, METHODID_LIST_TRAINING_JOBS)))
         .addMethod(
           getPredictMethod(),
           io.grpc.stub.ServerCalls.asyncUnaryCall(
@@ -731,6 +971,9 @@ public final class ClassifierServiceGrpc {
           serviceDescriptor = result = io.grpc.ServiceDescriptor.newBuilder(SERVICE_NAME)
               .setSchemaDescriptor(new ClassifierServiceFileDescriptorSupplier())
               .addMethod(getGetHealthMethod())
+              .addMethod(getListModelsMethod())
+              .addMethod(getListDatasetsMethod())
+              .addMethod(getListTrainingJobsMethod())
               .addMethod(getPredictMethod())
               .addMethod(getGetDownloadStatusMethod())
               .addMethod(getGetTrainingStatusMethod())

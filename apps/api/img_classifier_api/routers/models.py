@@ -5,7 +5,7 @@ import logging
 import os
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from img_classifier_api.pagination import (
@@ -74,7 +74,14 @@ async def list_models(
     Raises:
         HTTPException: 400 if the cursor is invalid or is combined with skip
     """
-    model_manager = request.app.state.model_manager
+    return model_page(request.app, limit, cursor, skip)
+
+
+def model_page(
+    app: FastAPI, limit: int, cursor: str | None, skip: int = 0
+) -> AvailableModelsResponse:
+    """Read a name-ordered page from the model manager shared by both transports."""
+    model_manager = app.state.model_manager
     models = list(model_manager.model_info.values())
     try:
         page, next_cursor = page_by_name(models, lambda model: model.name, limit, cursor, skip)
