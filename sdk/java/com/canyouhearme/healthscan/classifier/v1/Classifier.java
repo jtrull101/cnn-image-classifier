@@ -201,6 +201,31 @@ public final class Classifier {
   static final
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_classifier_v1_ComparePredictionsResponse_PredictionsEntry_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_GetDatasetInfoRequest_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_GetDatasetInfoRequest_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_GetDatasetInfoResponse_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_GetDatasetInfoResponse_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_GetDatasetInfoResponse_ClassDistributionEntry_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_GetDatasetInfoResponse_ClassDistributionEntry_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_DeleteDatasetRequest_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_DeleteDatasetRequest_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_DeleteDatasetResponse_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_DeleteDatasetResponse_fieldAccessorTable;
 
   public static com.google.protobuf.Descriptors.FileDescriptor
       getDescriptor() {
@@ -305,40 +330,58 @@ public final class Classifier {
       "PredictionsResponse.PredictionsEntry\032R\n\020" +
       "PredictionsEntry\022\013\n\003key\030\001 \001(\t\022-\n\005value\030\002" +
       " \001(\0132\036.classifier.v1.PredictResponse:\0028\001" +
-      "2\226\n\n\021ClassifierService\022N\n\tGetHealth\022\037.cl" +
-      "assifier.v1.GetHealthRequest\032 .classifie" +
-      "r.v1.GetHealthResponse\022Q\n\nListModels\022 .c" +
-      "lassifier.v1.ListModelsRequest\032!.classif" +
-      "ier.v1.ListModelsResponse\022]\n\016DiscoverMod" +
-      "els\022$.classifier.v1.DiscoverModelsReques" +
-      "t\032%.classifier.v1.DiscoverModelsResponse" +
-      "\022N\n\tLoadModel\022\037.classifier.v1.LoadModelR" +
-      "equest\032 .classifier.v1.LoadModelResponse" +
-      "\022Z\n\rActivateModel\022#.classifier.v1.Activa" +
-      "teModelRequest\032$.classifier.v1.ActivateM" +
-      "odelResponse\022T\n\013UnloadModel\022!.classifier" +
-      ".v1.UnloadModelRequest\032\".classifier.v1.U" +
-      "nloadModelResponse\022W\n\014ListDatasets\022\".cla" +
-      "ssifier.v1.ListDatasetsRequest\032#.classif" +
-      "ier.v1.ListDatasetsResponse\022c\n\020ListTrain" +
-      "ingJobs\022&.classifier.v1.ListTrainingJobs" +
-      "Request\032\'.classifier.v1.ListTrainingJobs" +
-      "Response\022H\n\007Predict\022\035.classifier.v1.Pred" +
-      "ictRequest\032\036.classifier.v1.PredictRespon" +
-      "se\022i\n\022ComparePredictions\022(.classifier.v1" +
-      ".ComparePredictionsRequest\032).classifier." +
-      "v1.ComparePredictionsResponse\022f\n\021GetDown" +
-      "loadStatus\022\'.classifier.v1.GetDownloadSt" +
-      "atusRequest\032(.classifier.v1.GetDownloadS" +
-      "tatusResponse\022f\n\021GetTrainingStatus\022\'.cla" +
-      "ssifier.v1.GetTrainingStatusRequest\032(.cl" +
-      "assifier.v1.GetTrainingStatusResponse\022\\\n" +
-      "\rWatchTraining\022#.classifier.v1.WatchTrai" +
-      "ningRequest\032$.classifier.v1.WatchTrainin" +
-      "gResponse0\001\022\\\n\rWatchDownload\022#.classifie" +
-      "r.v1.WatchDownloadRequest\032$.classifier.v" +
-      "1.WatchDownloadResponse0\001B-\n)com.canyouh" +
-      "earme.healthscan.classifier.v1P\001b\006proto3"
+      "\"-\n\025GetDatasetInfoRequest\022\024\n\014dataset_pat" +
+      "h\030\001 \001(\t\"\361\002\n\026GetDatasetInfoResponse\022\024\n\014da" +
+      "taset_path\030\001 \001(\t\022\034\n\024has_train_test_split" +
+      "\030\002 \001(\010\022\023\n\013num_classes\030\003 \001(\r\022\023\n\013class_nam" +
+      "es\030\004 \003(\t\022\024\n\014total_images\030\005 \001(\004\022X\n\022class_" +
+      "distribution\030\006 \003(\0132<.classifier.v1.GetDa" +
+      "tasetInfoResponse.ClassDistributionEntry" +
+      "\022\032\n\022sample_image_shape\030\007 \003(\r\022\036\n\026recommen" +
+      "ded_complexity\030\010 \001(\t\022\023\n\013is_balanced\030\t \001(" +
+      "\010\0328\n\026ClassDistributionEntry\022\013\n\003key\030\001 \001(\t" +
+      "\022\r\n\005value\030\002 \001(\004:\0028\001\",\n\024DeleteDatasetRequ" +
+      "est\022\024\n\014dataset_name\030\001 \001(\t\"(\n\025DeleteDatas" +
+      "etResponse\022\017\n\007message\030\001 \001(\t2\321\013\n\021Classifi" +
+      "erService\022N\n\tGetHealth\022\037.classifier.v1.G" +
+      "etHealthRequest\032 .classifier.v1.GetHealt" +
+      "hResponse\022Q\n\nListModels\022 .classifier.v1." +
+      "ListModelsRequest\032!.classifier.v1.ListMo" +
+      "delsResponse\022]\n\016DiscoverModels\022$.classif" +
+      "ier.v1.DiscoverModelsRequest\032%.classifie" +
+      "r.v1.DiscoverModelsResponse\022N\n\tLoadModel" +
+      "\022\037.classifier.v1.LoadModelRequest\032 .clas" +
+      "sifier.v1.LoadModelResponse\022Z\n\rActivateM" +
+      "odel\022#.classifier.v1.ActivateModelReques" +
+      "t\032$.classifier.v1.ActivateModelResponse\022" +
+      "T\n\013UnloadModel\022!.classifier.v1.UnloadMod" +
+      "elRequest\032\".classifier.v1.UnloadModelRes" +
+      "ponse\022W\n\014ListDatasets\022\".classifier.v1.Li" +
+      "stDatasetsRequest\032#.classifier.v1.ListDa" +
+      "tasetsResponse\022]\n\016GetDatasetInfo\022$.class" +
+      "ifier.v1.GetDatasetInfoRequest\032%.classif" +
+      "ier.v1.GetDatasetInfoResponse\022Z\n\rDeleteD" +
+      "ataset\022#.classifier.v1.DeleteDatasetRequ" +
+      "est\032$.classifier.v1.DeleteDatasetRespons" +
+      "e\022c\n\020ListTrainingJobs\022&.classifier.v1.Li" +
+      "stTrainingJobsRequest\032\'.classifier.v1.Li" +
+      "stTrainingJobsResponse\022H\n\007Predict\022\035.clas" +
+      "sifier.v1.PredictRequest\032\036.classifier.v1" +
+      ".PredictResponse\022i\n\022ComparePredictions\022(" +
+      ".classifier.v1.ComparePredictionsRequest" +
+      "\032).classifier.v1.ComparePredictionsRespo" +
+      "nse\022f\n\021GetDownloadStatus\022\'.classifier.v1" +
+      ".GetDownloadStatusRequest\032(.classifier.v" +
+      "1.GetDownloadStatusResponse\022f\n\021GetTraini" +
+      "ngStatus\022\'.classifier.v1.GetTrainingStat" +
+      "usRequest\032(.classifier.v1.GetTrainingSta" +
+      "tusResponse\022\\\n\rWatchTraining\022#.classifie" +
+      "r.v1.WatchTrainingRequest\032$.classifier.v" +
+      "1.WatchTrainingResponse0\001\022\\\n\rWatchDownlo" +
+      "ad\022#.classifier.v1.WatchDownloadRequest\032" +
+      "$.classifier.v1.WatchDownloadResponse0\001B" +
+      "-\n)com.canyouhearme.healthscan.classifie" +
+      "r.v1P\001b\006proto3"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,
@@ -554,6 +597,36 @@ public final class Classifier {
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_classifier_v1_ComparePredictionsResponse_PredictionsEntry_descriptor,
         new java.lang.String[] { "Key", "Value", });
+    internal_static_classifier_v1_GetDatasetInfoRequest_descriptor =
+      getDescriptor().getMessageTypes().get(33);
+    internal_static_classifier_v1_GetDatasetInfoRequest_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_GetDatasetInfoRequest_descriptor,
+        new java.lang.String[] { "DatasetPath", });
+    internal_static_classifier_v1_GetDatasetInfoResponse_descriptor =
+      getDescriptor().getMessageTypes().get(34);
+    internal_static_classifier_v1_GetDatasetInfoResponse_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_GetDatasetInfoResponse_descriptor,
+        new java.lang.String[] { "DatasetPath", "HasTrainTestSplit", "NumClasses", "ClassNames", "TotalImages", "ClassDistribution", "SampleImageShape", "RecommendedComplexity", "IsBalanced", });
+    internal_static_classifier_v1_GetDatasetInfoResponse_ClassDistributionEntry_descriptor =
+      internal_static_classifier_v1_GetDatasetInfoResponse_descriptor.getNestedTypes().get(0);
+    internal_static_classifier_v1_GetDatasetInfoResponse_ClassDistributionEntry_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_GetDatasetInfoResponse_ClassDistributionEntry_descriptor,
+        new java.lang.String[] { "Key", "Value", });
+    internal_static_classifier_v1_DeleteDatasetRequest_descriptor =
+      getDescriptor().getMessageTypes().get(35);
+    internal_static_classifier_v1_DeleteDatasetRequest_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_DeleteDatasetRequest_descriptor,
+        new java.lang.String[] { "DatasetName", });
+    internal_static_classifier_v1_DeleteDatasetResponse_descriptor =
+      getDescriptor().getMessageTypes().get(36);
+    internal_static_classifier_v1_DeleteDatasetResponse_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_DeleteDatasetResponse_descriptor,
+        new java.lang.String[] { "Message", });
     descriptor.resolveAllFeaturesImmutable();
   }
 

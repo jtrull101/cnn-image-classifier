@@ -336,7 +336,9 @@ async def test_the_progress_socket_refuses_a_forged_token(stack: _Stack) -> None
         await _socket(stack, {"Authorization": "Bearer forged.token.value"})
 
 
-def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:
+def test_tokens_still_work_while_keycloak_is_unreachable(
+    stack: _Stack, synthetic_dataset: str
+) -> None:
     """The API has cached the signing keys, so a short identity outage does not stop scripts."""
     headers = {"Authorization": f"Bearer {_service_token(stack)}"}
     url = stack.reach("https://localhost/api/v1/models")
@@ -345,6 +347,7 @@ def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:
         stub = ClassifierServiceStub(channel)
         metadata = (("authorization", headers["Authorization"]),)
         comparison = rpc.ComparePredictionsRequest(image=_sample_image())
+        inspect = rpc.GetDatasetInfoRequest(dataset_path=synthetic_dataset)
         stack.compose("pause", "keycloak")
         try:
             during = client.get(url, headers=headers)
@@ -352,10 +355,12 @@ def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:
                 rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
             )
             models = stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
+            info = stub.GetDatasetInfo(inspect, metadata=metadata, timeout=_TIMEOUT)
             scores = stub.ComparePredictions(comparison, metadata=metadata, timeout=_TIMEOUT)
             snapshot = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
         finally:
             stack.compose("unpause", "keycloak")
+        assert info == stub.GetDatasetInfo(inspect, metadata=_metadata(stack), timeout=_TIMEOUT)
         assert scores.predictions
         assert all(score.class_name != "ERROR" for score in scores.predictions.values())
         assert scores == stub.ComparePredictions(
@@ -884,4 +889,97 @@ def test_grpc_comparison_load(stack: _Stack) -> None:
             return time.monotonic() - start
 
         seconds = sorted(pool.map(measure, range(_COMPARISON_REQUESTS)))
+    assert seconds[int(len(seconds) * 0.95)] < _P95_BUDGET_SECONDS
+
+
+@pytest.fixture
+def synthetic_dataset(stack: _Stack) -> str:
+    """Create two synthetic classes under a unique name in the disposable API volume."""
+    name = f"trial-{uuid.uuid4().hex}"
+    with _channel(stack) as channel:
+        page = ClassifierServiceStub(channel).ListDatasets(
+            rpc.ListDatasetsRequest(), metadata=_metadata(stack), timeout=_TIMEOUT
+        )
+    stack.compose(
+        "exec",
+        "-T",
+        "api",
+        "python",
+        "-c",
+        """
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+for label in ("one", "two"):
+    directory = root / label
+    directory.mkdir(parents=True)
+    (directory / "sample.jpg").write_bytes(bytes.fromhex(sys.argv[2]))
+""",
+        str(Path(page.datasets_dir) / name),
+        _sample_image().hex(),
+    )
+    return name
+
+
+def test_grpc_dataset_lifecycle(stack: _Stack, synthetic_dataset: str) -> None:
+    """Inspect an HTTP-listed path and verify deletion across both listeners."""
+    metadata = _metadata(stack)
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        url = stack.reach("https://localhost/api/v1/datasets")
+        headers = dict(metadata)
+        page = client.get(url, headers=headers).raise_for_status().json()
+        path = next(item["path"] for item in page["datasets"] if item["name"] == synthetic_dataset)
+        expected = (
+            client.post(
+                stack.reach("https://localhost/api/v1/training/dataset-info"),
+                headers=headers,
+                json={"dataset_path": path},
+            )
+            .raise_for_status()
+            .json()
+        )
+        request = rpc.GetDatasetInfoRequest(dataset_path=path)
+        actual = stub.GetDatasetInfo(request, metadata=metadata, timeout=_TIMEOUT)
+        assert actual == ParseDict(expected, rpc.GetDatasetInfoResponse())
+        assert dict(actual.class_distribution) == {"one": 1, "two": 1}
+        assert tuple(actual.sample_image_shape) == (64, 64, 3)
+        with pytest.raises(grpc.RpcError) as denied:
+            stub.DeleteDataset(
+                rpc.DeleteDatasetRequest(dataset_name=synthetic_dataset + "/one"),
+                metadata=metadata,
+                timeout=_TIMEOUT,
+            )
+        assert denied.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+        assert denied.value.details() == "Invalid dataset"
+        assert stub.GetDatasetInfo(request, metadata=metadata, timeout=_TIMEOUT) == actual
+        deletion = rpc.DeleteDatasetRequest(dataset_name=synthetic_dataset)
+        deleted = stub.DeleteDataset(deletion, metadata=metadata, timeout=_TIMEOUT)
+        assert deleted.message == f"Dataset '{synthetic_dataset}' deleted successfully"
+        after = client.get(url, headers=headers).raise_for_status().json()
+        assert all(item["name"] != synthetic_dataset for item in after["datasets"])
+        with pytest.raises(grpc.RpcError) as missing:
+            stub.DeleteDataset(deletion, metadata=metadata, timeout=_TIMEOUT)
+        assert missing.value.code() == grpc.StatusCode.NOT_FOUND
+        assert synthetic_dataset not in missing.value.details()
+
+
+def test_grpc_dataset_inspection_load(stack: _Stack, synthetic_dataset: str) -> None:
+    """Exercise concurrent detection against a real dataset without mutating it."""
+    metadata = _metadata(stack)
+    request = rpc.GetDatasetInfoRequest(dataset_path=synthetic_dataset)
+    with _channel(stack) as channel, ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
+        grpc.channel_ready_future(channel).result(timeout=_P95_BUDGET_SECONDS)
+        stub = ClassifierServiceStub(channel)
+
+        def measure(_: int) -> float:
+            """Require successful detection on every measured request."""
+            start = time.monotonic()
+            result = stub.GetDatasetInfo(request, metadata=metadata, timeout=_TIMEOUT)
+            assert result.total_images == 2
+            assert result.num_classes == 2
+            return time.monotonic() - start
+
+        seconds = sorted(pool.map(measure, range(_LOAD_REQUESTS)))
     assert seconds[int(len(seconds) * 0.95)] < _P95_BUDGET_SECONDS

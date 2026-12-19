@@ -304,6 +304,12 @@ with no names returns `INVALID_ARGUMENT`. The image upload limit applies, with u
 to 4,096 additional bytes for the remaining protobuf fields and framing. Both
 `Predict` and `ComparePredictions` leave prediction history unchanged.
 
+`GetDatasetInfo` accepts a listed path or relative dataset name and returns the
+class distribution, sample dimensions and recommended complexity. Missing sample
+dimensions use an empty list. `DeleteDataset` requires a direct directory name.
+Both calls require the creator role. Deleting an alias or nested path is rejected
+before removal on both transports.
+
 The default deployment remains HTTP only. To enable the trial on an internal Compose
 network, add `docker-compose.grpc.yml` to the existing Compose files. Set
 `IMG_CLASSIFIER_GRPC_TLS_DIR` to a private host directory outside the checkout.

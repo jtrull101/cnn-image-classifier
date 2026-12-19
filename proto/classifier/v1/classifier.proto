@@ -15,6 +15,9 @@ service ClassifierService {
   rpc ActivateModel(ActivateModelRequest) returns (ActivateModelResponse);
   rpc UnloadModel(UnloadModelRequest) returns (UnloadModelResponse);
   rpc ListDatasets(ListDatasetsRequest) returns (ListDatasetsResponse);
+  // Dataset inspection and deletion both require the creator role.
+  rpc GetDatasetInfo(GetDatasetInfoRequest) returns (GetDatasetInfoResponse);
+  rpc DeleteDataset(DeleteDatasetRequest) returns (DeleteDatasetResponse);
   rpc ListTrainingJobs(ListTrainingJobsRequest) returns (ListTrainingJobsResponse);
   rpc Predict(PredictRequest) returns (PredictResponse);
   rpc ComparePredictions(ComparePredictionsRequest) returns (ComparePredictionsResponse);
@@ -222,4 +225,30 @@ message ComparePredictionsResponse {
   string image_name = 1;
   // A failed model returns class_name ERROR with zero confidence and no scores.
   map<string, PredictResponse> predictions = 2;
+}
+
+message GetDatasetInfoRequest {
+  string dataset_path = 1;
+}
+
+message GetDatasetInfoResponse {
+  string dataset_path = 1;
+  bool has_train_test_split = 2;
+  uint32 num_classes = 3;
+  repeated string class_names = 4;
+  uint64 total_images = 5;
+  map<string, uint64> class_distribution = 6;
+  // Height, width and channels, or empty when no sample could be decoded.
+  repeated uint32 sample_image_shape = 7;
+  string recommended_complexity = 8;
+  bool is_balanced = 9;
+}
+
+message DeleteDatasetRequest {
+  // One direct child of the datasets directory.
+  string dataset_name = 1;
+}
+
+message DeleteDatasetResponse {
+  string message = 1;
 }

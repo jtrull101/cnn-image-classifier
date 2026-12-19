@@ -20,6 +20,7 @@ from classifier.v1.classifier_pb2 import (
 from fastapi import FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from grpc import StatusCode, aio
+from img_classifier_config import ArchitectureComplexity
 from oidc_tokens import CREATOR_ROLE, USER_ROLE, Signer
 from opentelemetry.trace import SpanKind, get_current_span
 
@@ -36,7 +37,7 @@ from img_classifier_api.routers.datasets import (
     download_jobs,
     publish_download_status,
 )
-from img_classifier_api.schemas import HealthCheckResponse, PredictionResponse
+from img_classifier_api.schemas import HealthCheckResponse, MessageResponse, PredictionResponse
 from img_classifier_api.telemetry import Telemetry
 
 pytestmark = pytest.mark.unit
@@ -871,3 +872,76 @@ async def test_comparison_requires_credentials(monkeypatch: pytest.MonkeyPatch) 
     with pytest.raises(aio.AbortError):
         await service.ComparePredictions(rpc.ComparePredictionsRequest(), context)
     context.abort.assert_awaited_once_with(StatusCode.UNAUTHENTICATED, "Invalid credentials")
+
+
+@pytest.mark.parametrize("operation", ["inspect", "delete"])
+async def test_dataset_rpc_refuses_viewers(monkeypatch: pytest.MonkeyPatch, operation: str) -> None:
+    """Match the HTTP creator policy before filesystem access."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    inspect_dataset = AsyncMock()
+    delete = AsyncMock()
+    monkeypatch.setattr(training, "get_dataset_info", inspect_dataset)
+    monkeypatch.setattr(datasets, "delete_dataset", delete)
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    context = _context(signer.token(USER_ROLE))
+    with pytest.raises(aio.AbortError):
+        if operation == "inspect":
+            await service.GetDatasetInfo(rpc.GetDatasetInfoRequest(dataset_path="private"), context)
+        else:
+            await service.DeleteDataset(rpc.DeleteDatasetRequest(dataset_name="private"), context)
+    context.abort.assert_awaited_once_with(StatusCode.PERMISSION_DENIED, "Insufficient role")
+    inspect_dataset.assert_not_called()
+    delete.assert_not_called()
+
+
+@pytest.mark.parametrize("shape", [None, (24, 32, 3)], ids=["undecodable", "rgb"])
+async def test_dataset_rpc_metadata(
+    monkeypatch: pytest.MonkeyPatch, shape: tuple[int, ...] | None
+) -> None:
+    """Transfer every property and represent an absent image shape by an empty list."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    info = training.DatasetInfoResponse(
+        dataset_path="/datasets/a",
+        has_train_test_split=True,
+        num_classes=2,
+        class_names=["a", "b"],
+        total_images=7,
+        class_distribution={"a": 3, "b": 4},
+        sample_image_shape=shape,
+        recommended_complexity=ArchitectureComplexity.MEDIUM,
+        is_balanced=True,
+    )
+    inspect_dataset = AsyncMock(return_value=info)
+    monkeypatch.setattr(training, "get_dataset_info", inspect_dataset)
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    response = await service.GetDatasetInfo(
+        rpc.GetDatasetInfoRequest(dataset_path="a"), _context(signer.token(CREATOR_ROLE))
+    )
+    inspect_dataset.assert_awaited_once_with(training.DatasetInfoRequest(dataset_path="a"))
+    assert response == rpc.GetDatasetInfoResponse(
+        dataset_path="/datasets/a",
+        has_train_test_split=True,
+        num_classes=2,
+        class_names=["a", "b"],
+        total_images=7,
+        class_distribution={"a": 3, "b": 4},
+        sample_image_shape=shape or (),
+        recommended_complexity="medium",
+        is_balanced=True,
+    )
+
+
+async def test_dataset_rpc_delete(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Use the shared deletion guard and forward the exact confirmation."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    delete = AsyncMock(return_value=MessageResponse(message="deleted"))
+    monkeypatch.setattr(datasets, "delete_dataset", delete)
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    response = await service.DeleteDataset(
+        rpc.DeleteDatasetRequest(dataset_name="a"), _context(signer.token(CREATOR_ROLE))
+    )
+    delete.assert_awaited_once_with("a")
+    assert response.message == "deleted"

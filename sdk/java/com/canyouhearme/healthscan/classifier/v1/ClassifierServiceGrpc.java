@@ -232,6 +232,68 @@ public final class ClassifierServiceGrpc {
     return getListDatasetsMethod;
   }
 
+  private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest,
+      com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse> getGetDatasetInfoMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "GetDatasetInfo",
+      requestType = com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest.class,
+      responseType = com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest,
+      com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse> getGetDatasetInfoMethod() {
+    io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest, com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse> getGetDatasetInfoMethod;
+    if ((getGetDatasetInfoMethod = ClassifierServiceGrpc.getGetDatasetInfoMethod) == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        if ((getGetDatasetInfoMethod = ClassifierServiceGrpc.getGetDatasetInfoMethod) == null) {
+          ClassifierServiceGrpc.getGetDatasetInfoMethod = getGetDatasetInfoMethod =
+              io.grpc.MethodDescriptor.<com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest, com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "GetDatasetInfo"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new ClassifierServiceMethodDescriptorSupplier("GetDatasetInfo"))
+              .build();
+        }
+      }
+    }
+    return getGetDatasetInfoMethod;
+  }
+
+  private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest,
+      com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse> getDeleteDatasetMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "DeleteDataset",
+      requestType = com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest.class,
+      responseType = com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest,
+      com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse> getDeleteDatasetMethod() {
+    io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest, com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse> getDeleteDatasetMethod;
+    if ((getDeleteDatasetMethod = ClassifierServiceGrpc.getDeleteDatasetMethod) == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        if ((getDeleteDatasetMethod = ClassifierServiceGrpc.getDeleteDatasetMethod) == null) {
+          ClassifierServiceGrpc.getDeleteDatasetMethod = getDeleteDatasetMethod =
+              io.grpc.MethodDescriptor.<com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest, com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "DeleteDataset"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new ClassifierServiceMethodDescriptorSupplier("DeleteDataset"))
+              .build();
+        }
+      }
+    }
+    return getDeleteDatasetMethod;
+  }
+
   private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest,
       com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse> getListTrainingJobsMethod;
 
@@ -568,6 +630,23 @@ public final class ClassifierServiceGrpc {
     }
 
     /**
+     * <pre>
+     * Dataset inspection and deletion both require the creator role.
+     * </pre>
+     */
+    default void getDatasetInfo(com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getGetDatasetInfoMethod(), responseObserver);
+    }
+
+    /**
+     */
+    default void deleteDataset(com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getDeleteDatasetMethod(), responseObserver);
+    }
+
+    /**
      */
     default void listTrainingJobs(com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest request,
         io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse> responseObserver) {
@@ -710,6 +789,25 @@ public final class ClassifierServiceGrpc {
     }
 
     /**
+     * <pre>
+     * Dataset inspection and deletion both require the creator role.
+     * </pre>
+     */
+    public void getDatasetInfo(com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getGetDatasetInfoMethod(), getCallOptions()), request, responseObserver);
+    }
+
+    /**
+     */
+    public void deleteDataset(com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getDeleteDatasetMethod(), getCallOptions()), request, responseObserver);
+    }
+
+    /**
      */
     public void listTrainingJobs(com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest request,
         io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse> responseObserver) {
@@ -838,6 +936,23 @@ public final class ClassifierServiceGrpc {
     }
 
     /**
+     * <pre>
+     * Dataset inspection and deletion both require the creator role.
+     * </pre>
+     */
+    public com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse getDatasetInfo(com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest request) throws io.grpc.StatusException {
+      return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
+          getChannel(), getGetDatasetInfoMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse deleteDataset(com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest request) throws io.grpc.StatusException {
+      return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
+          getChannel(), getDeleteDatasetMethod(), getCallOptions(), request);
+    }
+
+    /**
      */
     public com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse listTrainingJobs(com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest request) throws io.grpc.StatusException {
       return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
@@ -960,6 +1075,23 @@ public final class ClassifierServiceGrpc {
     public com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse listDatasets(com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest request) {
       return io.grpc.stub.ClientCalls.blockingUnaryCall(
           getChannel(), getListDatasetsMethod(), getCallOptions(), request);
+    }
+
+    /**
+     * <pre>
+     * Dataset inspection and deletion both require the creator role.
+     * </pre>
+     */
+    public com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse getDatasetInfo(com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getGetDatasetInfoMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse deleteDataset(com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getDeleteDatasetMethod(), getCallOptions(), request);
     }
 
     /**
@@ -1093,6 +1225,25 @@ public final class ClassifierServiceGrpc {
     }
 
     /**
+     * <pre>
+     * Dataset inspection and deletion both require the creator role.
+     * </pre>
+     */
+    public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse> getDatasetInfo(
+        com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getGetDatasetInfoMethod(), getCallOptions()), request);
+    }
+
+    /**
+     */
+    public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse> deleteDataset(
+        com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getDeleteDatasetMethod(), getCallOptions()), request);
+    }
+
+    /**
      */
     public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsResponse> listTrainingJobs(
         com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest request) {
@@ -1140,13 +1291,15 @@ public final class ClassifierServiceGrpc {
   private static final int METHODID_ACTIVATE_MODEL = 4;
   private static final int METHODID_UNLOAD_MODEL = 5;
   private static final int METHODID_LIST_DATASETS = 6;
-  private static final int METHODID_LIST_TRAINING_JOBS = 7;
-  private static final int METHODID_PREDICT = 8;
-  private static final int METHODID_COMPARE_PREDICTIONS = 9;
-  private static final int METHODID_GET_DOWNLOAD_STATUS = 10;
-  private static final int METHODID_GET_TRAINING_STATUS = 11;
-  private static final int METHODID_WATCH_TRAINING = 12;
-  private static final int METHODID_WATCH_DOWNLOAD = 13;
+  private static final int METHODID_GET_DATASET_INFO = 7;
+  private static final int METHODID_DELETE_DATASET = 8;
+  private static final int METHODID_LIST_TRAINING_JOBS = 9;
+  private static final int METHODID_PREDICT = 10;
+  private static final int METHODID_COMPARE_PREDICTIONS = 11;
+  private static final int METHODID_GET_DOWNLOAD_STATUS = 12;
+  private static final int METHODID_GET_TRAINING_STATUS = 13;
+  private static final int METHODID_WATCH_TRAINING = 14;
+  private static final int METHODID_WATCH_DOWNLOAD = 15;
 
   private static final class MethodHandlers<Req, Resp> implements
       io.grpc.stub.ServerCalls.UnaryMethod<Req, Resp>,
@@ -1192,6 +1345,14 @@ public final class ClassifierServiceGrpc {
         case METHODID_LIST_DATASETS:
           serviceImpl.listDatasets((com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest) request,
               (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse>) responseObserver);
+          break;
+        case METHODID_GET_DATASET_INFO:
+          serviceImpl.getDatasetInfo((com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest) request,
+              (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse>) responseObserver);
+          break;
+        case METHODID_DELETE_DATASET:
+          serviceImpl.deleteDataset((com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest) request,
+              (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse>) responseObserver);
           break;
         case METHODID_LIST_TRAINING_JOBS:
           serviceImpl.listTrainingJobs((com.canyouhearme.healthscan.classifier.v1.ListTrainingJobsRequest) request,
@@ -1288,6 +1449,20 @@ public final class ClassifierServiceGrpc {
               com.canyouhearme.healthscan.classifier.v1.ListDatasetsRequest,
               com.canyouhearme.healthscan.classifier.v1.ListDatasetsResponse>(
                 service, METHODID_LIST_DATASETS)))
+        .addMethod(
+          getGetDatasetInfoMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoRequest,
+              com.canyouhearme.healthscan.classifier.v1.GetDatasetInfoResponse>(
+                service, METHODID_GET_DATASET_INFO)))
+        .addMethod(
+          getDeleteDatasetMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.canyouhearme.healthscan.classifier.v1.DeleteDatasetRequest,
+              com.canyouhearme.healthscan.classifier.v1.DeleteDatasetResponse>(
+                service, METHODID_DELETE_DATASET)))
         .addMethod(
           getListTrainingJobsMethod(),
           io.grpc.stub.ServerCalls.asyncUnaryCall(
@@ -1392,6 +1567,8 @@ public final class ClassifierServiceGrpc {
               .addMethod(getActivateModelMethod())
               .addMethod(getUnloadModelMethod())
               .addMethod(getListDatasetsMethod())
+              .addMethod(getGetDatasetInfoMethod())
+              .addMethod(getDeleteDatasetMethod())
               .addMethod(getListTrainingJobsMethod())
               .addMethod(getPredictMethod())
               .addMethod(getComparePredictionsMethod())

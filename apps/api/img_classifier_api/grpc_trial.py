@@ -24,7 +24,7 @@ from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapProp
 from img_classifier_api.auth import load_oidc_settings, require_creator, require_user
 from img_classifier_api.comparison import NO_MODELS, compare_models
 from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
-from img_classifier_api.routers import models, training
+from img_classifier_api.routers import datasets, models, training
 from img_classifier_api.routers.datasets import (
     DownloadStatusResponse,
     get_download_status,
@@ -135,6 +135,28 @@ def _cursor(request: ListRequest) -> str | None:
     return request.cursor if request.HasField("cursor") else None
 
 
+async def _dataset_info(path: str) -> messages.GetDatasetInfoResponse:
+    """Read the same class counts, optional shape and recommendation as HTTP."""
+    info = await training.get_dataset_info(training.DatasetInfoRequest(dataset_path=path))
+    return messages.GetDatasetInfoResponse(
+        dataset_path=info.dataset_path,
+        has_train_test_split=info.has_train_test_split,
+        num_classes=info.num_classes,
+        class_names=info.class_names,
+        total_images=info.total_images,
+        class_distribution=info.class_distribution,
+        sample_image_shape=info.sample_image_shape,
+        recommended_complexity=info.recommended_complexity.value,
+        is_balanced=info.is_balanced,
+    )
+
+
+async def _delete_dataset(name: str) -> messages.DeleteDatasetResponse:
+    """Apply the shared direct-child guard and return the HTTP confirmation."""
+    result = await datasets.delete_dataset(name)
+    return messages.DeleteDatasetResponse(message=result.message)
+
+
 def _download_snapshot(event: DownloadStatusResponse) -> messages.WatchDownloadResponse:
     """Use the identical representation for a download read and a streamed event."""
     return messages.WatchDownloadResponse(
@@ -238,6 +260,8 @@ class ClassifierService(services.ClassifierServiceServicer):
                     detail = "Invalid page limit or cursor"
                 if error.status_code == 400 and method == "ComparePredictions":
                     detail = NO_MODELS
+                if error.status_code == 400 and method in {"GetDatasetInfo", "DeleteDataset"}:
+                    detail = "Invalid dataset"
                 await context.abort(code, detail)
             except Exception as error:
                 code, detail = _INTERNAL
@@ -379,6 +403,22 @@ class ClassifierService(services.ClassifierServiceServicer):
                 total=page.total,
                 next_cursor=page.next_cursor,
             )
+
+    @override
+    async def GetDatasetInfo(
+        self, request: messages.GetDatasetInfoRequest, context: aio.ServicerContext
+    ) -> messages.GetDatasetInfoResponse:
+        """Require the same creator token as the HTTP inspection endpoint."""
+        async with self._call("GetDatasetInfo", context, creator=True):
+            return await _dataset_info(request.dataset_path)
+
+    @override
+    async def DeleteDataset(
+        self, request: messages.DeleteDatasetRequest, context: aio.ServicerContext
+    ) -> messages.DeleteDatasetResponse:
+        """Remove a named dataset after creator authorization."""
+        async with self._call("DeleteDataset", context, creator=True):
+            return await _delete_dataset(request.dataset_name)
 
     @override
     async def ListTrainingJobs(

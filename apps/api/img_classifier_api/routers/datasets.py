@@ -24,7 +24,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from img_classifier_api.dataset_paths import confine
+from img_classifier_api.dataset_paths import confine, deletion_target
 from img_classifier_api.dataset_paths import datasets_dir as _datasets_dir
 from img_classifier_api.idempotency import IDEMPOTENCY_RESPONSES, idempotency
 from img_classifier_api.job_events import JobEventHub, stream_job_events
@@ -408,7 +408,9 @@ async def stream_download_events(
 async def delete_dataset(dataset_name: str) -> MessageResponse:
     """Delete a local dataset directory."""
     datasets_dir = _datasets_dir()
-    dataset_path = _safe_dataset_path(datasets_dir, dataset_name)
+    dataset_path = deletion_target(datasets_dir, dataset_name)
+    if dataset_path is None:
+        raise HTTPException(400, "Invalid dataset name")
 
     if not dataset_path.exists():
         raise HTTPException(404, f"Dataset not found: {dataset_name}")

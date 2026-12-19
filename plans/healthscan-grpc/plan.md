@@ -170,10 +170,18 @@ with one missing model. It checked recovery across a Keycloak pause and 100
 comparisons on four clients with every prediction successful and p95 under two
 seconds. The shared helper and transport had 255 killed mutants.
 
-Five classifier calls remain at HealthScanAI 4772fd0, in implementation order.
+Remaining classifier calls from HealthScanAI 4772fd0 after comparison, in implementation order.
 
-- [ ] Inspect a dataset with the same path confinement and creator check as HTTP.
-- [ ] Delete a dataset with creator authorization and path checks.
+- [x] Inspect a dataset with the same path confinement and creator check as HTTP.
+- [x] Delete a dataset with creator authorization and path checks.
 - [ ] Start a URL download with the existing safety and idempotency checks.
 - [ ] Start training and replay duplicate requests without creating a second job.
 - [ ] Cancel training and observe the terminal state on the existing stream.
+
+## Dataset inspection and deletion
+
+- [x] Share creator-only dataset detection and deletion with HTTP.
+- [x] Restrict deletion to one directly named directory. Reject nested paths and symlink aliases.
+- [x] Test signed role denial, confinement and optional sample dimensions in isolation.
+- [x] Compare real HTTP and RPC results for synthetic classes in a private volume.
+- [x] Verify concurrent inspection, invalid input, issuer outage and mutation coverage.

@@ -30,3 +30,11 @@ def confine(root: Path, value: str) -> Path | None:
     if candidate == resolved_root or not candidate.is_relative_to(resolved_root):
         return None
     return candidate
+
+
+def deletion_target(root: Path, name: str) -> Path | None:
+    """Only a direct directory name may select a dataset for removal, never an alias."""
+    candidate = confine(root, name)
+    if candidate is None or candidate.parent != root.resolve() or candidate.name != name:
+        return None
+    return candidate

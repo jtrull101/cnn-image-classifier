@@ -4,10 +4,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from img_classifier_api.app import app
 from img_classifier_api.dataset_paths import datasets_dir as datasets_dir_path
+from img_classifier_api.routers.datasets import delete_dataset
 
 pytestmark = pytest.mark.unit
 
@@ -138,3 +140,28 @@ def test_the_default_datasets_directory(
         monkeypatch.setenv("IMG_CLASSIFIER_WORKING_DIR", configured)
 
     assert datasets_dir_path() == Path.home() / ".local/share/img_classifier/datasets"
+
+
+@pytest.mark.parametrize(
+    "name", ["alias", "cats", "mine/cats", "./mine", "mine/../mine", ".", "../private", "sneaky"]
+)
+async def test_delete_requires_a_direct_name(datasets_dir: Path, name: str) -> None:
+    """Refuse names that resolve to a different dataset or a class inside it."""
+    (datasets_dir / "alias").symlink_to(datasets_dir / "mine")
+    (datasets_dir / "cats").symlink_to(datasets_dir / "mine" / "cats")
+    with pytest.raises(HTTPException) as refused:
+        await delete_dataset(name)
+    assert refused.value.status_code == 400
+    assert refused.value.detail == "Invalid dataset name"
+    assert (datasets_dir / "mine" / "cats").is_dir()
+    assert (datasets_dir.parent / "private" / "salaries").is_dir()
+
+
+async def test_delete_direct_dataset(datasets_dir: Path) -> None:
+    """Deletion removes the selected dataset and preserves sibling directories."""
+    sibling = datasets_dir / "sibling"
+    sibling.mkdir()
+    result = await delete_dataset("mine")
+    assert result.message == "Dataset 'mine' deleted successfully"
+    assert not (datasets_dir / "mine").exists()
+    assert sibling.is_dir()
