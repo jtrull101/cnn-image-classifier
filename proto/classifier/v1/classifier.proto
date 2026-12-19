@@ -17,6 +17,7 @@ service ClassifierService {
   rpc ListDatasets(ListDatasetsRequest) returns (ListDatasetsResponse);
   rpc ListTrainingJobs(ListTrainingJobsRequest) returns (ListTrainingJobsResponse);
   rpc Predict(PredictRequest) returns (PredictResponse);
+  rpc ComparePredictions(ComparePredictionsRequest) returns (ComparePredictionsResponse);
   rpc GetDownloadStatus(GetDownloadStatusRequest) returns (GetDownloadStatusResponse);
   rpc GetTrainingStatus(GetTrainingStatusRequest) returns (GetTrainingStatusResponse);
   rpc WatchTraining(WatchTrainingRequest) returns (stream WatchTrainingResponse);
@@ -208,4 +209,17 @@ message UnloadModelRequest {
 
 message UnloadModelResponse {
   string message = 1;
+}
+
+message ComparePredictionsRequest {
+  bytes image = 1;
+  string image_name = 2;
+  // Empty selects all loaded models. Duplicate names produce one result.
+  repeated string model_names = 3;
+}
+
+message ComparePredictionsResponse {
+  string image_name = 1;
+  // A failed model returns class_name ERROR with zero confidence and no scores.
+  map<string, PredictResponse> predictions = 2;
 }

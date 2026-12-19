@@ -50,6 +50,7 @@ _MAX_REDIRECTS = 10
 _OK, _UNAUTHORIZED, _FORBIDDEN, _NOT_FOUND = 200, 401, 403, 404
 _RENEWAL_DEADLINE_SECONDS = 10
 _LOAD_REQUESTS, _LOAD_CLIENTS, _P95_BUDGET_SECONDS = 400, 20, 2.0
+_COMPARISON_REQUESTS, _COMPARISON_CLIENTS = 100, 4
 _PORTS_OVERRIDE = """
 services:
   api:
@@ -343,6 +344,7 @@ def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:
         assert client.get(url, headers=headers).status_code == _OK
         stub = ClassifierServiceStub(channel)
         metadata = (("authorization", headers["Authorization"]),)
+        comparison = rpc.ComparePredictionsRequest(image=_sample_image())
         stack.compose("pause", "keycloak")
         try:
             during = client.get(url, headers=headers)
@@ -350,9 +352,15 @@ def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:
                 rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
             )
             models = stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
+            scores = stub.ComparePredictions(comparison, metadata=metadata, timeout=_TIMEOUT)
             snapshot = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
         finally:
             stack.compose("unpause", "keycloak")
+        assert scores.predictions
+        assert all(score.class_name != "ERROR" for score in scores.predictions.values())
+        assert scores == stub.ComparePredictions(
+            comparison, metadata=_metadata(stack), timeout=_TIMEOUT
+        )
         assert found == stub.DiscoverModels(
             rpc.DiscoverModelsRequest(), metadata=_metadata(stack), timeout=_TIMEOUT
         )
@@ -432,8 +440,7 @@ def _metadata(stack: _Stack) -> tuple[tuple[str, str], ...]:
 def test_grpc_parity(stack: _Stack) -> None:
     """Both listeners must see the same model and return the same class scores."""
     metadata = _metadata(stack)
-    image = io.BytesIO()
-    Image.new("RGB", (64, 64), "navy").save(image, "JPEG")
+    image = _sample_image()
     with stack.client() as client, _channel(stack) as channel:
         stub = ClassifierServiceStub(channel)
         health = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
@@ -445,14 +452,12 @@ def test_grpc_parity(stack: _Stack) -> None:
                 stack.reach("https://localhost/api/v1/predict"),
                 params={"save_to_history": "false"},
                 headers=dict(metadata),
-                files={"file": ("sample.jpg", image.getvalue(), "image/jpeg")},
+                files={"file": ("sample.jpg", image, "image/jpeg")},
             )
             .raise_for_status()
             .json()
         )
-        actual = stub.Predict(
-            rpc.PredictRequest(image=image.getvalue()), metadata=metadata, timeout=_TIMEOUT
-        )
+        actual = stub.Predict(rpc.PredictRequest(image=image), metadata=metadata, timeout=_TIMEOUT)
         assert actual.model_name == expected["model_name"]
         assert actual.class_name == expected["class_name"]
         assert actual.confidence == pytest.approx(expected["confidence"])
@@ -820,3 +825,63 @@ def test_model_load_confines_paths(stack: _Stack, path: str, expected: grpc.Stat
         )
     assert caught.value.code() == expected
     assert path not in caught.value.details()
+
+
+def _sample_image() -> bytes:
+    """Encode a synthetic image for both transports."""
+    image = io.BytesIO()
+    Image.new("RGB", (64, 64), "navy").save(image, "JPEG")
+    return image.getvalue()
+
+
+@pytest.mark.parametrize("explicit", [False, True], ids=["all-loaded", "partial-failure"])
+def test_grpc_comparison_parity(stack: _Stack, explicit: bool) -> None:
+    """Match the reference filename and each successful or failed model score."""
+    metadata = _metadata(stack)
+    image = _sample_image()
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        current = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
+        names = [current.current_model, "unknown-model"] if explicit else []
+        expected = (
+            client.post(
+                stack.reach("https://localhost/api/v1/predict/compare"),
+                params={"model_names": names},
+                headers=dict(metadata),
+                files={"file": ("sample.jpg", image, "image/jpeg")},
+            )
+            .raise_for_status()
+            .json()
+        )
+        actual = stub.ComparePredictions(
+            rpc.ComparePredictionsRequest(image=image, image_name="sample.jpg", model_names=names),
+            metadata=metadata,
+            timeout=_TIMEOUT,
+        )
+        assert actual == ParseDict(expected, rpc.ComparePredictionsResponse())
+        assert current.current_model in actual.predictions
+        assert actual.predictions[current.current_model].class_name != "ERROR"
+        if explicit:
+            assert actual.predictions["unknown-model"].class_name == "ERROR"
+
+
+def test_grpc_comparison_load(stack: _Stack) -> None:
+    """Require successful multi-model inference under the trial's four-client workload."""
+    metadata = _metadata(stack)
+    request = rpc.ComparePredictionsRequest(image=_sample_image())
+    with _channel(stack) as channel, ThreadPoolExecutor(_COMPARISON_CLIENTS) as pool:
+        grpc.channel_ready_future(channel).result(timeout=_P95_BUDGET_SECONDS)
+        stub = ClassifierServiceStub(channel)
+
+        def measure(_: int) -> float:
+            """Time one comparison and require a real prediction for every model."""
+            start = time.monotonic()
+            scores = stub.ComparePredictions(request, metadata=metadata, timeout=_TIMEOUT)
+            assert scores.predictions
+            for result in scores.predictions.values():
+                assert result.class_name != "ERROR"
+                assert result.probabilities
+            return time.monotonic() - start
+
+        seconds = sorted(pool.map(measure, range(_COMPARISON_REQUESTS)))
+    assert seconds[int(len(seconds) * 0.95)] < _P95_BUDGET_SECONDS

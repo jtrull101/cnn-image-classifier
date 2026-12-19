@@ -294,6 +294,37 @@ public final class ClassifierServiceGrpc {
     return getPredictMethod;
   }
 
+  private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest,
+      com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse> getComparePredictionsMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "ComparePredictions",
+      requestType = com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest.class,
+      responseType = com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest,
+      com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse> getComparePredictionsMethod() {
+    io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest, com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse> getComparePredictionsMethod;
+    if ((getComparePredictionsMethod = ClassifierServiceGrpc.getComparePredictionsMethod) == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        if ((getComparePredictionsMethod = ClassifierServiceGrpc.getComparePredictionsMethod) == null) {
+          ClassifierServiceGrpc.getComparePredictionsMethod = getComparePredictionsMethod =
+              io.grpc.MethodDescriptor.<com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest, com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "ComparePredictions"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new ClassifierServiceMethodDescriptorSupplier("ComparePredictions"))
+              .build();
+        }
+      }
+    }
+    return getComparePredictionsMethod;
+  }
+
   private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusRequest,
       com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusResponse> getGetDownloadStatusMethod;
 
@@ -552,6 +583,13 @@ public final class ClassifierServiceGrpc {
 
     /**
      */
+    default void comparePredictions(com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getComparePredictionsMethod(), responseObserver);
+    }
+
+    /**
+     */
     default void getDownloadStatus(com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusRequest request,
         io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusResponse> responseObserver) {
       io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getGetDownloadStatusMethod(), responseObserver);
@@ -689,6 +727,14 @@ public final class ClassifierServiceGrpc {
 
     /**
      */
+    public void comparePredictions(com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getComparePredictionsMethod(), getCallOptions()), request, responseObserver);
+    }
+
+    /**
+     */
     public void getDownloadStatus(com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusRequest request,
         io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusResponse> responseObserver) {
       io.grpc.stub.ClientCalls.asyncUnaryCall(
@@ -807,6 +853,13 @@ public final class ClassifierServiceGrpc {
 
     /**
      */
+    public com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse comparePredictions(com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest request) throws io.grpc.StatusException {
+      return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
+          getChannel(), getComparePredictionsMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
     public com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusResponse getDownloadStatus(com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusRequest request) throws io.grpc.StatusException {
       return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
           getChannel(), getGetDownloadStatusMethod(), getCallOptions(), request);
@@ -921,6 +974,13 @@ public final class ClassifierServiceGrpc {
     public com.canyouhearme.healthscan.classifier.v1.PredictResponse predict(com.canyouhearme.healthscan.classifier.v1.PredictRequest request) {
       return io.grpc.stub.ClientCalls.blockingUnaryCall(
           getChannel(), getPredictMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse comparePredictions(com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getComparePredictionsMethod(), getCallOptions(), request);
     }
 
     /**
@@ -1050,6 +1110,14 @@ public final class ClassifierServiceGrpc {
 
     /**
      */
+    public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse> comparePredictions(
+        com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getComparePredictionsMethod(), getCallOptions()), request);
+    }
+
+    /**
+     */
     public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusResponse> getDownloadStatus(
         com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusRequest request) {
       return io.grpc.stub.ClientCalls.futureUnaryCall(
@@ -1074,10 +1142,11 @@ public final class ClassifierServiceGrpc {
   private static final int METHODID_LIST_DATASETS = 6;
   private static final int METHODID_LIST_TRAINING_JOBS = 7;
   private static final int METHODID_PREDICT = 8;
-  private static final int METHODID_GET_DOWNLOAD_STATUS = 9;
-  private static final int METHODID_GET_TRAINING_STATUS = 10;
-  private static final int METHODID_WATCH_TRAINING = 11;
-  private static final int METHODID_WATCH_DOWNLOAD = 12;
+  private static final int METHODID_COMPARE_PREDICTIONS = 9;
+  private static final int METHODID_GET_DOWNLOAD_STATUS = 10;
+  private static final int METHODID_GET_TRAINING_STATUS = 11;
+  private static final int METHODID_WATCH_TRAINING = 12;
+  private static final int METHODID_WATCH_DOWNLOAD = 13;
 
   private static final class MethodHandlers<Req, Resp> implements
       io.grpc.stub.ServerCalls.UnaryMethod<Req, Resp>,
@@ -1131,6 +1200,10 @@ public final class ClassifierServiceGrpc {
         case METHODID_PREDICT:
           serviceImpl.predict((com.canyouhearme.healthscan.classifier.v1.PredictRequest) request,
               (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.PredictResponse>) responseObserver);
+          break;
+        case METHODID_COMPARE_PREDICTIONS:
+          serviceImpl.comparePredictions((com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest) request,
+              (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse>) responseObserver);
           break;
         case METHODID_GET_DOWNLOAD_STATUS:
           serviceImpl.getDownloadStatus((com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusRequest) request,
@@ -1230,6 +1303,13 @@ public final class ClassifierServiceGrpc {
               com.canyouhearme.healthscan.classifier.v1.PredictResponse>(
                 service, METHODID_PREDICT)))
         .addMethod(
+          getComparePredictionsMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.canyouhearme.healthscan.classifier.v1.ComparePredictionsRequest,
+              com.canyouhearme.healthscan.classifier.v1.ComparePredictionsResponse>(
+                service, METHODID_COMPARE_PREDICTIONS)))
+        .addMethod(
           getGetDownloadStatusMethod(),
           io.grpc.stub.ServerCalls.asyncUnaryCall(
             new MethodHandlers<
@@ -1314,6 +1394,7 @@ public final class ClassifierServiceGrpc {
               .addMethod(getListDatasetsMethod())
               .addMethod(getListTrainingJobsMethod())
               .addMethod(getPredictMethod())
+              .addMethod(getComparePredictionsMethod())
               .addMethod(getGetDownloadStatusMethod())
               .addMethod(getGetTrainingStatusMethod())
               .addMethod(getWatchTrainingMethod())

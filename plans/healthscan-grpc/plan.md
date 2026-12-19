@@ -153,3 +153,27 @@ upload limit, event queue and OpenTelemetry providers.
       All 36 stack cases passed locally with a 22.5 ms maximum for health.
       Run 50540203001 showed only requests 0–19 stalled. Require channel readiness
       within two seconds before 400 calls on 20 clients with the same strict p95 limit.
+
+## Prediction comparison
+
+- [x] Add ComparePredictions using the shared model selection and partial failure rules.
+- [x] Verify generated bindings, signed user calls and HTTP parity with synthetic images.
+- [x] Check malformed inputs, oversized messages, issuer outage, concurrent load and mutations.
+
+HealthScanAI 4772fd0 passes a file and a list of model names. An empty selection
+uses the registry snapshot. Preserve the filename and each model's result, including
+ERROR for failed models. Never save comparison history. Keep selection metadata
+within the existing RPC envelope to bound work on small images.
+
+The local container suite compared all loaded models and an explicit selection
+with one missing model. It checked recovery across a Keycloak pause and 100
+comparisons on four clients with every prediction successful and p95 under two
+seconds. The shared helper and transport had 255 killed mutants.
+
+Five classifier calls remain at HealthScanAI 4772fd0, in implementation order.
+
+- [ ] Inspect a dataset with the same path confinement and creator check as HTTP.
+- [ ] Delete a dataset with creator authorization and path checks.
+- [ ] Start a URL download with the existing safety and idempotency checks.
+- [ ] Start training and replay duplicate requests without creating a second job.
+- [ ] Cancel training and observe the terminal state on the existing stream.

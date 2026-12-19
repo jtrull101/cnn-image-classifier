@@ -24,6 +24,7 @@ from oidc_tokens import CREATOR_ROLE, USER_ROLE, Signer
 from opentelemetry.trace import SpanKind, get_current_span
 
 from img_classifier_api import grpc_trial
+from img_classifier_api.comparison import compare_models
 from img_classifier_api.compute_device import DeviceKind
 from img_classifier_api.grpc_trial import ClassifierService, bearer_token, grpc_address
 from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, encode_cursor
@@ -766,3 +767,107 @@ async def test_model_alias_must_fit_cursor(monkeypatch: pytest.MonkeyPatch, alia
         )
     context.abort.assert_awaited_once_with(StatusCode.INVALID_ARGUMENT, "Model name too long")
     manager.load_model.assert_not_called()
+
+
+@pytest.mark.parametrize("names", [(), ("a", "bad", "a")], ids=["registry", "explicit-dedup"])
+async def test_compare_predictions(
+    monkeypatch: pytest.MonkeyPatch, names: tuple[str, ...], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A failed model leaves successful scores intact and duplicate names run once."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    app.state.model_manager = Mock(models={"a": Mock(), "bad": Mock()} if not names else {})
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    result = PredictionResponse(
+        class_name="b", confidence=0.75, probabilities={"a": 0.25, "b": 0.75}, model_name="a"
+    )
+    predict = AsyncMock(side_effect=[(result, b"image", None), ValueError("private")])
+    monkeypatch.setattr(grpc_trial, "predict_bytes", predict)
+    request = rpc.ComparePredictionsRequest(
+        image=b"image", image_name="scan.jpg", model_names=names
+    )
+    response = await service.ComparePredictions(request, _context(signer.token(USER_ROLE)))
+    (record,) = (r for r in caplog.records if r.name == "img_classifier_api.comparison")
+    assert record.getMessage() == "Inference failed during model comparison"
+    assert record.exc_info is not None
+    kind, error, trace = record.exc_info
+    assert kind is RuntimeError
+    assert str(error) == "Prediction failed"
+    assert trace is not None
+    assert "private" not in caplog.text
+    assert predict.await_args_list == [call(app, b"image", "a"), call(app, b"image", "bad")]
+    assert response == rpc.ComparePredictionsResponse(
+        image_name="scan.jpg",
+        predictions={
+            "a": PredictResponse(
+                class_name="b",
+                confidence=0.75,
+                probabilities={"a": 0.25, "b": 0.75},
+                model_name="a",
+            ),
+            "bad": PredictResponse(class_name="ERROR", model_name="bad"),
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    ("image", "filename", "code", "detail"),
+    [
+        pytest.param(
+            b"a",
+            "",
+            StatusCode.INVALID_ARGUMENT,
+            "No models available for comparison",
+            id="empty-registry",
+        ),
+        pytest.param(
+            b"a",
+            "n" * 4091,
+            StatusCode.INVALID_ARGUMENT,
+            "No models available for comparison",
+            id="exact-envelope",
+        ),
+        pytest.param(b"ab", "", StatusCode.RESOURCE_EXHAUSTED, "Upload limit exceeded", id="image"),
+        pytest.param(
+            b"a", "n" * 4092, StatusCode.RESOURCE_EXHAUSTED, "Upload limit exceeded", id="envelope"
+        ),
+    ],
+)
+async def test_compare_rejects_before_inference(
+    monkeypatch: pytest.MonkeyPatch, image: bytes, filename: str, code: StatusCode, detail: str
+) -> None:
+    """Bound both the encoded image and the remaining request metadata."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    monkeypatch.setenv("IMG_CLASSIFIER_MAX_UPLOAD_BYTES", "1")
+    app = FastAPI()
+    app.state.model_manager = Mock(models={})
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    context = _context(signer.token(USER_ROLE))
+    with pytest.raises(aio.AbortError):
+        await service.ComparePredictions(
+            rpc.ComparePredictionsRequest(image=image, image_name=filename), context
+        )
+    context.abort.assert_awaited_once_with(code, detail)
+
+
+async def test_empty_comparison_detail() -> None:
+    """The shared HTTP error must explain why selection failed."""
+    app = FastAPI()
+    app.state.model_manager = Mock(models={})
+    with pytest.raises(HTTPException) as caught:
+        await compare_models(app, "scan.jpg", None, AsyncMock())
+    assert caught.value.status_code == 400
+    assert caught.value.detail == "No models available for comparison"
+
+
+async def test_comparison_requires_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reject forged credentials before accessing the model registry."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    context = _context("invalid")
+    with pytest.raises(aio.AbortError):
+        await service.ComparePredictions(rpc.ComparePredictionsRequest(), context)
+    context.abort.assert_awaited_once_with(StatusCode.UNAUTHENTICATED, "Invalid credentials")

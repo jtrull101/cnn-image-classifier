@@ -14,6 +14,12 @@ from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Query, Req
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from img_classifier_api.comparison import (
+    DEFAULT_FILENAME,
+    PREDICTION_FAILED,
+    ComparePredictionResponse,
+    compare_models,
+)
 from img_classifier_api.crud.predictions import create_prediction
 from img_classifier_api.database import get_db
 from img_classifier_api.schemas import PredictionResponse
@@ -23,15 +29,6 @@ logger = logging.getLogger(__name__)
 
 _THUMBNAIL_SIZE = (100, 100)
 _MAX_BATCH_FILES = 100
-_DEFAULT_FILENAME = "unknown.jpg"
-_PREDICTION_FAILED = "Prediction failed"
-
-
-class ComparePredictionResponse(BaseModel):
-    """Response for multi-model comparison."""
-
-    image_name: str
-    predictions: dict[str, PredictionResponse]
 
 
 class BatchPredictionResult(BaseModel):
@@ -175,8 +172,8 @@ async def predict_image(
     except HTTPException:
         raise
     except Exception as e:
-        logger.exception(_PREDICTION_FAILED)
-        raise HTTPException(500, _PREDICTION_FAILED) from e
+        logger.exception(PREDICTION_FAILED)
+        raise HTTPException(500, PREDICTION_FAILED) from e
 
     if save_to_history:
         info = request.app.state.model_manager.get_info(model_name)
@@ -187,7 +184,7 @@ async def predict_image(
         create_prediction(
             db,
             {
-                "image_name": file.filename or _DEFAULT_FILENAME,
+                "image_name": file.filename or DEFAULT_FILENAME,
                 "image_hash": image_hash,
                 "model_name": info.name,
                 "predicted_class": result.class_name,
@@ -249,7 +246,7 @@ async def batch_predict(
                 create_prediction(
                     db,
                     {
-                        "image_name": file.filename or _DEFAULT_FILENAME,
+                        "image_name": file.filename or DEFAULT_FILENAME,
                         "image_hash": image_hash,
                         "model_name": info.name,
                         "predicted_class": result.class_name,
@@ -274,7 +271,7 @@ async def batch_predict(
             errors.append(BatchPredictionError(filename=file.filename, error=refusal.detail))
         except Exception as e:
             logger.warning("Batch item %r failed: %s", file.filename, e, exc_info=True)
-            errors.append(BatchPredictionError(filename=file.filename, error=_PREDICTION_FAILED))
+            errors.append(BatchPredictionError(filename=file.filename, error=PREDICTION_FAILED))
 
     if ws_manager:
         await ws_manager.send_batch_progress(
@@ -307,31 +304,10 @@ async def compare_predictions(
     Returns:
         ComparePredictionResponse: Predictions from each model
     """
-    model_manager = request.app.state.model_manager
 
-    if model_names is None:
-        model_names = list(model_manager.models.keys())
+    async def classify(name: str) -> tuple[PredictionResponse, bytes, np.ndarray]:
+        """Rewind the multipart upload for each selected model."""
+        await file.seek(0)
+        return await _run_prediction(request, file, name)
 
-    if not model_names:
-        raise HTTPException(400, "No models available for comparison")
-
-    predictions: dict[str, PredictionResponse] = {}
-
-    for model_name in model_names:
-        try:
-            await file.seek(0)
-            result, _, _ = await _run_prediction(request, file, model_name)
-            predictions[model_name] = result
-        except Exception:
-            logger.exception("Inference failed for model '%s' during comparison", model_name)
-            predictions[model_name] = PredictionResponse(
-                class_name="ERROR",
-                confidence=0.0,
-                probabilities={},
-                model_name=model_name,
-            )
-
-    return ComparePredictionResponse(
-        image_name=file.filename or _DEFAULT_FILENAME,
-        predictions=predictions,
-    )
+    return await compare_models(request.app, file.filename, model_names, classify)

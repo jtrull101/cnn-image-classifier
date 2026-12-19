@@ -6,6 +6,7 @@ import os
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from contextlib import aclosing, asynccontextmanager
+from functools import partial
 from pathlib import Path
 from time import monotonic
 from typing import override
@@ -21,6 +22,7 @@ from opentelemetry.trace import StatusCode as SpanStatus
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
 from img_classifier_api.auth import load_oidc_settings, require_creator, require_user
+from img_classifier_api.comparison import NO_MODELS, compare_models
 from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from img_classifier_api.routers import models, training
 from img_classifier_api.routers.datasets import (
@@ -30,7 +32,7 @@ from img_classifier_api.routers.datasets import (
     stream_download_events,
 )
 from img_classifier_api.routers.predictions import predict_bytes
-from img_classifier_api.schemas import HealthCheckResponse
+from img_classifier_api.schemas import HealthCheckResponse, PredictionResponse
 from img_classifier_api.telemetry import Telemetry
 from img_classifier_api.upload_limit import max_upload_bytes
 
@@ -87,6 +89,36 @@ async def _authenticate(context: aio.ServicerContext, *, creator: bool) -> None:
 type ListRequest = (
     messages.ListModelsRequest | messages.ListDatasetsRequest | messages.ListTrainingJobsRequest
 )
+
+
+def _prediction(result: PredictionResponse) -> messages.PredictResponse:
+    """Preserve the classifier scores for both prediction methods."""
+    return messages.PredictResponse(
+        class_name=result.class_name,
+        confidence=result.confidence,
+        model_name=result.model_name,
+        probabilities=result.probabilities,
+    )
+
+
+async def _compare_predictions(
+    app: FastAPI, request: messages.ComparePredictionsRequest
+) -> messages.ComparePredictionsResponse:
+    """Bound the request and map each unique model to its wire result."""
+    image = request.image
+    if (
+        len(image) > max_upload_bytes(os.environ)
+        or request.ByteSize() - len(image) > _ENVELOPE_BYTES
+    ):
+        raise HTTPException(413)
+    names = tuple(dict.fromkeys(request.model_names)) or None
+    result = await compare_models(
+        app, request.image_name, names, partial(predict_bytes, app, image)
+    )
+    return messages.ComparePredictionsResponse(
+        image_name=result.image_name,
+        predictions={name: _prediction(value) for name, value in result.predictions.items()},
+    )
 
 
 def _page_limit(request: ListRequest, default: int) -> int:
@@ -204,6 +236,8 @@ class ClassifierService(services.ClassifierServiceServicer):
                 code, detail = _FAILURES.get(error.status_code, _INTERNAL)
                 if error.status_code == 400 and method.startswith("List"):
                     detail = "Invalid page limit or cursor"
+                if error.status_code == 400 and method == "ComparePredictions":
+                    detail = NO_MODELS
                 await context.abort(code, detail)
             except Exception as error:
                 code, detail = _INTERNAL
@@ -245,12 +279,15 @@ class ClassifierService(services.ClassifierServiceServicer):
         async with self._call("Predict", context):
             name = request.model_name if request.HasField("model_name") else None
             result, _, _ = await predict_bytes(self.app, request.image, name)
-            return messages.PredictResponse(
-                class_name=result.class_name,
-                confidence=result.confidence,
-                model_name=result.model_name,
-                probabilities=result.probabilities,
-            )
+            return _prediction(result)
+
+    @override
+    async def ComparePredictions(
+        self, request: messages.ComparePredictionsRequest, context: aio.ServicerContext
+    ) -> messages.ComparePredictionsResponse:
+        """Compare one upload without recording history or repeating duplicate models."""
+        async with self._call("ComparePredictions", context):
+            return await _compare_predictions(self.app, request)
 
     @override
     async def DiscoverModels(

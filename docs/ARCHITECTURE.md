@@ -297,6 +297,13 @@ lookups by name must follow pages until the name is found or the list ends.
 transports use the same directory checks and active model. Unloading a model
 removes its registry entry and leaves its file on disk.
 
+`ComparePredictions` accepts image bytes, a filename and model names. Omit the names
+to compare all loaded models. The response maps each name to its scores. A model
+that fails returns `ERROR`, zero confidence and no probabilities. An empty registry
+with no names returns `INVALID_ARGUMENT`. The image upload limit applies, with up
+to 4,096 additional bytes for the remaining protobuf fields and framing. Both
+`Predict` and `ComparePredictions` leave prediction history unchanged.
+
 The default deployment remains HTTP only. To enable the trial on an internal Compose
 network, add `docker-compose.grpc.yml` to the existing Compose files. Set
 `IMG_CLASSIFIER_GRPC_TLS_DIR` to a private host directory outside the checkout.
