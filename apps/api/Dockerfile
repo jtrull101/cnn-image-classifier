@@ -19,6 +19,7 @@ WORKDIR /app
 # Third-party dependencies need only the project manifests, so this layer survives source changes.
 COPY pyproject.toml uv.lock ./
 COPY apps/api/pyproject.toml apps/api/
+COPY sdk/python/pyproject.toml sdk/python/
 COPY packages/cli/pyproject.toml packages/cli/
 COPY packages/config/pyproject.toml packages/config/
 COPY packages/data/pyproject.toml packages/data/
@@ -28,6 +29,7 @@ COPY packages/utils/pyproject.toml packages/utils/
 RUN uv sync --locked --no-dev --no-install-workspace --no-cache
 
 COPY packages/ packages/
+COPY sdk/python/classifier sdk/python/classifier
 COPY apps/api/ apps/api/
 RUN uv sync --locked --no-dev --no-cache
 
@@ -99,6 +101,7 @@ COPY --from=libs /usr/local/bin/python3.13 /usr/local/bin/python
 # The virtual environment's own interpreter is not used: its packages go straight on the path.
 COPY --from=builder /app/.venv/lib/python3.13/site-packages /app/site-packages
 COPY --from=builder /app/packages /app/packages
+COPY --from=builder /app/sdk/python/classifier /app/site-packages/classifier
 COPY --from=builder /app/apps/api /app/apps/api
 
 # Only these directories belong to the app user (UID 10001); named volumes copy that ownership on

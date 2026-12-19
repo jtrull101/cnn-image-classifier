@@ -54,7 +54,7 @@ repeat the inventory before cutover. Cover every new call added during the trial
 
 ## Acceptance tests
 
-All implementation coverage is planned. A passing trial requires both repositories.
+A passing trial requires both repositories. See the first transport slice below for verified coverage.
 
 | Category | Scenario |
 |---|---|
@@ -94,3 +94,31 @@ nearest rank. All 300 calls returned 200.
 Predictions cycled through eight 224×224 RGB JPEGs from the integration suite's
 `_make_test_jpeg` with seeds 42 through 49. Confidence was in range and probabilities
 summed to one within 0.001. These preliminary numbers cover three of the 19 operations.
+
+## First transport slice
+
+- [x] Pin the compiler, lint and compatibility tools. Generate Python and Java clients
+  for detailed health, prediction without history and the download event stream.
+- [x] Start a separate opt-in mTLS listener inside the API lifespan. Require a
+  service bearer token and deadline. Reuse the loaded models and download event hub.
+- [x] Test with a generated client on loopback, including missing identity, corrupt
+  images, concurrent calls, terminal events, cancellation and shutdown.
+- [ ] Verify generated files, the existing HTTP contract and the full test suite.
+
+The listener stays off until explicitly configured. A partial trial cannot switch
+HealthScanAI over. Keep that change pending until all 19 operations are supported.
+
+The first slice implements 3 of 19 operations. [Paired measurements](paired-trial.md)
+cover 1,600 successful Java requests across four stacks. The generated Python
+client checked parity with HTTP on the real container. Local unit tests verified
+the stream snapshot, terminal event and cancellation cleanup. Both generated
+clients verified NOT_FOUND on the wire. A live successful download through
+HealthScanAI is still pending. HealthScanAI itself remains on HTTP and SSE.
+
+The schema and generated clients live in `proto/classifier/v1`, `sdk/python`
+and `sdk/java`. The Linux amd64 generation toolchain pins the Python compiler
+and Buf in the uv lock and verifies Maven Central executables by SHA-256.
+The classifier reuses the gRPC runtime and Protobuf versions already locked for
+TensorFlow. A deliberate temporary deletion of Predict failed the Buf compatibility
+check. The new listener shares the API lifespan, Keycloak policy, model manager,
+upload limit, event queue and OpenTelemetry providers.

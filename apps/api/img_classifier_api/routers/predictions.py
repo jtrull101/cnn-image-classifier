@@ -10,7 +10,7 @@ from typing import Annotated
 
 import cv2
 import numpy as np
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -79,8 +79,6 @@ async def _run_prediction(
     Raises:
         HTTPException on validation or inference errors.
     """
-    model_manager = request.app.state.model_manager
-
     # Validate MIME type (client-supplied, so only a first-pass check)
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(400, "File must be an image")
@@ -88,6 +86,17 @@ async def _run_prediction(
     # Read with size guard (before model lookup so 413 is always reachable)
     max_size = max_upload_bytes(os.environ)
     contents = await file.read(max_size + 1)
+    return await predict_bytes(request.app, contents, model_name)
+
+
+async def predict_bytes(
+    app: FastAPI, contents: bytes, model_name: str | None
+) -> tuple[PredictionResponse, bytes, np.ndarray]:
+    """Validate and classify an encoded image against the process's loaded models."""
+    model_manager = app.state.model_manager
+    max_size = max_upload_bytes(os.environ)
+    if not contents:
+        raise HTTPException(400, "Empty image")
     if len(contents) > max_size:
         raise HTTPException(
             413,

@@ -277,8 +277,12 @@
     "title": "Trial gRPC for every HealthScanAI call to the classifier",
     "status": "in_progress",
     "plan": "plans/healthscan-grpc/plan.md",
-    "tests": [],
-    "notes": "Java HTTP baseline measured for 3 of 19 operations. gRPC implementation and parity with HTTP blocked remain pending."
+    "tests": [
+      "make grpc-check",
+      "apps/api/tests/unit/test_grpc_trial.py",
+      "tests/integration/test_keycloak_stack.py"
+    ],
+    "notes": "Opt-in mTLS health, prediction and download events. Java interoperability measured. The other 16 operations and HealthScanAI cutover remain pending."
   },
   {
     "id": "hide-internal-errors",

@@ -14,7 +14,8 @@ import re
 import shutil
 import uuid
 import zipfile
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -380,7 +381,7 @@ def _require_download_job(job_id: str) -> str:
 )
 async def stream_download_events(
     job_id: str = Depends(_require_download_job),
-) -> AsyncIterator[DownloadStatusResponse]:
+) -> AsyncGenerator[DownloadStatusResponse]:
     """
     Stream a dataset download job's status as Server-Sent Events.
 
@@ -395,8 +396,12 @@ async def stream_download_events(
     def is_terminal(event: DownloadStatusResponse) -> bool:
         return event.status in _TERMINAL_STATUSES
 
-    async for event in stream_job_events(download_events, job_id, snapshot, is_terminal):
-        yield event
+    # Release the subscription immediately when either transport closes the outer stream.
+    async with aclosing(
+        stream_job_events(download_events, job_id, snapshot, is_terminal)
+    ) as events:
+        async for event in events:
+            yield event
 
 
 @router.delete("/datasets/{dataset_name}", response_model=MessageResponse)

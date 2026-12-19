@@ -1,0 +1,219 @@
+"""Opt-in HealthScanAI transport sharing the HTTP application's models and jobs."""
+
+import asyncio
+import os
+import re
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
+from contextlib import aclosing, asynccontextmanager
+from pathlib import Path
+from time import monotonic
+from typing import override
+
+import grpc
+from classifier.v1 import classifier_pb2 as messages
+from classifier.v1 import classifier_pb2_grpc as services
+from fastapi import FastAPI, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
+from grpc import StatusCode, aio
+from opentelemetry.trace import SpanKind
+from opentelemetry.trace import StatusCode as SpanStatus
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+
+from img_classifier_api.auth import load_oidc_settings, require_user
+from img_classifier_api.routers.datasets import stream_download_events
+from img_classifier_api.routers.predictions import predict_bytes
+from img_classifier_api.schemas import HealthCheckResponse
+from img_classifier_api.telemetry import Telemetry
+from img_classifier_api.upload_limit import max_upload_bytes
+
+_BEARER = re.compile(r"bearer (\S+)", re.IGNORECASE)
+_ADDRESS = "IMG_CLASSIFIER_GRPC_ADDRESS"
+_TLS_DIR = "IMG_CLASSIFIER_GRPC_TLS_DIR"
+_ENVELOPE_BYTES = 4096
+_DRAIN_SECONDS = 5
+_SERVICE = "classifier.v1.ClassifierService"
+_FAILURES = {
+    400: (StatusCode.INVALID_ARGUMENT, "Invalid image"),
+    401: (StatusCode.UNAUTHENTICATED, "Invalid credentials"),
+    403: (StatusCode.PERMISSION_DENIED, "Insufficient role"),
+    404: (StatusCode.NOT_FOUND, "Resource not found"),
+    413: (StatusCode.RESOURCE_EXHAUSTED, "Upload limit exceeded"),
+    503: (StatusCode.UNAVAILABLE, "Identity provider unavailable"),
+}
+_INTERNAL = (StatusCode.INTERNAL, "Classifier request failed")
+type Health = Callable[[], Awaitable[HealthCheckResponse]]
+
+
+def grpc_address(env: Mapping[str, str]) -> str | None:
+    """Keep the trial disabled by default and reject the HTTP development bypass."""
+    address = env.get(_ADDRESS, "").strip()
+    if not address:
+        return None
+    if load_oidc_settings(env) is None:
+        raise ValueError("gRPC requires OIDC authentication")
+    return address
+
+
+def bearer_token(metadata: Iterable[tuple[str, str | bytes]]) -> str | None:
+    """Reject duplicate, missing, binary or malformed authorization values."""
+    values = tuple(value for key, value in metadata if key == "authorization")
+    if len(values) != 1 or not isinstance(values[0], str):
+        return None
+    match = _BEARER.fullmatch(values[0])
+    return match.group(1) if match else None
+
+
+async def _authenticate(context: aio.ServicerContext) -> None:
+    """Require bounded calls and apply the same Keycloak role policy as HTTP reads."""
+    if context.time_remaining() is None:
+        await context.abort(StatusCode.INVALID_ARGUMENT, "Deadline required")
+    token = bearer_token(context.invocation_metadata() or ())
+    if token is None:
+        await context.abort(StatusCode.UNAUTHENTICATED, "Bearer token required")
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+    await asyncio.to_thread(require_user, credentials)
+
+
+class ClassifierService(services.ClassifierServiceServicer):
+    """Serve the read-only trial methods without a second model or HTTP client."""
+
+    def __init__(self, app: FastAPI, health: Health, telemetry: Telemetry) -> None:
+        """Use the same state and telemetry providers as the API."""
+        self.app = app
+        self.health = health
+        self.tracer = telemetry.tracer_provider.get_tracer(_SERVICE)
+        meter = telemetry.meter_provider.get_meter(_SERVICE)
+        self.active = meter.create_up_down_counter("classifier.grpc.active")
+        self.duration = meter.create_histogram("rpc.server.call.duration", unit="s")
+
+    @asynccontextmanager
+    async def _call(self, method: str, context: aio.ServicerContext) -> AsyncIterator[None]:
+        """Trace the whole RPC and return bounded errors without exposing request data."""
+        carrier = {
+            key: value
+            for key, value in context.invocation_metadata() or ()
+            if key == "traceparent" and isinstance(value, str)
+        }
+        parent = TraceContextTextMapPropagator().extract(carrier)
+        labels = {"rpc.system": "grpc", "rpc.method": method, "rpc.service": _SERVICE}
+        started = monotonic()
+        self.active.add(1, labels)
+        with self.tracer.start_as_current_span(
+            f"{_SERVICE}/{method}",
+            context=parent,
+            kind=SpanKind.SERVER,
+            attributes=labels,
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
+            code = StatusCode.OK
+            try:
+                await _authenticate(context)
+                yield
+            except aio.AbortError:
+                code = context.code() or StatusCode.UNKNOWN
+                raise
+            except asyncio.CancelledError:
+                code = StatusCode.CANCELLED
+                raise
+            except HTTPException as error:
+                code, detail = _FAILURES.get(error.status_code, _INTERNAL)
+                await context.abort(code, detail)
+            except Exception as error:
+                code, detail = _INTERNAL
+                context.set_code(code)
+                context.set_details(detail)
+                raise RuntimeError(detail) from error
+            finally:
+                span.set_attribute("rpc.grpc.status_code", code.value[0])
+                if code != StatusCode.OK:
+                    span.set_status(SpanStatus.ERROR)
+                self.active.add(-1, labels)
+                self.duration.record(monotonic() - started, {**labels, "rpc.status": code.name})
+
+    @override
+    async def GetHealth(
+        self, request: messages.GetHealthRequest, context: aio.ServicerContext
+    ) -> messages.GetHealthResponse:
+        """Return the live runtime and model snapshot."""
+        async with self._call("GetHealth", context):
+            health = await self.health()
+            return messages.GetHealthResponse(
+                status=health.status,
+                models_loaded=health.models_loaded,
+                current_model=health.current_model,
+                websocket_connections=health.websocket_connections,
+                compute_device=health.compute_device.value,
+                gpu_count=health.gpu_count,
+            )
+
+    @override
+    async def Predict(
+        self, request: messages.PredictRequest, context: aio.ServicerContext
+    ) -> messages.PredictResponse:
+        """Return one classification without writing prediction history."""
+        async with self._call("Predict", context):
+            name = request.model_name if request.HasField("model_name") else None
+            result, _, _ = await predict_bytes(self.app, request.image, name)
+            return messages.PredictResponse(
+                class_name=result.class_name,
+                confidence=result.confidence,
+                model_name=result.model_name,
+                probabilities=result.probabilities,
+            )
+
+    @override
+    async def WatchDownload(
+        self, request: messages.WatchDownloadRequest, context: aio.ServicerContext
+    ) -> AsyncIterator[messages.WatchDownloadResponse]:
+        """Stream the current snapshot and changes until termination or cancellation."""
+        async with self._call("WatchDownload", context):
+            seen = False
+            async with aclosing(stream_download_events(request.job_id)) as events:
+                async for event in events:
+                    seen = True
+                    yield messages.WatchDownloadResponse(
+                        job_id=event.job_id,
+                        status=event.status.value,
+                        message=event.message,
+                        dataset_name=event.dataset_name,
+                        dataset_path=event.dataset_path,
+                        error=event.error,
+                        created_at=event.created_at.isoformat(),
+                        completed_at=event.completed_at.isoformat() if event.completed_at else None,
+                    )
+            if not seen:
+                await context.abort(StatusCode.NOT_FOUND, "Download not found")
+
+
+@asynccontextmanager
+async def grpc_listener(
+    app: FastAPI, health: Health, telemetry: Telemetry
+) -> AsyncIterator[int | None]:
+    """Bind only a mutually authenticated TLS port, and drain it before shutdown."""
+    address = grpc_address(os.environ)
+    if address is None:
+        yield None
+        return
+    directory = os.environ.get(_TLS_DIR, "").strip()
+    if not directory:
+        raise ValueError(f"{_TLS_DIR} is required for gRPC")
+    tls = Path(directory)
+    credentials = grpc.ssl_server_credentials(
+        [((tls / "server.key").read_bytes(), (tls / "server.crt").read_bytes())],
+        root_certificates=(tls / "client-ca.crt").read_bytes(),
+        require_client_auth=True,
+    )
+    limit = max_upload_bytes(os.environ) + _ENVELOPE_BYTES
+    server = aio.server(
+        options=(("grpc.max_receive_message_length", limit), ("grpc.so_reuseport", 0))
+    )
+    services.add_ClassifierServiceServicer_to_server(
+        ClassifierService(app, health, telemetry), server
+    )
+    port = server.add_secure_port(address, credentials)
+    await server.start()
+    try:
+        yield port
+    finally:
+        await server.stop(_DRAIN_SECONDS)

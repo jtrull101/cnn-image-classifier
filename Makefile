@@ -328,3 +328,10 @@ db-reset: ## Delete and recreate the database
 	@echo "Database deleted. Running migrations..."
 	cd apps/api && uv run alembic upgrade head
 	@echo "Database reset complete!"
+
+.PHONY: grpc grpc-check
+grpc: ## Regenerate Python and Java classifier bindings on Linux amd64
+	uv run --isolated --locked --only-group grpc --python 3.13.18 bash scripts/grpc-contract.sh generate
+
+grpc-check: ## Lint the schema and check compatibility and generated bindings
+	uv run --isolated --locked --only-group grpc --python 3.13.18 bash scripts/grpc-contract.sh check
