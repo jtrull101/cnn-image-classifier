@@ -20,7 +20,7 @@ from opentelemetry.trace import SpanKind
 from opentelemetry.trace import StatusCode as SpanStatus
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
-from img_classifier_api.auth import load_oidc_settings, require_user
+from img_classifier_api.auth import load_oidc_settings, require_creator, require_user
 from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from img_classifier_api.routers import models, training
 from img_classifier_api.routers.datasets import (
@@ -72,15 +72,15 @@ def bearer_token(metadata: Iterable[tuple[str, str | bytes]]) -> str | None:
     return match.group(1) if match else None
 
 
-async def _authenticate(context: aio.ServicerContext) -> None:
-    """Require bounded calls and apply the same Keycloak role policy as HTTP reads."""
+async def _authenticate(context: aio.ServicerContext, *, creator: bool) -> None:
+    """Require bounded calls and apply the corresponding HTTP role policy."""
     if context.time_remaining() is None:
         await context.abort(StatusCode.INVALID_ARGUMENT, "Deadline required")
     token = bearer_token(context.invocation_metadata() or ())
     if token is None:
         await context.abort(StatusCode.UNAUTHENTICATED, "Bearer token required")
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
-    await asyncio.to_thread(require_user, credentials)
+    await asyncio.to_thread(require_creator if creator else require_user, credentials)
 
 
 type ListRequest = (
@@ -156,7 +156,7 @@ def _training_snapshot(job: training.TrainingStatusResponse) -> messages.Trainin
 
 
 class ClassifierService(services.ClassifierServiceServicer):
-    """Serve the read-only trial methods without a second model or HTTP client."""
+    """Serve trial methods without a second model or HTTP client."""
 
     def __init__(self, app: FastAPI, health: Health, telemetry: Telemetry) -> None:
         """Use the same state and telemetry providers as the API."""
@@ -168,7 +168,9 @@ class ClassifierService(services.ClassifierServiceServicer):
         self.duration = meter.create_histogram("rpc.server.call.duration", unit="s")
 
     @asynccontextmanager
-    async def _call(self, method: str, context: aio.ServicerContext) -> AsyncIterator[None]:
+    async def _call(
+        self, method: str, context: aio.ServicerContext, *, creator: bool = False
+    ) -> AsyncIterator[None]:
         """Trace the whole RPC and return bounded errors without exposing request data."""
         carrier = {
             key: value
@@ -189,7 +191,7 @@ class ClassifierService(services.ClassifierServiceServicer):
         ) as span:
             code = StatusCode.OK
             try:
-                await _authenticate(context)
+                await _authenticate(context, creator=creator)
                 yield
             except aio.AbortError:
                 code = context.code() or StatusCode.UNKNOWN
@@ -248,6 +250,50 @@ class ClassifierService(services.ClassifierServiceServicer):
                 model_name=result.model_name,
                 probabilities=result.probabilities,
             )
+
+    @override
+    async def DiscoverModels(
+        self, request: messages.DiscoverModelsRequest, context: aio.ServicerContext
+    ) -> messages.DiscoverModelsResponse:
+        """Scan model directories without blocking the RPC event loop."""
+        async with self._call("DiscoverModels", context):
+            found = await asyncio.to_thread(models.discover_model_files, self.app)
+            return messages.DiscoverModelsResponse(model_files=found.model_files, count=found.count)
+
+    @override
+    async def LoadModel(
+        self, request: messages.LoadModelRequest, context: aio.ServicerContext
+    ) -> messages.LoadModelResponse:
+        """Load an allowed model file with the optional caller-supplied alias."""
+        async with self._call("LoadModel", context, creator=True):
+            name = request.model_name if request.HasField("model_name") else None
+            if not request.model_path.strip() or (name is not None and not name.strip()):
+                await context.abort(StatusCode.INVALID_ARGUMENT, "Invalid model path or name")
+            body = models.LoadModelRequest(model_path=request.model_path, model_name=name)
+            result = await models.load_model_file(self.app, body)
+            return messages.LoadModelResponse(model_name=result.model_name, message=result.message)
+
+    @override
+    async def ActivateModel(
+        self, request: messages.ActivateModelRequest, context: aio.ServicerContext
+    ) -> messages.ActivateModelResponse:
+        """Make a loaded model active for both transports."""
+        async with self._call("ActivateModel", context, creator=True):
+            if not request.model_name.strip():
+                await context.abort(StatusCode.INVALID_ARGUMENT, "Model name required")
+            result = models.activate_loaded_model(self.app, request.model_name)
+            return messages.ActivateModelResponse(message=result.message)
+
+    @override
+    async def UnloadModel(
+        self, request: messages.UnloadModelRequest, context: aio.ServicerContext
+    ) -> messages.UnloadModelResponse:
+        """Remove a loaded model from memory while retaining its file."""
+        async with self._call("UnloadModel", context, creator=True):
+            if not request.model_name.strip():
+                await context.abort(StatusCode.INVALID_ARGUMENT, "Model name required")
+            result = models.unload_registered_model(self.app, request.model_name)
+            return messages.UnloadModelResponse(message=result.message)
 
     @override
     async def ListModels(

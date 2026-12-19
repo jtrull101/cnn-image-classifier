@@ -346,10 +346,16 @@ def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:
         stack.compose("pause", "keycloak")
         try:
             during = client.get(url, headers=headers)
+            found = stub.DiscoverModels(
+                rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
+            )
             models = stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
             snapshot = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
         finally:
             stack.compose("unpause", "keycloak")
+        assert found == stub.DiscoverModels(
+            rpc.DiscoverModelsRequest(), metadata=_metadata(stack), timeout=_TIMEOUT
+        )
         assert models == stub.ListModels(
             rpc.ListModelsRequest(), metadata=_metadata(stack), timeout=_TIMEOUT
         )
@@ -507,7 +513,7 @@ def test_grpc_image_errors(stack: _Stack, image: bytes, code: grpc.StatusCode) -
     assert caught.value.code() == code
 
 
-@pytest.mark.parametrize("operation", ["health", "models", "datasets", "jobs"])
+@pytest.mark.parametrize("operation", ["health", "models", "datasets", "jobs", "discover"])
 def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
     """Authenticated calls on a shared channel must meet the stack's load budget."""
     metadata = _metadata(stack)
@@ -522,6 +528,11 @@ def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
                     rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT
                 )
                 assert response.status
+            elif operation == "discover":
+                files = stub.DiscoverModels(
+                    rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
+                )
+                assert files.count == len(files.model_files) > 0
             elif operation == "models":
                 models = stub.ListModels(
                     rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT
@@ -736,3 +747,68 @@ def test_grpc_list_parity(stack: _Stack, path: str) -> None:
                 rpc.ListTrainingJobsRequest(limit=1), metadata=metadata, timeout=_TIMEOUT
             )
             assert actual == ParseDict(expected, rpc.ListTrainingJobsResponse())
+
+
+def test_model_lifecycle_across_transports(stack: _Stack) -> None:
+    """Discover a real model and check an isolated alias through both listeners."""
+    metadata = _metadata(stack)
+    alias = f"trial-{uuid.uuid4().hex}"
+    url = stack.reach("https://localhost/api/v1/models")
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+
+        def inventory() -> rpc.ListModelsResponse:
+            """Read the authoritative HTTP registry without exposing bearer credentials."""
+            response = client.get(url, headers=dict(metadata)).raise_for_status()
+            return ParseDict(response.json(), rpc.ListModelsResponse())
+
+        original = inventory()
+        assert original.HasField("current_model")
+        files = stub.DiscoverModels(
+            rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
+        )
+        reference = client.get(f"{url}/discover", headers=dict(metadata)).raise_for_status()
+        assert files == ParseDict(reference.json(), rpc.DiscoverModelsResponse())
+        assert files.count > 0
+        loaded = stub.LoadModel(
+            rpc.LoadModelRequest(model_path=files.model_files[0], model_name=alias),
+            metadata=metadata,
+            timeout=_TIMEOUT,
+        )
+        try:
+            assert loaded.model_name == alias
+            assert inventory().total == original.total + 1
+            stub.ActivateModel(
+                rpc.ActivateModelRequest(model_name=alias), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert inventory().current_model == alias
+        finally:
+            stub.UnloadModel(
+                rpc.UnloadModelRequest(model_name=alias), metadata=metadata, timeout=_TIMEOUT
+            )
+        assert inventory() == original
+        assert (
+            stub.DiscoverModels(rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
+            == files
+        )
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        pytest.param("/tmp/private.keras", grpc.StatusCode.PERMISSION_DENIED, id="outside"),
+        pytest.param(
+            "/app/apps/api/img_classifier_api/static/private.keras",
+            grpc.StatusCode.NOT_FOUND,
+            id="missing",
+        ),
+    ],
+)
+def test_model_load_confines_paths(stack: _Stack, path: str, expected: grpc.StatusCode) -> None:
+    """A real creator must still obey the configured model directories."""
+    with _channel(stack) as channel, pytest.raises(grpc.RpcError) as caught:
+        ClassifierServiceStub(channel).LoadModel(
+            rpc.LoadModelRequest(model_path=path), metadata=_metadata(stack), timeout=_TIMEOUT
+        )
+    assert caught.value.code() == expected
+    assert path not in caught.value.details()

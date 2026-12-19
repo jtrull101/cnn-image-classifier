@@ -20,7 +20,7 @@ from classifier.v1.classifier_pb2 import (
 from fastapi import FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from grpc import StatusCode, aio
-from oidc_tokens import USER_ROLE, Signer
+from oidc_tokens import CREATOR_ROLE, USER_ROLE, Signer
 from opentelemetry.trace import SpanKind, get_current_span
 
 from img_classifier_api import grpc_trial
@@ -630,3 +630,115 @@ async def test_equal_time_training_jobs(monkeypatch: pytest.MonkeyPatch) -> None
     assert [job.job_id for job in after.jobs] == [ids[0]]
     assert after.total == len(ids) - 1
     assert not after.HasField("next_cursor")
+
+
+@pytest.mark.parametrize("operation", ["load", "activate", "unload"])
+async def test_model_writes_refuse_viewers(monkeypatch: pytest.MonkeyPatch, operation: str) -> None:
+    """Reject viewer tokens before checking model paths or reading the registry."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    manager = app.state.model_manager = Mock()
+    context = _context(signer.token(USER_ROLE))
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    with pytest.raises(aio.AbortError):
+        if operation == "load":
+            await service.LoadModel(rpc.LoadModelRequest(model_path="private.keras"), context)
+        elif operation == "activate":
+            await service.ActivateModel(rpc.ActivateModelRequest(model_name="private"), context)
+        else:
+            await service.UnloadModel(rpc.UnloadModelRequest(model_name="private"), context)
+    context.abort.assert_awaited_once_with(StatusCode.PERMISSION_DENIED, "Insufficient role")
+    assert not manager.mock_calls
+
+
+@pytest.mark.parametrize("name", [None, "chosen"], ids=["filename", "custom"])
+async def test_model_registry_operations(monkeypatch: pytest.MonkeyPatch, name: str | None) -> None:
+    """Use the same manager and preserve the caller's optional model alias."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(CREATOR_ROLE))
+    app = FastAPI()
+    manager = app.state.model_manager = Mock()
+    path = Path("/models/example.keras")
+    manager.discover_models.return_value = [path]
+    manager.load_model.return_value = loaded = name or path.stem
+    monkeypatch.setattr(
+        grpc_trial.models, "_get_allowed_model_dirs", Mock(return_value=[path.parent])
+    )
+    monkeypatch.setattr(Path, "resolve", lambda self: self)
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    files = await service.DiscoverModels(
+        rpc.DiscoverModelsRequest(), _context(signer.token(USER_ROLE))
+    )
+    assert files == rpc.DiscoverModelsResponse(model_files=[str(path)], count=1)
+    result = await service.LoadModel(
+        rpc.LoadModelRequest(model_path=str(path), model_name=name), context
+    )
+    assert result == rpc.LoadModelResponse(model_name=loaded, message="Model loaded successfully")
+    active = await service.ActivateModel(rpc.ActivateModelRequest(model_name=loaded), context)
+    assert active.message == f"Model '{loaded}' is now active"
+    removed = await service.UnloadModel(rpc.UnloadModelRequest(model_name=loaded), context)
+    assert removed.message == f"Model '{loaded}' unloaded successfully"
+    assert manager.mock_calls == [
+        call.discover_models(),
+        call.load_model(path, name),
+        call.set_current_model(loaded),
+        call.unload_model(loaded),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("operation", "name"),
+    [("load", ""), ("path", " "), ("activate", " "), ("unload", "")],
+)
+async def test_model_writes_reject_blank_values(
+    monkeypatch: pytest.MonkeyPatch, operation: str, name: str
+) -> None:
+    """Proto defaults and whitespace must never select a directory or an unnamed model."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(CREATOR_ROLE))
+    context.code.return_value = StatusCode.INVALID_ARGUMENT
+    app = FastAPI()
+    manager = app.state.model_manager = Mock()
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    with pytest.raises(aio.AbortError):
+        if operation == "load":
+            await service.LoadModel(
+                rpc.LoadModelRequest(model_path="/models/model.keras", model_name=name), context
+            )
+        elif operation == "path":
+            await service.LoadModel(rpc.LoadModelRequest(model_path=name), context)
+        elif operation == "activate":
+            await service.ActivateModel(rpc.ActivateModelRequest(model_name=name), context)
+        else:
+            await service.UnloadModel(rpc.UnloadModelRequest(model_name=name), context)
+    detail = (
+        "Invalid model path or name" if operation in {"load", "path"} else "Model name required"
+    )
+    context.abort.assert_awaited_once_with(StatusCode.INVALID_ARGUMENT, detail)
+    assert not manager.mock_calls
+
+
+@pytest.mark.parametrize("operation", ["activate", "unload"])
+async def test_missing_models_hide_registry_details(
+    monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    """Return a stable status without echoing the submitted name or lookup details."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(CREATOR_ROLE))
+    app = FastAPI()
+    manager = app.state.model_manager = Mock()
+    manager.set_current_model.side_effect = ValueError("private-name")
+    manager.unload_model.side_effect = ValueError("private-name")
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    with pytest.raises(aio.AbortError):
+        if operation == "activate":
+            await service.ActivateModel(
+                rpc.ActivateModelRequest(model_name="private-name"), context
+            )
+        else:
+            await service.UnloadModel(rpc.UnloadModelRequest(model_name="private-name"), context)
+    context.abort.assert_awaited_once_with(StatusCode.NOT_FOUND, "Resource not found")

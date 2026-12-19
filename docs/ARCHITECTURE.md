@@ -292,6 +292,11 @@ holds 100 models or datasets, or 50 training jobs. Pass `next_cursor` back as
 `cursor` until it is absent. The total covers the entire collection. Dataset
 lookups by name must follow pages until the name is found or the list ends.
 
+`DiscoverModels` scans the configured directories for the same model files as HTTP.
+`LoadModel`, `ActivateModel` and `UnloadModel` require the creator role. Both
+transports use the same directory checks and active model. Unloading a model
+removes its registry entry and leaves its file on disk.
+
 The default deployment remains HTTP only. To enable the trial on an internal Compose
 network, add `docker-compose.grpc.yml` to the existing Compose files. Set
 `IMG_CLASSIFIER_GRPC_TLS_DIR` to a private host directory outside the checkout.

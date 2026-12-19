@@ -105,7 +105,12 @@ async def discover_models(request: Request) -> DiscoveredModelsResponse:
     Returns:
         DiscoveredModelsResponse: List of discovered model file paths
     """
-    model_manager = request.app.state.model_manager
+    return discover_model_files(request.app)
+
+
+def discover_model_files(app: FastAPI) -> DiscoveredModelsResponse:
+    """Scan the configured directories for both transports."""
+    model_manager = app.state.model_manager
     discovered = model_manager.discover_models()
     return DiscoveredModelsResponse(
         model_files=[str(path) for path in discovered],
@@ -141,7 +146,12 @@ async def load_model_endpoint(
     Raises:
         HTTPException: 403 if path not allowed, 404 if file not found, 500 on load error
     """
-    model_manager = request.app.state.model_manager
+    return await load_model_file(request.app, request_body)
+
+
+async def load_model_file(app: FastAPI, request_body: LoadModelRequest) -> LoadModelResponse:
+    """Confine the resolved path before loading a model into the shared registry."""
+    model_manager = app.state.model_manager
     try:
         safe_path = Path(request_body.model_path).resolve()
         allowed_dirs = _get_allowed_model_dirs()
@@ -204,7 +214,12 @@ async def activate_model(model_name: str, request: Request) -> MessageResponse:
     Raises:
         HTTPException: 404 if model not found
     """
-    model_manager = request.app.state.model_manager
+    return activate_loaded_model(request.app, model_name)
+
+
+def activate_loaded_model(app: FastAPI, model_name: str) -> MessageResponse:
+    """Select a loaded model for subsequent predictions."""
+    model_manager = app.state.model_manager
     try:
         model_manager.set_current_model(model_name)
         return MessageResponse(message=f"Model '{model_name}' is now active")
@@ -233,7 +248,12 @@ async def unload_model(model_name: str, request: Request) -> MessageResponse:
     Raises:
         HTTPException: 404 if model not found
     """
-    model_manager = request.app.state.model_manager
+    return unload_registered_model(request.app, model_name)
+
+
+def unload_registered_model(app: FastAPI, model_name: str) -> MessageResponse:
+    """Remove a registry entry without deleting the underlying file."""
+    model_manager = app.state.model_manager
     try:
         model_manager.unload_model(model_name)
         return MessageResponse(message=f"Model '{model_name}' unloaded successfully")

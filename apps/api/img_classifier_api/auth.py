@@ -174,6 +174,11 @@ def require_user(credentials: _Credentials = None) -> None:
     _authorize(credentials)
 
 
+def require_creator(credentials: _Credentials = None) -> None:
+    """Require the same creator privilege for RPCs as for HTTP writes."""
+    _authorize(credentials, write=True)
+
+
 def require_creator_for_writes(request: Request, credentials: _Credentials = None) -> None:
     """Require the user role to read and the creator role for any other method."""
     _authorize(credentials, write=request.method not in _READ_METHODS)

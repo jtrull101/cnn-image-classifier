@@ -136,4 +136,11 @@ upload limit, event queue and OpenTelemetry providers.
 - [x] Share HTTP ordering, limits and opaque cursors for models, datasets and jobs.
 - [x] Preserve optional values, full totals and dataset paths on every page.
 - [x] Check authenticated parity, bad cursors, bounded capacity, load and issuer outage.
-- [ ] Verify both generated clients, mutation coverage and the full suite.
+- [x] Verify both generated clients, mutation coverage and the full suite.
+
+## Model management
+
+- [x] Share discovery, confined loading, activation and unloading with HTTP.
+- [x] Require creator credentials for all three writes before model access.
+- [x] Verify mTLS state changes across transports, denial and cleanup.
+- [x] Run contract, unit, integration, stress, chaos, load and mutation checks.

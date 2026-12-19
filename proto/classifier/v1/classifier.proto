@@ -9,6 +9,11 @@ option java_package = "com.canyouhearme.healthscan.classifier.v1";
 service ClassifierService {
   rpc GetHealth(GetHealthRequest) returns (GetHealthResponse);
   rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+  rpc DiscoverModels(DiscoverModelsRequest) returns (DiscoverModelsResponse);
+  // Loading, activation and unloading require the creator role.
+  rpc LoadModel(LoadModelRequest) returns (LoadModelResponse);
+  rpc ActivateModel(ActivateModelRequest) returns (ActivateModelResponse);
+  rpc UnloadModel(UnloadModelRequest) returns (UnloadModelResponse);
   rpc ListDatasets(ListDatasetsRequest) returns (ListDatasetsResponse);
   rpc ListTrainingJobs(ListTrainingJobsRequest) returns (ListTrainingJobsResponse);
   rpc Predict(PredictRequest) returns (PredictResponse);
@@ -169,4 +174,38 @@ message ListTrainingJobsResponse {
   repeated TrainingSnapshot jobs = 1;
   uint64 total = 2;
   optional string next_cursor = 3;
+}
+
+message DiscoverModelsRequest {}
+
+message DiscoverModelsResponse {
+  repeated string model_files = 1;
+  uint64 count = 2;
+}
+
+message LoadModelRequest {
+  string model_path = 1;
+  optional string model_name = 2;
+}
+
+message LoadModelResponse {
+  string model_name = 1;
+  string message = 2;
+}
+
+message ActivateModelRequest {
+  string model_name = 1;
+}
+
+message ActivateModelResponse {
+  string message = 1;
+}
+
+// Only the in-memory entry is removed. The file remains available for loading.
+message UnloadModelRequest {
+  string model_name = 1;
+}
+
+message UnloadModelResponse {
+  string message = 1;
 }
