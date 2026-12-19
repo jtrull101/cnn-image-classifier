@@ -16,6 +16,7 @@ import uuid
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from html import unescape
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -398,14 +399,18 @@ def test_the_api_writes_only_to_its_data_volumes_and_scratch_space(stack: _Stack
     assert answer == "True True True False False"
 
 
-def _channel(stack: _Stack, *, identity: bool = True) -> grpc.Channel:
+def _credentials(stack: _Stack, *, identity: bool = True) -> grpc.ChannelCredentials:
     """Connect to the isolated gRPC port, trusting only the test CA."""
-    credentials = grpc.ssl_channel_credentials(
+    return grpc.ssl_channel_credentials(
         root_certificates=(stack.work / "keycloak/ca.crt").read_bytes(),
         private_key=(stack.work / "client.key").read_bytes() if identity else None,
         certificate_chain=(stack.work / "grpc/client-ca.crt").read_bytes() if identity else None,
     )
-    return grpc.secure_channel(stack.addresses["grpc"], credentials)
+
+
+def _channel(stack: _Stack, *, identity: bool = True) -> grpc.Channel:
+    """Connect to the private container listener."""
+    return grpc.secure_channel(stack.addresses["grpc"], _credentials(stack, identity=identity))
 
 
 def _metadata(stack: _Stack) -> tuple[tuple[str, str], ...]:
@@ -512,3 +517,167 @@ def test_grpc_concurrent_health(stack: _Stack) -> None:
 
         seconds = sorted(pool.map(measure, range(_LOAD_REQUESTS)))
     assert seconds[int(len(seconds) * 0.95)] < _P95_BUDGET_SECONDS
+
+
+@pytest.mark.parametrize("operation", ["GetTrainingStatus", "GetDownloadStatus", "WatchTraining"])
+def test_grpc_missing_jobs(stack: _Stack, operation: str) -> None:
+    """Reject unknown jobs without leaking caller-controlled identifiers."""
+    with _channel(stack) as channel, pytest.raises(grpc.RpcError) as caught:
+        stub = ClassifierServiceStub(channel)
+        metadata = _metadata(stack)
+        job_id = "private-id"
+        if operation == "GetTrainingStatus":
+            stub.GetTrainingStatus(
+                rpc.GetTrainingStatusRequest(job_id=job_id), metadata=metadata, timeout=_TIMEOUT
+            )
+        elif operation == "GetDownloadStatus":
+            stub.GetDownloadStatus(
+                rpc.GetDownloadStatusRequest(job_id=job_id), metadata=metadata, timeout=_TIMEOUT
+            )
+        else:
+            next(
+                stub.WatchTraining(
+                    rpc.WatchTrainingRequest(job_id=job_id), metadata=metadata, timeout=_TIMEOUT
+                )
+            )
+    assert caught.value.code() == grpc.StatusCode.NOT_FOUND
+    assert job_id not in caught.value.details()
+
+
+@pytest.fixture
+def running_jobs() -> Generator[str]:
+    """Seed both stores with the same ID to catch cross-store lookups."""
+    from img_classifier_api.routers import datasets, training
+
+    job_id = uuid.uuid4().hex
+    created = datetime(2026, 1, 1, tzinfo=UTC)
+    training.training_jobs.add(
+        job_id,
+        training.TrainingStatusResponse(
+            job_id=job_id,
+            status=training.JobStatus.QUEUED,
+            progress=0,
+            current_epoch=None,
+            total_epochs=None,
+            current_metrics=None,
+            final_results=None,
+            error=None,
+            created_at=created,
+            started_at=None,
+            completed_at=None,
+        ),
+    )
+    datasets.download_jobs.add(
+        job_id,
+        datasets.DownloadStatusResponse(
+            job_id=job_id,
+            status=datasets.DownloadJobStatus.RUNNING,
+            message=None,
+            dataset_name=None,
+            dataset_path=None,
+            error=None,
+            created_at=created,
+            completed_at=None,
+        ),
+    )
+    try:
+        yield job_id
+    finally:
+        training.training_jobs.remove(job_id)
+        datasets.download_jobs.remove(job_id)
+
+
+async def test_job_snapshots_over_mtls(
+    stack: _Stack, monkeypatch: pytest.MonkeyPatch, running_jobs: str
+) -> None:
+    """Exercise live queues and authenticated concurrent reads against the stack's real issuer."""
+    from img_classifier_api.app import app, health_check, telemetry
+    from img_classifier_api.grpc_trial import grpc_listener
+    from img_classifier_api.job_events import DEFAULT_QUEUE_LIMIT
+    from img_classifier_api.routers import datasets, training
+
+    issuer = f"https://localhost:8443/realms/{_REALM}"
+    monkeypatch.delenv("IMG_CLASSIFIER_AUTH_DISABLED", raising=False)
+    monkeypatch.setenv("IMG_CLASSIFIER_OIDC_ISSUER_URL", issuer)
+    monkeypatch.setenv(
+        "IMG_CLASSIFIER_OIDC_JWKS_URL", stack.reach(f"{issuer}/protocol/openid-connect/certs")
+    )
+    monkeypatch.setenv("IMG_CLASSIFIER_OIDC_CA_CERT", str(stack.work / "keycloak/ca.crt"))
+    monkeypatch.setenv("IMG_CLASSIFIER_GRPC_ADDRESS", "127.0.0.1:0")
+    monkeypatch.setenv("IMG_CLASSIFIER_GRPC_TLS_DIR", str(stack.work / "grpc"))
+    job_id = running_jobs
+    created = datetime(2026, 1, 1, tzinfo=UTC)
+    metadata = _metadata(stack)
+    async with (
+        grpc_listener(app, health_check, telemetry) as port,
+        grpc.aio.secure_channel(f"127.0.0.1:{port}", _credentials(stack)) as channel,
+    ):
+        stub = ClassifierServiceStub(channel)
+        training_stream = stub.WatchTraining(
+            rpc.WatchTrainingRequest(job_id=job_id), metadata=metadata, timeout=_TIMEOUT
+        )
+        download_stream = stub.WatchDownload(
+            rpc.WatchDownloadRequest(job_id=job_id), metadata=metadata, timeout=_TIMEOUT
+        )
+        queued = (await training_stream.read()).snapshot
+        running = await download_stream.read()
+        assert queued.status == "queued"
+        assert running.status == "running"
+
+        stack.compose("pause", "keycloak")
+        try:
+            cached = await stub.GetTrainingStatus(
+                rpc.GetTrainingStatusRequest(job_id=job_id), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert cached.snapshot == queued
+        finally:
+            stack.compose("unpause", "keycloak")
+        metadata = _metadata(stack)
+
+        async def read_jobs() -> list[float]:
+            """Measure both status endpoints on a shared authenticated channel."""
+            samples = []
+            for _ in range(_LOAD_REQUESTS // _LOAD_CLIENTS):
+                start = time.monotonic()
+                status = await stub.GetTrainingStatus(
+                    rpc.GetTrainingStatusRequest(job_id=job_id),
+                    metadata=metadata,
+                    timeout=_TIMEOUT,
+                )
+                assert status.snapshot == queued
+                samples.append(time.monotonic() - start)
+                start = time.monotonic()
+                download = await stub.GetDownloadStatus(
+                    rpc.GetDownloadStatusRequest(job_id=job_id),
+                    metadata=metadata,
+                    timeout=_TIMEOUT,
+                )
+                assert download.snapshot == running
+                samples.append(time.monotonic() - start)
+            return samples
+
+        batches = await asyncio.gather(*(read_jobs() for _ in range(_LOAD_CLIENTS)))
+        samples = sorted(value for batch in batches for value in batch)
+        assert len(samples) == 2 * _LOAD_REQUESTS
+        assert samples[int(len(samples) * 0.95)] < _P95_BUDGET_SECONDS
+        for epoch in range(DEFAULT_QUEUE_LIMIT + 1):
+            training.training_jobs.update(
+                job_id, status=training.JobStatus.RUNNING, current_epoch=epoch
+            )
+            training.publish_training_status(job_id)
+        training.training_jobs.update(
+            job_id, status=training.JobStatus.CANCELLED, completed_at=created
+        )
+        training.publish_training_status(job_id)
+        datasets.download_jobs.update(
+            job_id, status=datasets.DownloadJobStatus.COMPLETED, completed_at=created
+        )
+        datasets.publish_download_status(job_id)
+        updates = [(await training_stream.read()).snapshot for _ in range(DEFAULT_QUEUE_LIMIT)]
+        assert await training_stream.read() is grpc.aio.EOF
+        assert [update.current_epoch for update in updates[:-1]] == list(
+            range(2, DEFAULT_QUEUE_LIMIT + 1)
+        )
+        assert updates[-1].status == "cancelled"
+        assert (await download_stream.read()).status == "completed"
+        assert await download_stream.read() is grpc.aio.EOF

@@ -4,7 +4,8 @@ import asyncio
 import logging
 import os
 import uuid
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
+from contextlib import aclosing
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -457,7 +458,7 @@ def _require_training_job(job_id: str) -> str:
 )
 async def stream_training_events(
     job_id: str = Depends(_require_training_job),
-) -> AsyncIterator[TrainingStatusResponse]:
+) -> AsyncGenerator[TrainingStatusResponse]:
     """
     Stream a training job's status as Server-Sent Events.
 
@@ -472,8 +473,11 @@ async def stream_training_events(
     def is_terminal(event: TrainingStatusResponse) -> bool:
         return event.status in _TERMINAL_STATUSES
 
-    async for event in stream_job_events(training_events, job_id, snapshot, is_terminal):
-        yield event
+    async with aclosing(
+        stream_job_events(training_events, job_id, snapshot, is_terminal)
+    ) as events:
+        async for event in events:
+            yield event
 
 
 @router.delete(

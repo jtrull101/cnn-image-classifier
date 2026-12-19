@@ -21,7 +21,12 @@ from opentelemetry.trace import StatusCode as SpanStatus
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
 from img_classifier_api.auth import load_oidc_settings, require_user
-from img_classifier_api.routers.datasets import stream_download_events
+from img_classifier_api.routers import training
+from img_classifier_api.routers.datasets import (
+    DownloadStatusResponse,
+    get_download_status,
+    stream_download_events,
+)
 from img_classifier_api.routers.predictions import predict_bytes
 from img_classifier_api.schemas import HealthCheckResponse
 from img_classifier_api.telemetry import Telemetry
@@ -74,6 +79,59 @@ async def _authenticate(context: aio.ServicerContext) -> None:
         await context.abort(StatusCode.UNAUTHENTICATED, "Bearer token required")
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
     await asyncio.to_thread(require_user, credentials)
+
+
+def _download_snapshot(event: DownloadStatusResponse) -> messages.WatchDownloadResponse:
+    """Use the identical representation for a download read and a streamed event."""
+    return messages.WatchDownloadResponse(
+        job_id=event.job_id,
+        status=event.status.value,
+        message=event.message,
+        dataset_name=event.dataset_name,
+        dataset_path=event.dataset_path,
+        error=event.error,
+        created_at=event.created_at.isoformat(),
+        completed_at=event.completed_at.isoformat() if event.completed_at else None,
+    )
+
+
+def _training_snapshot(job: training.TrainingStatusResponse) -> messages.TrainingSnapshot:
+    """Preserve missing scores and timestamps separately from zero values."""
+    metrics = job.current_metrics
+    results = job.final_results
+    return messages.TrainingSnapshot(
+        job_id=job.job_id,
+        status=job.status.value,
+        progress=job.progress,
+        current_epoch=job.current_epoch,
+        total_epochs=job.total_epochs,
+        current_metrics=messages.TrainingMetrics(
+            epoch=metrics.epoch,
+            loss=metrics.loss,
+            accuracy=metrics.accuracy,
+            val_loss=metrics.val_loss,
+            val_accuracy=metrics.val_accuracy,
+        )
+        if metrics
+        else None,
+        final_results=messages.TrainingResults(
+            accuracy=results.accuracy,
+            loss=results.loss,
+            train_accuracy=results.train_accuracy,
+            train_loss=results.train_loss,
+            val_accuracy=results.val_accuracy,
+            val_loss=results.val_loss,
+            test_accuracy=results.test_accuracy,
+            test_loss=results.test_loss,
+            model_path=results.model_path,
+        )
+        if results
+        else None,
+        error=job.error,
+        created_at=job.created_at.isoformat(),
+        started_at=job.started_at.isoformat() if job.started_at else None,
+        completed_at=job.completed_at.isoformat() if job.completed_at else None,
+    )
 
 
 class ClassifierService(services.ClassifierServiceServicer):
@@ -169,6 +227,38 @@ class ClassifierService(services.ClassifierServiceServicer):
             )
 
     @override
+    async def GetDownloadStatus(
+        self, request: messages.GetDownloadStatusRequest, context: aio.ServicerContext
+    ) -> messages.GetDownloadStatusResponse:
+        """Read the current download without allocating a stream subscription."""
+        async with self._call("GetDownloadStatus", context):
+            job = await get_download_status(request.job_id)
+            return messages.GetDownloadStatusResponse(snapshot=_download_snapshot(job))
+
+    @override
+    async def GetTrainingStatus(
+        self, request: messages.GetTrainingStatusRequest, context: aio.ServicerContext
+    ) -> messages.GetTrainingStatusResponse:
+        """Read the same training snapshot as the HTTP status endpoint."""
+        async with self._call("GetTrainingStatus", context):
+            job = await training.get_training_status(request.job_id)
+            return messages.GetTrainingStatusResponse(snapshot=_training_snapshot(job))
+
+    @override
+    async def WatchTraining(
+        self, request: messages.WatchTrainingRequest, context: aio.ServicerContext
+    ) -> AsyncIterator[messages.WatchTrainingResponse]:
+        """Relay training events until completion, failure or cancellation."""
+        async with self._call("WatchTraining", context):
+            seen = False
+            async with aclosing(training.stream_training_events(request.job_id)) as events:
+                async for event in events:
+                    seen = True
+                    yield messages.WatchTrainingResponse(snapshot=_training_snapshot(event))
+            if not seen:
+                await context.abort(StatusCode.NOT_FOUND, "Training job not found")
+
+    @override
     async def WatchDownload(
         self, request: messages.WatchDownloadRequest, context: aio.ServicerContext
     ) -> AsyncIterator[messages.WatchDownloadResponse]:
@@ -178,16 +268,7 @@ class ClassifierService(services.ClassifierServiceServicer):
             async with aclosing(stream_download_events(request.job_id)) as events:
                 async for event in events:
                     seen = True
-                    yield messages.WatchDownloadResponse(
-                        job_id=event.job_id,
-                        status=event.status.value,
-                        message=event.message,
-                        dataset_name=event.dataset_name,
-                        dataset_path=event.dataset_path,
-                        error=event.error,
-                        created_at=event.created_at.isoformat(),
-                        completed_at=event.completed_at.isoformat() if event.completed_at else None,
-                    )
+                    yield _download_snapshot(event)
             if not seen:
                 await context.abort(StatusCode.NOT_FOUND, "Download not found")
 
