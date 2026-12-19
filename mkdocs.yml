@@ -44,3 +44,4 @@ nav:
       - 20. Publish the SDK to GitHub Packages on a tag: adr/0020-publish-the-sdk-to-github-packages-on-a-tag.md
       - 21. Size training to the free memory: adr/0021-size-training-to-the-free-memory.md
       - 22. Use UBI Micro for the API runtime: adr/0022-use-ubi-micro-for-the-api-runtime.md
+      - 23. Trial gRPC in the API process: adr/0023-trial-grpc-in-the-api-process.md

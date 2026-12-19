@@ -1,13 +1,14 @@
 """The compose stack against a real Keycloak: sign-in, tokens and roles, end to end.
 
-It runs the repository's own compose files, certificate and settings scripts and realm. Only the
-published ports differ, so the test never collides with a running stack, and sessions are renewed as
-soon as oauth2-proxy allows.
+Use the repository Compose files and realm with a private gRPC listener, random loopback ports
+and session renewal as soon as oauth2-proxy allows.
 """
 
 import asyncio
+import io
 import os
 import re
+import shutil
 import ssl
 import subprocess
 import time
@@ -19,8 +20,12 @@ from html import unescape
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+import grpc
 import httpx
 import pytest
+from classifier.v1 import classifier_pb2 as rpc
+from classifier.v1.classifier_pb2_grpc import ClassifierServiceStub
+from PIL import Image
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
 
@@ -45,6 +50,8 @@ _RENEWAL_DEADLINE_SECONDS = 10
 _LOAD_REQUESTS, _LOAD_CLIENTS, _P95_BUDGET_SECONDS = 400, 20, 2.0
 _PORTS_OVERRIDE = """
 services:
+  api:
+    ports: ["127.0.0.1::50051"]
   oauth2-proxy:
     environment:
       # Renew sessions as soon as possible, to exercise the refresh path
@@ -60,6 +67,7 @@ services:
 class _Stack:
     """The running stack: its settings and where its two public endpoints were published."""
 
+    work: Path
     settings: dict[str, str]
     tls: ssl.SSLContext
     addresses: dict[str, str]
@@ -83,6 +91,8 @@ def _compose(project: str, env_file: Path, ports: Path, env: dict[str, str], *ar
         *("-f", str(_ROOT / "docker-compose.yml")),
         *("-f", str(_ROOT / "docker-compose.keycloak.yml")),
         "-f",
+        str(_ROOT / "docker-compose.grpc.yml"),
+        "-f",
         str(ports),
     ]
     if env.get("CLASSIFIER_CHECK_IMAGE"):
@@ -91,6 +101,37 @@ def _compose(project: str, env_file: Path, ports: Path, env: dict[str, str], *ar
     done = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
     assert done.returncode == 0, done.stderr[-4000:]
     return done.stdout.strip()
+
+
+def _grpc_certificates(work: Path) -> None:
+    """Trust one ephemeral client and keep its private key out of the API mount."""
+    tls = work / "grpc"
+    tls.mkdir()
+    for name in ("server.key", "server.crt"):
+        shutil.copy(work / "keycloak" / name, tls / name)
+    subprocess.run(
+        [
+            "openssl",
+            "req",
+            "-x509",
+            "-nodes",
+            "-days",
+            "1",
+            "-newkey",
+            "rsa:2048",
+            "-subj",
+            "/CN=healthscan",
+            "-addext",
+            "extendedKeyUsage=clientAuth",
+            "-out",
+            str(tls / "client-ca.crt"),
+            "-keyout",
+            str(work / "client.key"),
+        ],
+        check=True,
+        capture_output=True,
+        timeout=_TIMEOUT,
+    )
 
 
 @pytest.fixture(scope="module")
@@ -112,6 +153,8 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Generator[_Stack]:
             check=True,
             capture_output=True,
         )
+    _grpc_certificates(work)
+    env["IMG_CLASSIFIER_GRPC_TLS_DIR"] = str(work / "grpc")
     ports = work / "ports.yml"
     ports.write_text(_PORTS_OVERRIDE, encoding="utf-8")
     project = f"classifier-test-{uuid.uuid4().hex[:8]}"
@@ -128,10 +171,12 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Generator[_Stack]:
             line.split("=", 1) for line in env_file.read_text(encoding="utf-8").splitlines()
         )
         yield _Stack(
+            work=work,
             settings=settings,
             tls=tls,
             compose=run,
             addresses={
+                "grpc": run("port", "api", "50051"),
                 "https://localhost": run("port", "nginx", "443"),
                 "https://localhost:8443": run("port", "keycloak", "8443"),
             },
@@ -292,15 +337,22 @@ def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:
     """The API has cached the signing keys, so a short identity outage does not stop scripts."""
     headers = {"Authorization": f"Bearer {_service_token(stack)}"}
     url = stack.reach("https://localhost/api/v1/models")
-    with stack.client() as client:
+    with stack.client() as client, _channel(stack) as channel:
         assert client.get(url, headers=headers).status_code == _OK
+        stub = ClassifierServiceStub(channel)
+        metadata = (("authorization", headers["Authorization"]),)
         stack.compose("pause", "keycloak")
         try:
             during = client.get(url, headers=headers)
+            snapshot = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
         finally:
             stack.compose("unpause", "keycloak")
+        renewed = stub.GetHealth(
+            rpc.GetHealthRequest(), metadata=_metadata(stack), timeout=_TIMEOUT
+        )
 
     assert during.status_code == _OK
+    assert snapshot.status == renewed.status == "healthy"
 
 
 def test_concurrent_script_requests_stay_fast_and_succeed(stack: _Stack) -> None:
@@ -344,3 +396,119 @@ def test_the_api_writes_only_to_its_data_volumes_and_scratch_space(stack: _Stack
     answer = stack.compose("exec", "-T", "api", "python", "-c", _WRITE_CHECK, *directories)
 
     assert answer == "True True True False False"
+
+
+def _channel(stack: _Stack, *, identity: bool = True) -> grpc.Channel:
+    """Connect to the isolated gRPC port, trusting only the test CA."""
+    credentials = grpc.ssl_channel_credentials(
+        root_certificates=(stack.work / "keycloak/ca.crt").read_bytes(),
+        private_key=(stack.work / "client.key").read_bytes() if identity else None,
+        certificate_chain=(stack.work / "grpc/client-ca.crt").read_bytes() if identity else None,
+    )
+    return grpc.secure_channel(stack.addresses["grpc"], credentials)
+
+
+def _metadata(stack: _Stack) -> tuple[tuple[str, str], ...]:
+    """Authenticate with the same service role as the HTTP reference client."""
+    return (("authorization", f"Bearer {_service_token(stack)}"),)
+
+
+def test_grpc_parity(stack: _Stack) -> None:
+    """Both listeners must see the same model and return the same class scores."""
+    metadata = _metadata(stack)
+    image = io.BytesIO()
+    Image.new("RGB", (64, 64), "navy").save(image, "JPEG")
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        health = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
+        reference = client.get(stack.reach("https://localhost/health")).raise_for_status().json()
+        for field in reference:
+            assert getattr(health, field) == reference[field]
+        expected = (
+            client.post(
+                stack.reach("https://localhost/api/v1/predict"),
+                params={"save_to_history": "false"},
+                headers=dict(metadata),
+                files={"file": ("sample.jpg", image.getvalue(), "image/jpeg")},
+            )
+            .raise_for_status()
+            .json()
+        )
+        actual = stub.Predict(
+            rpc.PredictRequest(image=image.getvalue()), metadata=metadata, timeout=_TIMEOUT
+        )
+        assert actual.model_name == expected["model_name"]
+        assert actual.class_name == expected["class_name"]
+        assert actual.confidence == pytest.approx(expected["confidence"])
+        assert dict(actual.probabilities) == pytest.approx(expected["probabilities"])
+
+
+@pytest.mark.parametrize(
+    ("identity", "authorization", "expected"),
+    [
+        pytest.param(False, "valid", grpc.StatusCode.UNAVAILABLE, id="missing-client-certificate"),
+        pytest.param(True, "missing", grpc.StatusCode.UNAUTHENTICATED, id="missing-token"),
+        pytest.param(True, "forged", grpc.StatusCode.UNAUTHENTICATED, id="invalid-token"),
+    ],
+)
+def test_grpc_authentication(
+    stack: _Stack, identity: bool, authorization: str, expected: grpc.StatusCode
+) -> None:
+    """Neither the bearer token nor a trusted TLS identity is sufficient by itself."""
+    metadata = _metadata(stack) if authorization == "valid" else ()
+    if authorization == "forged":
+        metadata = (("authorization", "Bearer forged.token.value"),)
+    with _channel(stack, identity=identity) as channel, pytest.raises(grpc.RpcError) as caught:
+        ClassifierServiceStub(channel).GetHealth(
+            rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT
+        )
+    assert caught.value.code() == expected
+
+
+def test_grpc_unknown_download(stack: _Stack) -> None:
+    """A missing job must fail the stream without echoing the supplied identifier."""
+    with _channel(stack) as channel, pytest.raises(grpc.RpcError) as caught:
+        stream = ClassifierServiceStub(channel).WatchDownload(
+            rpc.WatchDownloadRequest(job_id="private-id"),
+            metadata=_metadata(stack),
+            timeout=_TIMEOUT,
+        )
+        next(stream)
+    assert caught.value.code() == grpc.StatusCode.NOT_FOUND
+    assert "private-id" not in caught.value.details()
+
+
+@pytest.mark.parametrize(
+    ("image", "code"),
+    [
+        pytest.param(b"", grpc.StatusCode.INVALID_ARGUMENT, id="empty"),
+        pytest.param(b"invalid", grpc.StatusCode.INVALID_ARGUMENT, id="corrupt"),
+        pytest.param(
+            bytes(10 * 1024 * 1024 + 1), grpc.StatusCode.RESOURCE_EXHAUSTED, id="too-large"
+        ),
+    ],
+)
+def test_grpc_image_errors(stack: _Stack, image: bytes, code: grpc.StatusCode) -> None:
+    """Reject bad images and apply the same upload ceiling to binary calls."""
+    with _channel(stack) as channel, pytest.raises(grpc.RpcError) as caught:
+        ClassifierServiceStub(channel).Predict(
+            rpc.PredictRequest(image=image), metadata=_metadata(stack), timeout=_TIMEOUT
+        )
+    assert caught.value.code() == code
+
+
+def test_grpc_concurrent_health(stack: _Stack) -> None:
+    """Authenticated calls on a shared channel must meet the stack's load budget."""
+    metadata = _metadata(stack)
+    with _channel(stack) as channel, ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
+        stub = ClassifierServiceStub(channel)
+
+        def measure(_: int) -> float:
+            """Require a successful RPC and measure its round trip."""
+            start = time.monotonic()
+            response = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
+            assert response.status
+            return time.monotonic() - start
+
+        seconds = sorted(pool.map(measure, range(_LOAD_REQUESTS)))
+    assert seconds[int(len(seconds) * 0.95)] < _P95_BUDGET_SECONDS

@@ -36,7 +36,7 @@ sync: ## Sync all uv dependency groups
 	uv sync --all-groups
 
 # Build everything
-build: build-config build-utils build-data build-models build-training build-cli build-api ## Build all packages and apps
+build: build-config build-utils build-data build-models build-training build-cli build-rpc build-api ## Build all packages and apps
 	@echo "All packages and apps built successfully!"
 
 # Build the image the container tests run. A cold build inside the first container test would use
@@ -84,15 +84,15 @@ test-slow: test-image ## Run tests and list the slowest
 # Lint all packages
 lint: ## Lint with ruff
 	@echo "Linting all packages..."
-	uv run ruff check apps packages scripts tests
+	uv run ruff check apps packages proto scripts tests
 
 # Format all packages
 format: ## Format with ruff
 	@echo "Formatting all packages..."
-	uv run ruff format apps packages scripts tests
+	uv run ruff format apps packages proto scripts tests
 
 format-check: ## Fail if any file needs formatting (the pre-commit hook runs this)
-	uv run ruff format --check apps packages scripts tests
+	uv run ruff format --check apps packages proto scripts tests
 
 # Type checking
 typecheck: ## Run pyright
@@ -104,6 +104,9 @@ clean: ## Remove build and test artifacts
 	@$(CLEAN_CMD)
 
 # Package-specific builds
+build-rpc: ## Build the Python classifier bindings from the schema
+	uv build --directory proto
+
 build-config: ## Build the config package
 	uv build --directory packages/config
 
@@ -328,3 +331,10 @@ db-reset: ## Delete and recreate the database
 	@echo "Database deleted. Running migrations..."
 	cd apps/api && uv run alembic upgrade head
 	@echo "Database reset complete!"
+
+.PHONY: grpc grpc-check
+grpc: ## Build Python and regenerate Java classifier bindings on Linux amd64
+	uv run --isolated --locked --only-group grpc --python 3.13.18 bash scripts/grpc-contract.sh generate
+
+grpc-check: ## Lint the schema and check compatibility and generated bindings
+	uv run --isolated --locked --only-group grpc --python 3.13.18 bash scripts/grpc-contract.sh check

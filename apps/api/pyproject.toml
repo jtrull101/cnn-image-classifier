@@ -8,6 +8,7 @@ requires-python = ">=3.12,<3.14"
 license = { text = "MIT" }
 
 dependencies = [
+    "img-classifier-rpc",
     "img-classifier-config",
     "img-classifier-data",
     "img-classifier-models",
@@ -32,9 +33,12 @@ dependencies = [
     "opentelemetry-sdk==1.45.3",
     "opentelemetry-exporter-otlp-proto-http==1.45.3",
     "opentelemetry-instrumentation-fastapi==0.66b3",
+    "grpcio==1.76.0",
+    "protobuf==6.33.5",
 ]
 
 [tool.uv.sources]
+img-classifier-rpc = { workspace = true }
 img-classifier-config = { workspace = true }
 img-classifier-data = { workspace = true }
 img-classifier-models = { workspace = true }
@@ -76,6 +80,7 @@ pythonVersion = "3.12"
 [tool.mutmut]
 source_paths = ["img_classifier_api"]
 only_mutate = [
+    "img_classifier_api/grpc_trial.py",
     "img_classifier_api/auth.py",
     "img_classifier_api/compute_device.py",
     "img_classifier_api/dataset_paths.py",
@@ -92,6 +97,7 @@ only_mutate = [
     "img_classifier_api/upload_limit.py",
 ]
 pytest_add_cli_args_test_selection = [
+    "tests/unit/test_grpc_trial.py",
     "tests/unit/test_auth.py",
     "tests/unit/test_compute_device.py",
     "tests/integration/test_real_tensorflow_devices.py",
