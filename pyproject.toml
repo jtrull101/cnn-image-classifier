@@ -56,7 +56,7 @@ test = [
 ]
 
 types = [
-    "pandas-stubs==3.1.0.261029",
+    "pandas-stubs==3.1.2.261202",
 ]
 
 [tool.uv.sources]
