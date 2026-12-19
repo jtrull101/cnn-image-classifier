@@ -652,7 +652,9 @@ async def test_model_writes_refuse_viewers(monkeypatch: pytest.MonkeyPatch, oper
     assert not manager.mock_calls
 
 
-@pytest.mark.parametrize("name", [None, "chosen"], ids=["filename", "custom"])
+@pytest.mark.parametrize(
+    "name", [None, "chosen", "a" * 255], ids=["filename", "custom", "max-bytes"]
+)
 async def test_model_registry_operations(monkeypatch: pytest.MonkeyPatch, name: str | None) -> None:
     """Use the same manager and preserve the caller's optional model alias."""
     signer = Signer.generate()
@@ -742,3 +744,25 @@ async def test_missing_models_hide_registry_details(
         else:
             await service.UnloadModel(rpc.UnloadModelRequest(model_name="private-name"), context)
     context.abort.assert_awaited_once_with(StatusCode.NOT_FOUND, "Resource not found")
+
+
+@pytest.mark.parametrize("alias", ["a" * 256, "猫" * 86], ids=["ascii-256", "unicode-258-bytes"])
+async def test_model_alias_must_fit_cursor(monkeypatch: pytest.MonkeyPatch, alias: str) -> None:
+    """Refuse an unpageable alias before the expensive model load."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    manager = app.state.model_manager = Mock()
+    manager.load_model.return_value = alias
+    monkeypatch.setattr(
+        grpc_trial.models, "_get_allowed_model_dirs", Mock(return_value=[Path("/models")])
+    )
+    monkeypatch.setattr(Path, "resolve", lambda self: self)
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    context = _context(signer.token(CREATOR_ROLE))
+    with pytest.raises(aio.AbortError):
+        await service.LoadModel(
+            rpc.LoadModelRequest(model_path="/models/model.keras", model_name=alias), context
+        )
+    context.abort.assert_awaited_once_with(StatusCode.INVALID_ARGUMENT, "Model name too long")
+    manager.load_model.assert_not_called()

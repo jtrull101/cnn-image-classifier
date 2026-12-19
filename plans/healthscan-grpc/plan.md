@@ -142,5 +142,9 @@ upload limit, event queue and OpenTelemetry providers.
 
 - [x] Share discovery, confined loading, activation and unloading with HTTP.
 - [x] Require creator credentials for all three writes before model access.
+- [x] Validate metadata before replacing a registry entry.
+- [x] Preserve legacy cursors and use compact UTF-8 hex when JSON exceeds 512 characters.
+      Both transports reject custom aliases over 255 UTF-8 bytes before loading so every
+      accepted alias fits a compact cursor (HTTP 422 or gRPC INVALID_ARGUMENT).
 - [x] Verify mTLS state changes across transports, denial and cleanup.
 - [x] Run contract, unit, integration, stress, chaos, load and mutation checks.

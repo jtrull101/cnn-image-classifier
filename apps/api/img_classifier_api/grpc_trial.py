@@ -43,6 +43,7 @@ _DRAIN_SECONDS = 5
 _SERVICE = "classifier.v1.ClassifierService"
 _FAILURES = {
     400: (StatusCode.INVALID_ARGUMENT, "Invalid image"),
+    422: (StatusCode.INVALID_ARGUMENT, "Model name too long"),
     401: (StatusCode.UNAUTHENTICATED, "Invalid credentials"),
     403: (StatusCode.PERMISSION_DENIED, "Insufficient role"),
     404: (StatusCode.NOT_FOUND, "Resource not found"),

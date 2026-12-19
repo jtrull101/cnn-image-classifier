@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from img_classifier_api.pagination import (
     DEFAULT_PAGE_SIZE,
+    MAX_NAME_BYTES,
     InvalidCursorError,
     PageCursor,
     PageLimit,
@@ -162,6 +163,8 @@ async def load_model_file(app: FastAPI, request_body: LoadModelRequest) -> LoadM
                 [str(d) for d in allowed_dirs],
             )
             raise HTTPException(403, "Model path is not within an allowed directory")
+        if request_body.model_name and len(request_body.model_name.encode()) > MAX_NAME_BYTES:
+            raise HTTPException(422, "Model name too long")
         loaded_name = await asyncio.to_thread(
             model_manager.load_model, safe_path, request_body.model_name
         )

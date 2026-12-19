@@ -187,3 +187,28 @@ def test_a_cursor_with_skip_is_refused() -> None:
 def test_a_cursor_with_the_wrong_shape_is_refused() -> None:
     with pytest.raises(InvalidCursorError):
         page_by_name(_NAMES, str, 2, encode_cursor("a", "b"), 0)
+
+
+@pytest.mark.parametrize("name", ["a" * 253, "é" * 127, "猫" * 85], ids=["ascii", "accent", "cjk"])
+def test_long_names_continue_after_removal(name: str) -> None:
+    """A cursor emitted for any filesystem name must remain usable after removal."""
+    following = "😀"
+    page, cursor = page_by_name([following, name], str, 1, None, 0)
+    assert page == [name]
+    assert cursor is not None
+    assert page_by_name([following], str, 1, cursor, 0) == ([following], None)
+
+
+@pytest.mark.parametrize("cursor", ["n", "nzz", "nff", "n61 62", "n" + "61" * 256])
+def test_invalid_name_cursor(cursor: str) -> None:
+    """Reject empty, malformed and oversized compact cursors."""
+    with pytest.raises(InvalidCursorError, match="cursor is not valid"):
+        decode_cursor(cursor, 1)
+
+
+def test_name_cursor_boundary() -> None:
+    """Only switch formats once JSON exceeds the cursor limit."""
+    name = "a" * 252
+    assert page_by_name([name, "z"], str, 1, None, 0)[1] == encode_cursor(name)
+    longer = name + "b"
+    assert page_by_name([longer, "z"], str, 1, None, 0)[1] == "n" + longer.encode().hex()

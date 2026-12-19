@@ -6,12 +6,15 @@ back; its content is not part of the contract.
 """
 
 import json
+from binascii import unhexlify
 from collections.abc import Callable, Sequence
 from typing import Annotated
 
 from fastapi import Query
 
 _MAX_CURSOR_LENGTH = 512
+_NAME_PREFIX = "n"
+MAX_NAME_BYTES = (_MAX_CURSOR_LENGTH - len(_NAME_PREFIX)) // 2
 MAX_PAGE_SIZE = 1000
 DEFAULT_PAGE_SIZE = 100
 
@@ -38,7 +41,10 @@ def decode_cursor(cursor: str, expected_parts: int) -> tuple[str, ...]:
     if len(cursor) > _MAX_CURSOR_LENGTH:
         raise InvalidCursorError("cursor is not valid")
     try:
-        parts = json.loads(bytes.fromhex(cursor))
+        if cursor.startswith(_NAME_PREFIX) and cursor != _NAME_PREFIX:
+            parts = [unhexlify(cursor.removeprefix(_NAME_PREFIX)).decode()]
+        else:
+            parts = json.loads(bytes.fromhex(cursor))
     except ValueError:
         raise InvalidCursorError("cursor is not valid") from None
     if (
@@ -80,4 +86,12 @@ def page_by_name[T](
     remaining = ordered if after is None else [i for i in ordered if name_of(i) > after[0]]
     page = remaining[skip : skip + limit]
     more = len(remaining) > skip + limit
-    return page, encode_cursor(name_of(page[-1])) if page and more else None
+    return page, _name_cursor(name_of(page[-1])) if page and more else None
+
+
+def _name_cursor(name: str) -> str:
+    """Keep legacy cursors when possible and omit JSON overhead for long names."""
+    cursor = encode_cursor(name)
+    if len(cursor) <= _MAX_CURSOR_LENGTH:
+        return cursor
+    return _NAME_PREFIX + name.encode().hex()
