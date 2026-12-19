@@ -9,7 +9,7 @@ license = { text = "MIT" }
 
 dependencies = [
     "pyyaml==6.0.4",
-    "pydantic-settings==2.16.3",
+    "pydantic-settings==2.16.4",
 ]
 
 [build-system]
