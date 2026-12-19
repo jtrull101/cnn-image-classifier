@@ -123,3 +123,10 @@ The classifier reuses the gRPC runtime and Protobuf versions already locked for
 TensorFlow. A deliberate temporary deletion of Predict failed the Buf compatibility
 check. The new listener shares the API lifespan, Keycloak policy, model manager,
 upload limit, event queue and OpenTelemetry providers.
+
+## Job reads and training events
+
+- [x] Add GetDownloadStatus, GetTrainingStatus and WatchTraining using shared snapshots.
+- [x] Check missing jobs, absent metrics, terminal states, cancellation and bounded queues.
+- [x] Verify generated clients, authenticated container calls, outage recovery and load.
+- [ ] Run the full suite and mutation gate before review.

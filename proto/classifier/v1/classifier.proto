@@ -9,6 +9,9 @@ option java_package = "com.canyouhearme.healthscan.classifier.v1";
 service ClassifierService {
   rpc GetHealth(GetHealthRequest) returns (GetHealthResponse);
   rpc Predict(PredictRequest) returns (PredictResponse);
+  rpc GetDownloadStatus(GetDownloadStatusRequest) returns (GetDownloadStatusResponse);
+  rpc GetTrainingStatus(GetTrainingStatusRequest) returns (GetTrainingStatusResponse);
+  rpc WatchTraining(WatchTrainingRequest) returns (stream WatchTrainingResponse);
   rpc WatchDownload(WatchDownloadRequest) returns (stream WatchDownloadResponse);
 }
 
@@ -51,4 +54,64 @@ message WatchDownloadResponse {
   // RFC 3339 UTC timestamps, as in the HTTP event contract.
   string created_at = 7;
   optional string completed_at = 8;
+}
+
+message GetDownloadStatusRequest {
+  string job_id = 1;
+}
+
+message GetDownloadStatusResponse {
+  // The same snapshot as the first WatchDownload event.
+  WatchDownloadResponse snapshot = 1;
+}
+
+message GetTrainingStatusRequest {
+  string job_id = 1;
+}
+
+message GetTrainingStatusResponse {
+  TrainingSnapshot snapshot = 1;
+}
+
+message WatchTrainingRequest {
+  string job_id = 1;
+}
+
+message WatchTrainingResponse {
+  TrainingSnapshot snapshot = 1;
+}
+
+// Timestamps are RFC 3339 UTC. Absent scores have not been reported.
+message TrainingSnapshot {
+  string job_id = 1;
+  string status = 2;
+  double progress = 3;
+  optional int32 current_epoch = 4;
+  optional int32 total_epochs = 5;
+  TrainingMetrics current_metrics = 6;
+  TrainingResults final_results = 7;
+  optional string error = 8;
+  string created_at = 9;
+  optional string started_at = 10;
+  optional string completed_at = 11;
+}
+
+message TrainingMetrics {
+  optional int32 epoch = 1;
+  optional double loss = 2;
+  optional double accuracy = 3;
+  optional double val_loss = 4;
+  optional double val_accuracy = 5;
+}
+
+message TrainingResults {
+  optional double accuracy = 1;
+  optional double loss = 2;
+  optional double train_accuracy = 3;
+  optional double train_loss = 4;
+  optional double val_accuracy = 5;
+  optional double val_loss = 6;
+  optional double test_accuracy = 7;
+  optional double test_loss = 8;
+  optional string model_path = 9;
 }

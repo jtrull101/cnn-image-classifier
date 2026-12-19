@@ -61,6 +61,51 @@ public final class Classifier {
   static final
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_classifier_v1_WatchDownloadResponse_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_GetDownloadStatusRequest_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_GetDownloadStatusRequest_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_GetDownloadStatusResponse_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_GetDownloadStatusResponse_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_GetTrainingStatusRequest_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_GetTrainingStatusRequest_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_GetTrainingStatusResponse_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_GetTrainingStatusResponse_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_WatchTrainingRequest_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_WatchTrainingRequest_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_WatchTrainingResponse_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_WatchTrainingResponse_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_TrainingSnapshot_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_TrainingSnapshot_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_TrainingMetrics_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_TrainingMetrics_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_TrainingResults_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_TrainingResults_fieldAccessorTable;
 
   public static com.google.protobuf.Descriptors.FileDescriptor
       getDescriptor() {
@@ -91,15 +136,56 @@ public final class Classifier {
       "\210\001\001\022\022\n\ncreated_at\030\007 \001(\t\022\031\n\014completed_at\030" +
       "\010 \001(\tH\004\210\001\001B\n\n\010_messageB\017\n\r_dataset_nameB" +
       "\017\n\r_dataset_pathB\010\n\006_errorB\017\n\r_completed" +
-      "_at2\213\002\n\021ClassifierService\022N\n\tGetHealth\022\037" +
-      ".classifier.v1.GetHealthRequest\032 .classi" +
-      "fier.v1.GetHealthResponse\022H\n\007Predict\022\035.c" +
-      "lassifier.v1.PredictRequest\032\036.classifier" +
-      ".v1.PredictResponse\022\\\n\rWatchDownload\022#.c" +
-      "lassifier.v1.WatchDownloadRequest\032$.clas" +
-      "sifier.v1.WatchDownloadResponse0\001B-\n)com" +
-      ".canyouhearme.healthscan.classifier.v1P\001" +
-      "b\006proto3"
+      "_at\"*\n\030GetDownloadStatusRequest\022\016\n\006job_i" +
+      "d\030\001 \001(\t\"S\n\031GetDownloadStatusResponse\0226\n\010" +
+      "snapshot\030\001 \001(\0132$.classifier.v1.WatchDown" +
+      "loadResponse\"*\n\030GetTrainingStatusRequest" +
+      "\022\016\n\006job_id\030\001 \001(\t\"N\n\031GetTrainingStatusRes" +
+      "ponse\0221\n\010snapshot\030\001 \001(\0132\037.classifier.v1." +
+      "TrainingSnapshot\"&\n\024WatchTrainingRequest" +
+      "\022\016\n\006job_id\030\001 \001(\t\"J\n\025WatchTrainingRespons" +
+      "e\0221\n\010snapshot\030\001 \001(\0132\037.classifier.v1.Trai" +
+      "ningSnapshot\"\224\003\n\020TrainingSnapshot\022\016\n\006job" +
+      "_id\030\001 \001(\t\022\016\n\006status\030\002 \001(\t\022\020\n\010progress\030\003 " +
+      "\001(\001\022\032\n\rcurrent_epoch\030\004 \001(\005H\000\210\001\001\022\031\n\014total" +
+      "_epochs\030\005 \001(\005H\001\210\001\001\0227\n\017current_metrics\030\006 " +
+      "\001(\0132\036.classifier.v1.TrainingMetrics\0225\n\rf" +
+      "inal_results\030\007 \001(\0132\036.classifier.v1.Train" +
+      "ingResults\022\022\n\005error\030\010 \001(\tH\002\210\001\001\022\022\n\ncreate" +
+      "d_at\030\t \001(\t\022\027\n\nstarted_at\030\n \001(\tH\003\210\001\001\022\031\n\014c" +
+      "ompleted_at\030\013 \001(\tH\004\210\001\001B\020\n\016_current_epoch" +
+      "B\017\n\r_total_epochsB\010\n\006_errorB\r\n\013_started_" +
+      "atB\017\n\r_completed_at\"\277\001\n\017TrainingMetrics\022" +
+      "\022\n\005epoch\030\001 \001(\005H\000\210\001\001\022\021\n\004loss\030\002 \001(\001H\001\210\001\001\022\025" +
+      "\n\010accuracy\030\003 \001(\001H\002\210\001\001\022\025\n\010val_loss\030\004 \001(\001H" +
+      "\003\210\001\001\022\031\n\014val_accuracy\030\005 \001(\001H\004\210\001\001B\010\n\006_epoc" +
+      "hB\007\n\005_lossB\013\n\t_accuracyB\013\n\t_val_lossB\017\n\r" +
+      "_val_accuracy\"\365\002\n\017TrainingResults\022\025\n\010acc" +
+      "uracy\030\001 \001(\001H\000\210\001\001\022\021\n\004loss\030\002 \001(\001H\001\210\001\001\022\033\n\016t" +
+      "rain_accuracy\030\003 \001(\001H\002\210\001\001\022\027\n\ntrain_loss\030\004" +
+      " \001(\001H\003\210\001\001\022\031\n\014val_accuracy\030\005 \001(\001H\004\210\001\001\022\025\n\010" +
+      "val_loss\030\006 \001(\001H\005\210\001\001\022\032\n\rtest_accuracy\030\007 \001" +
+      "(\001H\006\210\001\001\022\026\n\ttest_loss\030\010 \001(\001H\007\210\001\001\022\027\n\nmodel" +
+      "_path\030\t \001(\tH\010\210\001\001B\013\n\t_accuracyB\007\n\005_lossB\021" +
+      "\n\017_train_accuracyB\r\n\013_train_lossB\017\n\r_val" +
+      "_accuracyB\013\n\t_val_lossB\020\n\016_test_accuracy" +
+      "B\014\n\n_test_lossB\r\n\013_model_path2\271\004\n\021Classi" +
+      "fierService\022N\n\tGetHealth\022\037.classifier.v1" +
+      ".GetHealthRequest\032 .classifier.v1.GetHea" +
+      "lthResponse\022H\n\007Predict\022\035.classifier.v1.P" +
+      "redictRequest\032\036.classifier.v1.PredictRes" +
+      "ponse\022f\n\021GetDownloadStatus\022\'.classifier." +
+      "v1.GetDownloadStatusRequest\032(.classifier" +
+      ".v1.GetDownloadStatusResponse\022f\n\021GetTrai" +
+      "ningStatus\022\'.classifier.v1.GetTrainingSt" +
+      "atusRequest\032(.classifier.v1.GetTrainingS" +
+      "tatusResponse\022\\\n\rWatchTraining\022#.classif" +
+      "ier.v1.WatchTrainingRequest\032$.classifier" +
+      ".v1.WatchTrainingResponse0\001\022\\\n\rWatchDown" +
+      "load\022#.classifier.v1.WatchDownloadReques" +
+      "t\032$.classifier.v1.WatchDownloadResponse0" +
+      "\001B-\n)com.canyouhearme.healthscan.classif" +
+      "ier.v1P\001b\006proto3"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,
@@ -147,6 +233,60 @@ public final class Classifier {
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_classifier_v1_WatchDownloadResponse_descriptor,
         new java.lang.String[] { "JobId", "Status", "Message", "DatasetName", "DatasetPath", "Error", "CreatedAt", "CompletedAt", });
+    internal_static_classifier_v1_GetDownloadStatusRequest_descriptor =
+      getDescriptor().getMessageTypes().get(6);
+    internal_static_classifier_v1_GetDownloadStatusRequest_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_GetDownloadStatusRequest_descriptor,
+        new java.lang.String[] { "JobId", });
+    internal_static_classifier_v1_GetDownloadStatusResponse_descriptor =
+      getDescriptor().getMessageTypes().get(7);
+    internal_static_classifier_v1_GetDownloadStatusResponse_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_GetDownloadStatusResponse_descriptor,
+        new java.lang.String[] { "Snapshot", });
+    internal_static_classifier_v1_GetTrainingStatusRequest_descriptor =
+      getDescriptor().getMessageTypes().get(8);
+    internal_static_classifier_v1_GetTrainingStatusRequest_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_GetTrainingStatusRequest_descriptor,
+        new java.lang.String[] { "JobId", });
+    internal_static_classifier_v1_GetTrainingStatusResponse_descriptor =
+      getDescriptor().getMessageTypes().get(9);
+    internal_static_classifier_v1_GetTrainingStatusResponse_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_GetTrainingStatusResponse_descriptor,
+        new java.lang.String[] { "Snapshot", });
+    internal_static_classifier_v1_WatchTrainingRequest_descriptor =
+      getDescriptor().getMessageTypes().get(10);
+    internal_static_classifier_v1_WatchTrainingRequest_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_WatchTrainingRequest_descriptor,
+        new java.lang.String[] { "JobId", });
+    internal_static_classifier_v1_WatchTrainingResponse_descriptor =
+      getDescriptor().getMessageTypes().get(11);
+    internal_static_classifier_v1_WatchTrainingResponse_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_WatchTrainingResponse_descriptor,
+        new java.lang.String[] { "Snapshot", });
+    internal_static_classifier_v1_TrainingSnapshot_descriptor =
+      getDescriptor().getMessageTypes().get(12);
+    internal_static_classifier_v1_TrainingSnapshot_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_TrainingSnapshot_descriptor,
+        new java.lang.String[] { "JobId", "Status", "Progress", "CurrentEpoch", "TotalEpochs", "CurrentMetrics", "FinalResults", "Error", "CreatedAt", "StartedAt", "CompletedAt", });
+    internal_static_classifier_v1_TrainingMetrics_descriptor =
+      getDescriptor().getMessageTypes().get(13);
+    internal_static_classifier_v1_TrainingMetrics_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_TrainingMetrics_descriptor,
+        new java.lang.String[] { "Epoch", "Loss", "Accuracy", "ValLoss", "ValAccuracy", });
+    internal_static_classifier_v1_TrainingResults_descriptor =
+      getDescriptor().getMessageTypes().get(14);
+    internal_static_classifier_v1_TrainingResults_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_TrainingResults_descriptor,
+        new java.lang.String[] { "Accuracy", "Loss", "TrainAccuracy", "TrainLoss", "ValAccuracy", "ValLoss", "TestAccuracy", "TestLoss", "ModelPath", });
     descriptor.resolveAllFeaturesImmutable();
   }
 

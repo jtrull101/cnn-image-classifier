@@ -9,6 +9,7 @@ from unittest.mock import ANY, AsyncMock, MagicMock, Mock, call
 
 import grpc
 import pytest
+from classifier.v1 import classifier_pb2 as rpc
 from classifier.v1.classifier_pb2 import (
     GetHealthRequest,
     GetHealthResponse,
@@ -25,6 +26,7 @@ from opentelemetry.trace import SpanKind, get_current_span
 from img_classifier_api import grpc_trial
 from img_classifier_api.compute_device import DeviceKind
 from img_classifier_api.grpc_trial import ClassifierService, bearer_token, grpc_address
+from img_classifier_api.routers import training
 from img_classifier_api.routers.datasets import (
     DownloadJobStatus,
     DownloadStatusResponse,
@@ -74,9 +76,13 @@ def test_trial_rejects_disabled_authorization() -> None:
         )
 
 
-@pytest.mark.parametrize("terminal", [True, False], ids=["terminal", "cancel"])
+@pytest.mark.parametrize(
+    "terminal",
+    [DownloadJobStatus.COMPLETED, DownloadJobStatus.FAILED, None],
+    ids=["completed", "failed", "cancel"],
+)
 async def test_download_stream_releases_subscription(
-    monkeypatch: pytest.MonkeyPatch, terminal: bool
+    monkeypatch: pytest.MonkeyPatch, terminal: DownloadJobStatus | None
 ) -> None:
     """A snapshot precedes updates, and both terminal and cancelled streams release the queue."""
     signer = Signer.generate()
@@ -94,9 +100,9 @@ async def test_download_stream_releases_subscription(
     job = DownloadStatusResponse(
         job_id=job_id,
         status=DownloadJobStatus.RUNNING,
-        message=None,
-        dataset_name=None,
-        dataset_path=None,
+        message="receiving",
+        dataset_name="sample",
+        dataset_path="datasets/sample",
         error=None,
         created_at=created,
         completed_at=None,
@@ -108,16 +114,30 @@ async def test_download_stream_releases_subscription(
             first = await anext(events)
             assert first.job_id == job_id
             assert first.status == "running"
+            assert first.message == "receiving"
+            assert first.dataset_name == "sample"
+            assert first.dataset_path == "datasets/sample"
+            read = await service.GetDownloadStatus(
+                rpc.GetDownloadStatusRequest(job_id=job_id), context
+            )
+            assert read.snapshot == first
             assert first.created_at == created.isoformat()
             assert not first.HasField("completed_at")
             assert download_events.subscriber_count(job_id) == 1
             if terminal:
                 download_jobs.update(
-                    job_id, status=DownloadJobStatus.COMPLETED, completed_at=created
+                    job_id,
+                    status=terminal,
+                    completed_at=created,
+                    error="download failed" if terminal == DownloadJobStatus.FAILED else None,
                 )
                 publish_download_status(job_id)
                 final = await anext(events)
-                assert final.status == "completed"
+                assert final.status == terminal.value
+                if terminal == DownloadJobStatus.FAILED:
+                    assert final.error == "download failed"
+                else:
+                    assert not final.HasField("error")
                 assert final.completed_at == created.isoformat()
                 with pytest.raises(StopAsyncIteration):
                     await anext(events)
@@ -334,3 +354,118 @@ async def test_internal_error_hides_cause(
     context.abort.assert_awaited_once_with(StatusCode.INTERNAL, "Classifier request failed")
     assert "gRPC GetHealth failed" in caplog.text
     assert "sentinel-secret" not in caplog.text
+
+
+@pytest.mark.parametrize("terminal", ["completed", "failed", "cancelled", "disconnect", "queued"])
+async def test_training_snapshots(monkeypatch: pytest.MonkeyPatch, terminal: str) -> None:
+    """Preserve optional scores and release the event queue on every exit."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(USER_ROLE))
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    job_id = uuid.uuid4().hex
+    created = datetime(2026, 1, 1, tzinfo=UTC)
+    training.training_jobs.add(
+        job_id,
+        training.TrainingStatusResponse(
+            job_id=job_id,
+            status=training.JobStatus.RUNNING,
+            progress=25.5,
+            current_epoch=1,
+            total_epochs=4,
+            current_metrics=training.TrainingMetrics(
+                epoch=1, loss=0, accuracy=0.5, val_loss=0.1, val_accuracy=0.9
+            ),
+            final_results=None,
+            error=None,
+            created_at=created,
+            started_at=created,
+            completed_at=None,
+        ),
+    )
+    try:
+        read = rpc.GetTrainingStatusRequest(job_id=job_id)
+        if terminal == "queued":
+            training.training_jobs.update(
+                job_id,
+                status=training.JobStatus.QUEUED,
+                progress=0,
+                current_epoch=None,
+                started_at=None,
+                current_metrics=None,
+            )
+            queued = (await service.GetTrainingStatus(read, context)).snapshot
+            assert queued == rpc.TrainingSnapshot(
+                job_id=job_id, status="queued", total_epochs=4, created_at=created.isoformat()
+            )
+            return
+        watch = service.WatchTraining(rpc.WatchTrainingRequest(job_id=job_id), context)
+        async with asyncio.timeout(5), aclosing(watch):
+            first = (await anext(watch)).snapshot
+            assert first == (await service.GetTrainingStatus(read, context)).snapshot
+            assert first == rpc.TrainingSnapshot(
+                job_id=job_id,
+                status="running",
+                progress=25.5,
+                current_epoch=1,
+                total_epochs=4,
+                current_metrics=rpc.TrainingMetrics(
+                    epoch=1, loss=0, accuracy=0.5, val_loss=0.1, val_accuracy=0.9
+                ),
+                created_at=created.isoformat(),
+                started_at=created.isoformat(),
+            )
+            assert training.training_events.subscriber_count(job_id) == 1
+            if terminal == "disconnect":
+                pending = asyncio.ensure_future(anext(watch))
+                asyncio.get_running_loop().call_soon(pending.cancel)
+                with pytest.raises(asyncio.CancelledError):
+                    await pending
+            else:
+                result = (
+                    training.TrainingResults(
+                        accuracy=0.8,
+                        loss=0.2,
+                        train_accuracy=0.9,
+                        train_loss=0.1,
+                        val_accuracy=0.7,
+                        val_loss=0.3,
+                        test_accuracy=0.8,
+                        test_loss=0,
+                        model_path="model.keras",
+                    )
+                    if terminal == "completed"
+                    else None
+                )
+                training.training_jobs.update(
+                    job_id,
+                    status=training.JobStatus(terminal),
+                    completed_at=created,
+                    final_results=result,
+                    error="failed" if terminal == "failed" else None,
+                )
+                training.publish_training_status(job_id)
+                final = (await anext(watch)).snapshot
+                assert final.status == terminal
+                assert final.completed_at == created.isoformat()
+                assert final.HasField("error") == (terminal == "failed")
+                assert final.HasField("final_results") == (terminal == "completed")
+                if terminal == "failed":
+                    assert final.error == "failed"
+                if result:
+                    assert final.final_results == rpc.TrainingResults(
+                        accuracy=0.8,
+                        loss=0.2,
+                        train_accuracy=0.9,
+                        train_loss=0.1,
+                        val_accuracy=0.7,
+                        val_loss=0.3,
+                        test_accuracy=0.8,
+                        test_loss=0,
+                        model_path="model.keras",
+                    )
+                with pytest.raises(StopAsyncIteration):
+                    await anext(watch)
+            assert training.training_events.subscriber_count(job_id) == 0
+    finally:
+        training.training_jobs.remove(job_id)
