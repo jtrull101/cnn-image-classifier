@@ -518,6 +518,8 @@ def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
     """Authenticated calls on a shared channel must meet the stack's load budget."""
     metadata = _metadata(stack)
     with _channel(stack) as channel, ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
+        # A lazy channel makes all initial callers wait on one TLS handshake.
+        grpc.channel_ready_future(channel).result(timeout=_P95_BUDGET_SECONDS)
         stub = ClassifierServiceStub(channel)
 
         def measure(_: int) -> float:
