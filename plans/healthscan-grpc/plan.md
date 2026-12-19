@@ -148,3 +148,4 @@ upload limit, event queue and OpenTelemetry providers.
       accepted alias fits a compact cursor (HTTP 422 or gRPC INVALID_ARGUMENT).
 - [x] Verify mTLS state changes across transports, denial and cleanup.
 - [x] Run contract, unit, integration, stress, chaos, load and mutation checks.
+- [x] Sign invalid-claim test tokens at execution so expiry cannot mask issuer failures.

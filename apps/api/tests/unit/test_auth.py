@@ -2,7 +2,7 @@
 
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +20,6 @@ pytestmark = pytest.mark.unit
 
 _SIGNER = Signer.generate()
 _OTHER_SIGNER = Signer.generate()
-_NOW = int(time.time())
 _READ = "/api/v1/models"
 _WRITE = "/api/v1/models/missing"
 _ISSUER_REFUSED = "IMG_CLASSIFIER_OIDC_ISSUER_URL must be an https:// URL"
@@ -45,27 +44,39 @@ def _bearer(token: str) -> dict[str, str]:
 
 def _hs256_signed_with_nothing_secret() -> str:
     """A symmetric token, which must never be accepted whatever its claims."""
-    claims = {"iss": ISSUER, "aud": AUDIENCE, "exp": _NOW + 300, "roles": [CREATOR_ROLE]}
+    claims = {
+        "iss": ISSUER,
+        "aud": AUDIENCE,
+        "exp": int(time.time()) + 300,
+        "roles": [CREATOR_ROLE],
+    }
     return jwt.encode(claims, "x" * 32, algorithm="HS256", headers={"kid": KEY_ID})
 
 
 @pytest.mark.parametrize(
     "token",
     [
-        pytest.param("not-a-jwt", id="garbage->401"),
-        pytest.param(_OTHER_SIGNER.token(USER_ROLE), id="other-key->401"),
-        pytest.param(_SIGNER.token(USER_ROLE, exp=_NOW - 60), id="expired->401"),
-        pytest.param(_SIGNER.token(USER_ROLE, exp=None), id="no-expiry->401"),
-        pytest.param(_SIGNER.token(USER_ROLE, iss="https://evil/realms/test"), id="issuer->401"),
-        pytest.param(_SIGNER.token(USER_ROLE, iss=None), id="no-issuer->401"),
-        pytest.param(_SIGNER.token(USER_ROLE, aud="health-scan-ai-api"), id="audience->401"),
-        pytest.param(_SIGNER.token(USER_ROLE, aud=None), id="no-audience->401"),
-        pytest.param(_hs256_signed_with_nothing_secret(), id="hs256->401"),
+        pytest.param(lambda: "not-a-jwt", id="garbage->401"),
+        pytest.param(lambda: _OTHER_SIGNER.token(USER_ROLE), id="other-key->401"),
+        pytest.param(
+            lambda: _SIGNER.token(USER_ROLE, exp=int(time.time()) - 60), id="expired->401"
+        ),
+        pytest.param(lambda: _SIGNER.token(USER_ROLE, exp=None), id="no-expiry->401"),
+        pytest.param(
+            lambda: _SIGNER.token(USER_ROLE, iss="https://evil/realms/test"), id="issuer->401"
+        ),
+        pytest.param(lambda: _SIGNER.token(USER_ROLE, iss=None), id="no-issuer->401"),
+        pytest.param(
+            lambda: _SIGNER.token(USER_ROLE, aud="health-scan-ai-api"), id="audience->401"
+        ),
+        pytest.param(lambda: _SIGNER.token(USER_ROLE, aud=None), id="no-audience->401"),
+        pytest.param(_hs256_signed_with_nothing_secret, id="hs256->401"),
     ],
 )
-def test_a_token_that_is_not_ours_is_refused(client: TestClient, token: str) -> None:
+def test_a_token_that_is_not_ours_is_refused(client: TestClient, token: Callable[[], str]) -> None:
     """Every defect in a token gives 401 with a Bearer challenge."""
-    response = client.get(_READ, headers=_bearer(token))
+    # Mutation workers can run longer than the token lifetime after collection.
+    response = client.get(_READ, headers=_bearer(token()))
 
     assert (response.status_code, response.json()["detail"]) == (401, "Invalid or expired token")
     assert response.headers["WWW-Authenticate"] == "Bearer"
