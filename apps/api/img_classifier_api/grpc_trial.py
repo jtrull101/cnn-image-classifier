@@ -1,6 +1,7 @@
 """Opt-in HealthScanAI transport sharing the HTTP application's models and jobs."""
 
 import asyncio
+import logging
 import os
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
@@ -26,6 +27,7 @@ from img_classifier_api.schemas import HealthCheckResponse
 from img_classifier_api.telemetry import Telemetry
 from img_classifier_api.upload_limit import max_upload_bytes
 
+logger = logging.getLogger(__name__)
 _BEARER = re.compile(r"bearer (\S+)", re.IGNORECASE)
 _ADDRESS = "IMG_CLASSIFIER_GRPC_ADDRESS"
 _TLS_DIR = "IMG_CLASSIFIER_GRPC_TLS_DIR"
@@ -121,9 +123,13 @@ class ClassifierService(services.ClassifierServiceServicer):
                 await context.abort(code, detail)
             except Exception as error:
                 code, detail = _INTERNAL
-                context.set_code(code)
-                context.set_details(detail)
-                raise RuntimeError(detail) from error
+                # Retain stack locations without logging the original message or exception chain.
+                logger.error(
+                    "gRPC %s failed",
+                    method,
+                    exc_info=RuntimeError(detail).with_traceback(error.__traceback__),
+                )
+                await context.abort(code, detail)
             finally:
                 span.set_attribute("rpc.grpc.status_code", code.value[0])
                 if code != StatusCode.OK:

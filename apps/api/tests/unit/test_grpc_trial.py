@@ -86,7 +86,9 @@ async def test_download_stream_releases_subscription(
         ("authorization", f"Bearer {signer.token(USER_ROLE)}"),
     )
     context.time_remaining.return_value = 10
-    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    meter = Mock()
+    duration = meter.get_meter.return_value.create_histogram.return_value
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), meter))
     job_id = uuid.uuid4().hex
     created = datetime(2026, 1, 1, tzinfo=UTC)
     job = DownloadStatusResponse(
@@ -119,6 +121,14 @@ async def test_download_stream_releases_subscription(
                 assert final.completed_at == created.isoformat()
                 with pytest.raises(StopAsyncIteration):
                     await anext(events)
+            else:
+                # Schedule cancellation behind the read so it reaches the empty queue first.
+                pending = asyncio.ensure_future(anext(events))
+                asyncio.get_running_loop().call_soon(pending.cancel)
+                with pytest.raises(asyncio.CancelledError):
+                    await pending
+                assert download_events.subscriber_count(job_id) == 0
+                assert duration.record.call_args.args[1]["rpc.status"] == "CANCELLED"
     finally:
         download_jobs.remove(job_id)
     assert download_events.subscriber_count(job_id) == 0
@@ -308,3 +318,19 @@ async def test_listener_configuration_and_drain(monkeypatch: pytest.MonkeyPatch)
     register.assert_called_once_with(ANY, server)
     service = register.call_args.args[0]
     assert service.app is app and service.health is health
+
+
+async def test_internal_error_hides_cause(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Keep sensitive details out of both the RPC status and the formatted server traceback."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(USER_ROLE))
+    health = AsyncMock(side_effect=ValueError("sentinel-secret"))
+    service = ClassifierService(FastAPI(), health, Telemetry(MagicMock(), Mock()))
+    with pytest.raises(aio.AbortError):
+        await service.GetHealth(GetHealthRequest(), context)
+    context.abort.assert_awaited_once_with(StatusCode.INTERNAL, "Classifier request failed")
+    assert "gRPC GetHealth failed" in caplog.text
+    assert "sentinel-secret" not in caplog.text
