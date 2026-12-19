@@ -302,7 +302,9 @@ bad images or missing deadlines INVALID_ARGUMENT, missing models or jobs NOT_FOU
 and oversized images RESOURCE_EXHAUSTED. TLS failures happen before RPC handling.
 
 Edit `proto/classifier/v1/classifier.proto` and run `make grpc` on Linux amd64.
-Commit the generated `sdk/python/classifier` and `sdk/java` sources together.
-`make grpc-check` lints and regenerates both clients, then compares against the
-committed files. It checks compatibility with the schema in `origin/main` when
+Commit the schema and generated Java sources in `sdk/java`. The Python package in
+`proto/` compiles bindings into its wheel during installation. Run `make sync`
+after schema changes. `make grpc-check` compares a wheel built from the source
+distribution with fresh compiler output and verifies the committed Java sources.
+It checks compatibility with the schema in `origin/main` when
 present. Set `GRPC_BASE` to a different local Git revision to check another base.

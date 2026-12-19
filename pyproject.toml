@@ -17,7 +17,7 @@ dependencies = [
 
 [tool.uv.workspace]
 members = [
-    "sdk/python",
+    "proto",
     "apps/api",
     "packages/cli",
     "packages/config",

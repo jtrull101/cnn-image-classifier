@@ -103,7 +103,8 @@ summed to one within 0.001. These preliminary numbers cover three of the 19 oper
   service bearer token and deadline. Reuse the loaded models and download event hub.
 - [x] Test with a generated client on loopback, including missing identity, corrupt
   images, concurrent calls, terminal events, cancellation and shutdown.
-- [ ] Verify generated files, the existing HTTP contract and the full test suite.
+- [x] Build Python bindings from the packaged schema and compare the wheel with fresh output.
+- [x] Verify generated files, the existing HTTP contract and the full test suite.
 
 The listener stays off until explicitly configured. A partial trial cannot switch
 HealthScanAI over. Keep that change pending until all 19 operations are supported.
@@ -115,8 +116,8 @@ the stream snapshot, terminal event and cancellation cleanup. Both generated
 clients verified NOT_FOUND on the wire. A live successful download through
 HealthScanAI is still pending. HealthScanAI itself remains on HTTP and SSE.
 
-The schema and generated clients live in `proto/classifier/v1`, `sdk/python`
-and `sdk/java`. The Linux amd64 generation toolchain pins the Python compiler
+The Python wheel compiles `proto/classifier/v1` during the build. Commit the schema
+and the generated Java sources in `sdk/java`. The Linux amd64 generation toolchain pins the Python compiler
 and Buf in the uv lock and verifies Maven Central executables by SHA-256.
 The classifier reuses the gRPC runtime and Protobuf versions already locked for
 TensorFlow. A deliberate temporary deletion of Predict failed the Buf compatibility

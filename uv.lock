@@ -968,7 +968,7 @@ requires-dist = [
     { name = "img-classifier-config", editable = "packages/config" },
     { name = "img-classifier-data", editable = "packages/data" },
     { name = "img-classifier-models", editable = "packages/models" },
-    { name = "img-classifier-rpc", editable = "sdk/python" },
+    { name = "img-classifier-rpc", editable = "proto" },
     { name = "img-classifier-training", editable = "packages/training" },
     { name = "img-classifier-utils", editable = "packages/utils" },
     { name = "jinja2", specifier = "==3.1.6" },
@@ -1073,7 +1073,7 @@ requires-dist = [
 [[package]]
 name = "img-classifier-rpc"
 version = "0.1.0"
-source = { editable = "sdk/python" }
+source = { editable = "proto" }
 dependencies = [
     { name = "grpcio" },
     { name = "protobuf" },

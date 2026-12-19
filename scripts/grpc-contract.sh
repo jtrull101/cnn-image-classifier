@@ -37,8 +37,9 @@ python -m grpc_tools.protoc -Iproto --python_out="$work/python" --pyi_out="$work
 find "$work/java" -name "*.java" -exec sed -i 's/[[:blank:]]*$//; ${/^$/d;}' {} +
 if [[ $1 == generate ]]; then
     mkdir -p sdk/java
-    cp -R "$work/python/classifier" sdk/python/
     cp -R "$work/java/com" sdk/java/
 fi
-diff -ru --exclude=__pycache__ sdk/python/classifier "$work/python/classifier"
+uv build --directory proto --out-dir "$work/dist"
+python -m zipfile -e "$work"/dist/*.whl "$work/wheel"
+diff -ru "$work/python/classifier" "$work/wheel/classifier"
 diff -ru sdk/java "$work/java"
