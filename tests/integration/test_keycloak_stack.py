@@ -550,8 +550,14 @@ def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
                 assert jobs.total >= len(jobs.jobs)
             return time.monotonic() - start
 
-        seconds = sorted(pool.map(measure, range(_LOAD_REQUESTS)))
-    assert seconds[int(len(seconds) * 0.95)] < _P95_BUDGET_SECONDS
+        measured = tuple(pool.map(measure, range(_LOAD_REQUESTS)))
+        seconds = sorted(measured)
+    p95 = seconds[int(len(seconds) * 0.95)]
+    assert p95 < _P95_BUDGET_SECONDS, (
+        f"{operation} p95={p95:.3f}s, max={seconds[-1]:.3f}s, "
+        f"over-budget request indices="
+        f"{tuple(i for i, elapsed in enumerate(measured) if elapsed >= _P95_BUDGET_SECONDS)}"
+    )
 
 
 @pytest.mark.parametrize("operation", ["GetTrainingStatus", "GetDownloadStatus", "WatchTraining"])

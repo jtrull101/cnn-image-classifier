@@ -149,3 +149,6 @@ upload limit, event queue and OpenTelemetry providers.
 - [x] Verify mTLS state changes across transports, denial and cleanup.
 - [x] Run contract, unit, integration, stress, chaos, load and mutation checks.
 - [x] Sign invalid-claim test tokens at execution so expiry cannot mask issuer failures.
+- [ ] Identify the cause of the 4.12 s health p95 on runner 50535433061.
+      All 36 stack cases passed locally with a 22.5 ms maximum for health.
+      Capture over-budget request positions without changing the 400-call, 20-client test.
