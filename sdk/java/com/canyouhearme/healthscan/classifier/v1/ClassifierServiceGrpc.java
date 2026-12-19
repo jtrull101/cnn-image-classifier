@@ -1,0 +1,507 @@
+package com.canyouhearme.healthscan.classifier.v1;
+
+import static io.grpc.MethodDescriptor.generateFullMethodName;
+
+/**
+ * <pre>
+ * All calls require mTLS, a Keycloak bearer token and a finite deadline.
+ * </pre>
+ */
+@io.grpc.stub.annotations.GrpcGenerated
+public final class ClassifierServiceGrpc {
+
+  private ClassifierServiceGrpc() {}
+
+  public static final java.lang.String SERVICE_NAME = "classifier.v1.ClassifierService";
+
+  // Static method descriptors that strictly reflect the proto.
+  private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.GetHealthRequest,
+      com.canyouhearme.healthscan.classifier.v1.GetHealthResponse> getGetHealthMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "GetHealth",
+      requestType = com.canyouhearme.healthscan.classifier.v1.GetHealthRequest.class,
+      responseType = com.canyouhearme.healthscan.classifier.v1.GetHealthResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.GetHealthRequest,
+      com.canyouhearme.healthscan.classifier.v1.GetHealthResponse> getGetHealthMethod() {
+    io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.GetHealthRequest, com.canyouhearme.healthscan.classifier.v1.GetHealthResponse> getGetHealthMethod;
+    if ((getGetHealthMethod = ClassifierServiceGrpc.getGetHealthMethod) == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        if ((getGetHealthMethod = ClassifierServiceGrpc.getGetHealthMethod) == null) {
+          ClassifierServiceGrpc.getGetHealthMethod = getGetHealthMethod =
+              io.grpc.MethodDescriptor.<com.canyouhearme.healthscan.classifier.v1.GetHealthRequest, com.canyouhearme.healthscan.classifier.v1.GetHealthResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "GetHealth"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.GetHealthRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.GetHealthResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new ClassifierServiceMethodDescriptorSupplier("GetHealth"))
+              .build();
+        }
+      }
+    }
+    return getGetHealthMethod;
+  }
+
+  private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.PredictRequest,
+      com.canyouhearme.healthscan.classifier.v1.PredictResponse> getPredictMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "Predict",
+      requestType = com.canyouhearme.healthscan.classifier.v1.PredictRequest.class,
+      responseType = com.canyouhearme.healthscan.classifier.v1.PredictResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.PredictRequest,
+      com.canyouhearme.healthscan.classifier.v1.PredictResponse> getPredictMethod() {
+    io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.PredictRequest, com.canyouhearme.healthscan.classifier.v1.PredictResponse> getPredictMethod;
+    if ((getPredictMethod = ClassifierServiceGrpc.getPredictMethod) == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        if ((getPredictMethod = ClassifierServiceGrpc.getPredictMethod) == null) {
+          ClassifierServiceGrpc.getPredictMethod = getPredictMethod =
+              io.grpc.MethodDescriptor.<com.canyouhearme.healthscan.classifier.v1.PredictRequest, com.canyouhearme.healthscan.classifier.v1.PredictResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "Predict"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.PredictRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.PredictResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new ClassifierServiceMethodDescriptorSupplier("Predict"))
+              .build();
+        }
+      }
+    }
+    return getPredictMethod;
+  }
+
+  private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest,
+      com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse> getWatchDownloadMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "WatchDownload",
+      requestType = com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest.class,
+      responseType = com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.SERVER_STREAMING)
+  public static io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest,
+      com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse> getWatchDownloadMethod() {
+    io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest, com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse> getWatchDownloadMethod;
+    if ((getWatchDownloadMethod = ClassifierServiceGrpc.getWatchDownloadMethod) == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        if ((getWatchDownloadMethod = ClassifierServiceGrpc.getWatchDownloadMethod) == null) {
+          ClassifierServiceGrpc.getWatchDownloadMethod = getWatchDownloadMethod =
+              io.grpc.MethodDescriptor.<com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest, com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.SERVER_STREAMING)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "WatchDownload"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new ClassifierServiceMethodDescriptorSupplier("WatchDownload"))
+              .build();
+        }
+      }
+    }
+    return getWatchDownloadMethod;
+  }
+
+  /**
+   * Creates a new async stub that supports all call types for the service
+   */
+  public static ClassifierServiceStub newStub(io.grpc.Channel channel) {
+    io.grpc.stub.AbstractStub.StubFactory<ClassifierServiceStub> factory =
+      new io.grpc.stub.AbstractStub.StubFactory<ClassifierServiceStub>() {
+        @java.lang.Override
+        public ClassifierServiceStub newStub(io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+          return new ClassifierServiceStub(channel, callOptions);
+        }
+      };
+    return ClassifierServiceStub.newStub(factory, channel);
+  }
+
+  /**
+   * Creates a new blocking-style stub that supports all types of calls on the service
+   */
+  public static ClassifierServiceBlockingV2Stub newBlockingV2Stub(
+      io.grpc.Channel channel) {
+    io.grpc.stub.AbstractStub.StubFactory<ClassifierServiceBlockingV2Stub> factory =
+      new io.grpc.stub.AbstractStub.StubFactory<ClassifierServiceBlockingV2Stub>() {
+        @java.lang.Override
+        public ClassifierServiceBlockingV2Stub newStub(io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+          return new ClassifierServiceBlockingV2Stub(channel, callOptions);
+        }
+      };
+    return ClassifierServiceBlockingV2Stub.newStub(factory, channel);
+  }
+
+  /**
+   * Creates a new blocking-style stub that supports unary and streaming output calls on the service
+   */
+  public static ClassifierServiceBlockingStub newBlockingStub(
+      io.grpc.Channel channel) {
+    io.grpc.stub.AbstractStub.StubFactory<ClassifierServiceBlockingStub> factory =
+      new io.grpc.stub.AbstractStub.StubFactory<ClassifierServiceBlockingStub>() {
+        @java.lang.Override
+        public ClassifierServiceBlockingStub newStub(io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+          return new ClassifierServiceBlockingStub(channel, callOptions);
+        }
+      };
+    return ClassifierServiceBlockingStub.newStub(factory, channel);
+  }
+
+  /**
+   * Creates a new ListenableFuture-style stub that supports unary calls on the service
+   */
+  public static ClassifierServiceFutureStub newFutureStub(
+      io.grpc.Channel channel) {
+    io.grpc.stub.AbstractStub.StubFactory<ClassifierServiceFutureStub> factory =
+      new io.grpc.stub.AbstractStub.StubFactory<ClassifierServiceFutureStub>() {
+        @java.lang.Override
+        public ClassifierServiceFutureStub newStub(io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+          return new ClassifierServiceFutureStub(channel, callOptions);
+        }
+      };
+    return ClassifierServiceFutureStub.newStub(factory, channel);
+  }
+
+  /**
+   * <pre>
+   * All calls require mTLS, a Keycloak bearer token and a finite deadline.
+   * </pre>
+   */
+  public interface AsyncService {
+
+    /**
+     */
+    default void getHealth(com.canyouhearme.healthscan.classifier.v1.GetHealthRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetHealthResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getGetHealthMethod(), responseObserver);
+    }
+
+    /**
+     */
+    default void predict(com.canyouhearme.healthscan.classifier.v1.PredictRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.PredictResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getPredictMethod(), responseObserver);
+    }
+
+    /**
+     */
+    default void watchDownload(com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getWatchDownloadMethod(), responseObserver);
+    }
+  }
+
+  /**
+   * Base class for the server implementation of the service ClassifierService.
+   * <pre>
+   * All calls require mTLS, a Keycloak bearer token and a finite deadline.
+   * </pre>
+   */
+  public static abstract class ClassifierServiceImplBase
+      implements io.grpc.BindableService, AsyncService {
+
+    @java.lang.Override public final io.grpc.ServerServiceDefinition bindService() {
+      return ClassifierServiceGrpc.bindService(this);
+    }
+  }
+
+  /**
+   * A stub to allow clients to do asynchronous rpc calls to service ClassifierService.
+   * <pre>
+   * All calls require mTLS, a Keycloak bearer token and a finite deadline.
+   * </pre>
+   */
+  public static final class ClassifierServiceStub
+      extends io.grpc.stub.AbstractAsyncStub<ClassifierServiceStub> {
+    private ClassifierServiceStub(
+        io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+      super(channel, callOptions);
+    }
+
+    @java.lang.Override
+    protected ClassifierServiceStub build(
+        io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+      return new ClassifierServiceStub(channel, callOptions);
+    }
+
+    /**
+     */
+    public void getHealth(com.canyouhearme.healthscan.classifier.v1.GetHealthRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetHealthResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getGetHealthMethod(), getCallOptions()), request, responseObserver);
+    }
+
+    /**
+     */
+    public void predict(com.canyouhearme.healthscan.classifier.v1.PredictRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.PredictResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getPredictMethod(), getCallOptions()), request, responseObserver);
+    }
+
+    /**
+     */
+    public void watchDownload(com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncServerStreamingCall(
+          getChannel().newCall(getWatchDownloadMethod(), getCallOptions()), request, responseObserver);
+    }
+  }
+
+  /**
+   * A stub to allow clients to do synchronous rpc calls to service ClassifierService.
+   * <pre>
+   * All calls require mTLS, a Keycloak bearer token and a finite deadline.
+   * </pre>
+   */
+  public static final class ClassifierServiceBlockingV2Stub
+      extends io.grpc.stub.AbstractBlockingStub<ClassifierServiceBlockingV2Stub> {
+    private ClassifierServiceBlockingV2Stub(
+        io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+      super(channel, callOptions);
+    }
+
+    @java.lang.Override
+    protected ClassifierServiceBlockingV2Stub build(
+        io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+      return new ClassifierServiceBlockingV2Stub(channel, callOptions);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.GetHealthResponse getHealth(com.canyouhearme.healthscan.classifier.v1.GetHealthRequest request) throws io.grpc.StatusException {
+      return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
+          getChannel(), getGetHealthMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.PredictResponse predict(com.canyouhearme.healthscan.classifier.v1.PredictRequest request) throws io.grpc.StatusException {
+      return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
+          getChannel(), getPredictMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    @io.grpc.ExperimentalApi("https://github.com/grpc/grpc-java/issues/10918")
+    public io.grpc.stub.BlockingClientCall<?, com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse>
+        watchDownload(com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest request) {
+      return io.grpc.stub.ClientCalls.blockingV2ServerStreamingCall(
+          getChannel(), getWatchDownloadMethod(), getCallOptions(), request);
+    }
+  }
+
+  /**
+   * A stub to allow clients to do limited synchronous rpc calls to service ClassifierService.
+   * <pre>
+   * All calls require mTLS, a Keycloak bearer token and a finite deadline.
+   * </pre>
+   */
+  public static final class ClassifierServiceBlockingStub
+      extends io.grpc.stub.AbstractBlockingStub<ClassifierServiceBlockingStub> {
+    private ClassifierServiceBlockingStub(
+        io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+      super(channel, callOptions);
+    }
+
+    @java.lang.Override
+    protected ClassifierServiceBlockingStub build(
+        io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+      return new ClassifierServiceBlockingStub(channel, callOptions);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.GetHealthResponse getHealth(com.canyouhearme.healthscan.classifier.v1.GetHealthRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getGetHealthMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.PredictResponse predict(com.canyouhearme.healthscan.classifier.v1.PredictRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getPredictMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public java.util.Iterator<com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse> watchDownload(
+        com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest request) {
+      return io.grpc.stub.ClientCalls.blockingServerStreamingCall(
+          getChannel(), getWatchDownloadMethod(), getCallOptions(), request);
+    }
+  }
+
+  /**
+   * A stub to allow clients to do ListenableFuture-style rpc calls to service ClassifierService.
+   * <pre>
+   * All calls require mTLS, a Keycloak bearer token and a finite deadline.
+   * </pre>
+   */
+  public static final class ClassifierServiceFutureStub
+      extends io.grpc.stub.AbstractFutureStub<ClassifierServiceFutureStub> {
+    private ClassifierServiceFutureStub(
+        io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+      super(channel, callOptions);
+    }
+
+    @java.lang.Override
+    protected ClassifierServiceFutureStub build(
+        io.grpc.Channel channel, io.grpc.CallOptions callOptions) {
+      return new ClassifierServiceFutureStub(channel, callOptions);
+    }
+
+    /**
+     */
+    public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.GetHealthResponse> getHealth(
+        com.canyouhearme.healthscan.classifier.v1.GetHealthRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getGetHealthMethod(), getCallOptions()), request);
+    }
+
+    /**
+     */
+    public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.PredictResponse> predict(
+        com.canyouhearme.healthscan.classifier.v1.PredictRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getPredictMethod(), getCallOptions()), request);
+    }
+  }
+
+  private static final int METHODID_GET_HEALTH = 0;
+  private static final int METHODID_PREDICT = 1;
+  private static final int METHODID_WATCH_DOWNLOAD = 2;
+
+  private static final class MethodHandlers<Req, Resp> implements
+      io.grpc.stub.ServerCalls.UnaryMethod<Req, Resp>,
+      io.grpc.stub.ServerCalls.ServerStreamingMethod<Req, Resp>,
+      io.grpc.stub.ServerCalls.ClientStreamingMethod<Req, Resp>,
+      io.grpc.stub.ServerCalls.BidiStreamingMethod<Req, Resp> {
+    private final AsyncService serviceImpl;
+    private final int methodId;
+
+    MethodHandlers(AsyncService serviceImpl, int methodId) {
+      this.serviceImpl = serviceImpl;
+      this.methodId = methodId;
+    }
+
+    @java.lang.Override
+    @java.lang.SuppressWarnings("unchecked")
+    public void invoke(Req request, io.grpc.stub.StreamObserver<Resp> responseObserver) {
+      switch (methodId) {
+        case METHODID_GET_HEALTH:
+          serviceImpl.getHealth((com.canyouhearme.healthscan.classifier.v1.GetHealthRequest) request,
+              (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetHealthResponse>) responseObserver);
+          break;
+        case METHODID_PREDICT:
+          serviceImpl.predict((com.canyouhearme.healthscan.classifier.v1.PredictRequest) request,
+              (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.PredictResponse>) responseObserver);
+          break;
+        case METHODID_WATCH_DOWNLOAD:
+          serviceImpl.watchDownload((com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest) request,
+              (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse>) responseObserver);
+          break;
+        default:
+          throw new AssertionError();
+      }
+    }
+
+    @java.lang.Override
+    @java.lang.SuppressWarnings("unchecked")
+    public io.grpc.stub.StreamObserver<Req> invoke(
+        io.grpc.stub.StreamObserver<Resp> responseObserver) {
+      switch (methodId) {
+        default:
+          throw new AssertionError();
+      }
+    }
+  }
+
+  public static final io.grpc.ServerServiceDefinition bindService(AsyncService service) {
+    return io.grpc.ServerServiceDefinition.builder(getServiceDescriptor())
+        .addMethod(
+          getGetHealthMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.canyouhearme.healthscan.classifier.v1.GetHealthRequest,
+              com.canyouhearme.healthscan.classifier.v1.GetHealthResponse>(
+                service, METHODID_GET_HEALTH)))
+        .addMethod(
+          getPredictMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.canyouhearme.healthscan.classifier.v1.PredictRequest,
+              com.canyouhearme.healthscan.classifier.v1.PredictResponse>(
+                service, METHODID_PREDICT)))
+        .addMethod(
+          getWatchDownloadMethod(),
+          io.grpc.stub.ServerCalls.asyncServerStreamingCall(
+            new MethodHandlers<
+              com.canyouhearme.healthscan.classifier.v1.WatchDownloadRequest,
+              com.canyouhearme.healthscan.classifier.v1.WatchDownloadResponse>(
+                service, METHODID_WATCH_DOWNLOAD)))
+        .build();
+  }
+
+  private static abstract class ClassifierServiceBaseDescriptorSupplier
+      implements io.grpc.protobuf.ProtoFileDescriptorSupplier, io.grpc.protobuf.ProtoServiceDescriptorSupplier {
+    ClassifierServiceBaseDescriptorSupplier() {}
+
+    @java.lang.Override
+    public com.google.protobuf.Descriptors.FileDescriptor getFileDescriptor() {
+      return com.canyouhearme.healthscan.classifier.v1.Classifier.getDescriptor();
+    }
+
+    @java.lang.Override
+    public com.google.protobuf.Descriptors.ServiceDescriptor getServiceDescriptor() {
+      return getFileDescriptor().findServiceByName("ClassifierService");
+    }
+  }
+
+  private static final class ClassifierServiceFileDescriptorSupplier
+      extends ClassifierServiceBaseDescriptorSupplier {
+    ClassifierServiceFileDescriptorSupplier() {}
+  }
+
+  private static final class ClassifierServiceMethodDescriptorSupplier
+      extends ClassifierServiceBaseDescriptorSupplier
+      implements io.grpc.protobuf.ProtoMethodDescriptorSupplier {
+    private final java.lang.String methodName;
+
+    ClassifierServiceMethodDescriptorSupplier(java.lang.String methodName) {
+      this.methodName = methodName;
+    }
+
+    @java.lang.Override
+    public com.google.protobuf.Descriptors.MethodDescriptor getMethodDescriptor() {
+      return getServiceDescriptor().findMethodByName(methodName);
+    }
+  }
+
+  private static volatile io.grpc.ServiceDescriptor serviceDescriptor;
+
+  public static io.grpc.ServiceDescriptor getServiceDescriptor() {
+    io.grpc.ServiceDescriptor result = serviceDescriptor;
+    if (result == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        result = serviceDescriptor;
+        if (result == null) {
+          serviceDescriptor = result = io.grpc.ServiceDescriptor.newBuilder(SERVICE_NAME)
+              .setSchemaDescriptor(new ClassifierServiceFileDescriptorSupplier())
+              .addMethod(getGetHealthMethod())
+              .addMethod(getPredictMethod())
+              .addMethod(getWatchDownloadMethod())
+              .build();
+        }
+      }
+    }
+    return result;
+  }
+}

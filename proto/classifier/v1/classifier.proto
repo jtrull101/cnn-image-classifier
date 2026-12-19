@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package classifier.v1;
+
+option java_multiple_files = true;
+option java_package = "com.canyouhearme.healthscan.classifier.v1";
+
+// All calls require mTLS, a Keycloak bearer token and a finite deadline.
+service ClassifierService {
+  rpc GetHealth(GetHealthRequest) returns (GetHealthResponse);
+  rpc Predict(PredictRequest) returns (PredictResponse);
+  rpc WatchDownload(WatchDownloadRequest) returns (stream WatchDownloadResponse);
+}
+
+message GetHealthRequest {}
+
+message GetHealthResponse {
+  string status = 1;
+  uint32 models_loaded = 2;
+  optional string current_model = 3;
+  uint32 websocket_connections = 4;
+  string compute_device = 5;
+  uint32 gpu_count = 6;
+}
+
+// Like HealthScanAI's HTTP prediction, this call never saves history.
+message PredictRequest {
+  bytes image = 1;
+  optional string model_name = 2;
+}
+
+message PredictResponse {
+  string class_name = 1;
+  double confidence = 2;
+  map<string, double> probabilities = 3;
+  string model_name = 4;
+}
+
+message WatchDownloadRequest {
+  string job_id = 1;
+}
+
+// The current snapshot comes first. A completed or failed snapshot closes the stream.
+message WatchDownloadResponse {
+  string job_id = 1;
+  string status = 2;
+  optional string message = 3;
+  optional string dataset_name = 4;
+  optional string dataset_path = 5;
+  optional string error = 6;
+  // RFC 3339 UTC timestamps, as in the HTTP event contract.
+  string created_at = 7;
+  optional string completed_at = 8;
+}

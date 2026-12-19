@@ -24,6 +24,9 @@ repeat the inventory before cutover. Cover every new call added during the trial
 ## Delivery order
 
 - [x] Inventory the current callers, including method references and the SSE relay.
+- [x] Match the Java prediction settings with history disabled in both clients.
+- [x] Measure the generated Java HTTP client in repeated isolated runs and record
+  classifier CPU, memory and device alongside latency and throughput.
 - [ ] Agree on parity fixtures and numeric latency, throughput, resource and error budgets
   from a repeatable HTTP baseline. Use synthetic images and isolated workspaces.
 - [ ] Define versioned `classifier.v1` Protobuf services with explicit request, response
@@ -51,7 +54,7 @@ repeat the inventory before cutover. Cover every new call added during the trial
 
 ## Acceptance tests
 
-All implementation coverage is planned. A passing trial requires both repositories.
+A passing trial requires both repositories. See the first transport slice below for verified coverage.
 
 | Category | Scenario |
 |---|---|
@@ -69,7 +72,12 @@ All implementation coverage is planned. A passing trial requires both repositori
 Who provisions the service certificates,
 and what measured regression limits will determine adoption?
 
-## Initial HTTP measurements
+## HTTP baseline
+
+Use the [matched Java runs](http-baseline.md) for transport comparisons. The earlier
+Python run below included history writes, which HealthScanAI disables.
+
+### Initial Python measurements
 
 Use isolated local containers and synthetic images for the trial. At classifier
 `27d7e944`, a Python HTTPX client sent a Keycloak service token over HTTPS through
@@ -85,5 +93,33 @@ nearest rank. All 300 calls returned 200.
 
 Predictions cycled through eight 224×224 RGB JPEGs from the integration suite's
 `_make_test_jpeg` with seeds 42 through 49. Confidence was in range and probabilities
-summed to one within 0.001. Repeat with the actual Java client and record resource use
-before setting budgets. These preliminary numbers cover three of the 19 operations.
+summed to one within 0.001. These preliminary numbers cover three of the 19 operations.
+
+## First transport slice
+
+- [x] Pin the compiler, lint and compatibility tools. Generate Python and Java clients
+  for detailed health, prediction without history and the download event stream.
+- [x] Start a separate opt-in mTLS listener inside the API lifespan. Require a
+  service bearer token and deadline. Reuse the loaded models and download event hub.
+- [x] Test with a generated client on loopback, including missing identity, corrupt
+  images, concurrent calls, terminal events, cancellation and shutdown.
+- [x] Build Python bindings from the packaged schema and compare the wheel with fresh output.
+- [x] Verify generated files, the existing HTTP contract and the full test suite.
+
+The listener stays off until explicitly configured. A partial trial cannot switch
+HealthScanAI over. Keep that change pending until all 19 operations are supported.
+
+The first slice implements 3 of 19 operations. [Paired measurements](paired-trial.md)
+cover 1,600 successful Java requests across four stacks. The generated Python
+client checked parity with HTTP on the real container. Local unit tests verified
+the stream snapshot, terminal event and cancellation cleanup. Both generated
+clients verified NOT_FOUND on the wire. A live successful download through
+HealthScanAI is still pending. HealthScanAI itself remains on HTTP and SSE.
+
+The Python wheel compiles `proto/classifier/v1` during the build. Commit the schema
+and the generated Java sources in `sdk/java`. The Linux amd64 generation toolchain pins the Python compiler
+and Buf in the uv lock and verifies Maven Central executables by SHA-256.
+The classifier reuses the gRPC runtime and Protobuf versions already locked for
+TensorFlow. A deliberate temporary deletion of Predict failed the Buf compatibility
+check. The new listener shares the API lifespan, Keycloak policy, model manager,
+upload limit, event queue and OpenTelemetry providers.

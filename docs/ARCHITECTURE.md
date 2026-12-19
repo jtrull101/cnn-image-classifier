@@ -277,3 +277,34 @@ A package that cannot pass is named in `ALLOWED_BY_NAME` with the reason someone
 NVIDIA's CUDA runtime (see [ADR 12](adr/0012-ship-only-the-cuda-files-nvidia-lists-and-train-without-xla.md)),
 `text-unidecode` (Artistic or GPL, tests only), `namex` and `wrapt` (empty or prose metadata). A named
 package that starts passing on its own fails the check, so the list only shrinks.
+
+## HealthScanAI gRPC trial
+
+[ADR 23](adr/0023-trial-grpc-in-the-api-process.md) describes the optional listener.
+The default deployment remains HTTP only. To enable the trial on an internal Compose
+network, add `docker-compose.grpc.yml` to the existing Compose files. Set
+`IMG_CLASSIFIER_GRPC_TLS_DIR` to a private host directory outside the checkout.
+It must contain a PEM server chain named `server.crt`, its private key `server.key`
+and a dedicated client signing CA bundle `client-ca.crt`. Give UID 10001 read access.
+Keep the client key and CA signing key off the server. Issue a server certificate
+valid for the DNS name used by the client. Restart the service after rotation.
+
+Compose clients use `api:50051`. The overlay publishes no host port. Outside Compose,
+set both `IMG_CLASSIFIER_GRPC_ADDRESS` and `IMG_CLASSIFIER_GRPC_TLS_DIR` in the API
+process. Omit the address to disable the listener. A disabled HTTP authentication
+setting is incompatible with enabling gRPC.
+
+Each call requires a trusted client certificate, a deadline and an
+`authorization` metadata value containing `Bearer` followed by a Keycloak access
+token with the user or creator role. Pass W3C `traceparent` metadata for correlation.
+Missing credentials return UNAUTHENTICATED, insufficient roles PERMISSION_DENIED,
+bad images or missing deadlines INVALID_ARGUMENT, missing models or jobs NOT_FOUND
+and oversized images RESOURCE_EXHAUSTED. TLS failures happen before RPC handling.
+
+Edit `proto/classifier/v1/classifier.proto` and run `make grpc` on Linux amd64.
+Commit the schema and generated Java sources in `sdk/java`. The Python package in
+`proto/` compiles bindings into its wheel during installation. Run `make sync`
+after schema changes. `make grpc-check` compares a wheel built from the source
+distribution with fresh compiler output and verifies the committed Java sources.
+It checks compatibility with the schema in `origin/main` when
+present. Set `GRPC_BASE` to a different local Git revision to check another base.

@@ -1,0 +1,8 @@
+# Opt in only on the internal Compose network. The client CA must be private to trusted callers.
+services:
+  api:
+    environment:
+      IMG_CLASSIFIER_GRPC_ADDRESS: "0.0.0.0:50051"
+      IMG_CLASSIFIER_GRPC_TLS_DIR: /run/classifier-grpc
+    volumes:
+      - ${IMG_CLASSIFIER_GRPC_TLS_DIR:?Set the classifier gRPC certificate directory}:/run/classifier-grpc:ro

@@ -1,4 +1,4 @@
-"""In-process delivery of job status events to open Server-Sent Events streams.
+"""In-process delivery of job status events to open SSE and gRPC streams.
 
 A stream waits on a queue that the job code publishes to, so clients are woken by the event
 itself. Nothing polls. Jobs and subscribers live in one process, as the job stores do, so events
@@ -7,7 +7,7 @@ are lost with it on restart.
 
 import asyncio
 from collections import defaultdict
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncGenerator, Callable, Iterator
 from contextlib import contextmanager
 
 DEFAULT_QUEUE_LIMIT = 64
@@ -53,7 +53,7 @@ async def stream_job_events[T](
     job_id: str,
     snapshot: Callable[[], T | None],
     is_terminal: Callable[[T], bool],
-) -> AsyncIterator[T]:
+) -> AsyncGenerator[T]:
     """Yield the job's current state, then each update, ending after a terminal one.
 
     The stream subscribes before it reads the snapshot and nothing awaits in between, so no

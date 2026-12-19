@@ -35,6 +35,16 @@ jobs:
         npm audit --prefix scripts/ui
         diff -ru apps/api/img_classifier_api/static/ui "$generated"
 
+    - name: Install pinned uv for the gRPC contract
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.13.15"
+
+    - name: Verify classifier gRPC compatibility and bindings
+      env:
+        GRPC_BASE: ${{ github.event.pull_request.base.sha }}
+      run: make grpc-check
+
     - name: Compile the SDK
       run: make sdk-build
 

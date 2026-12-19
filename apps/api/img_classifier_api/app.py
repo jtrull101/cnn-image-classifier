@@ -46,6 +46,7 @@ from img_classifier_api.compute_device import (
     describe_compute_device,
 )
 from img_classifier_api.database import init_db
+from img_classifier_api.grpc_trial import grpc_listener
 from img_classifier_api.idempotency import IdempotencyStore
 from img_classifier_api.idempotency import install as install_idempotency
 from img_classifier_api.logging_setup import TraceMiddleware, configure_logging
@@ -320,9 +321,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         logger.warning(
             "Could not auto-load model on startup; server will run without a model", exc_info=True
         )
-    yield
-    # Export what is pending; blocking, bounded by the exporter timeout, so off the event loop.
-    await asyncio.to_thread(telemetry.shutdown)
+    try:
+        async with grpc_listener(app, health_check, telemetry):
+            yield
+    finally:
+        # Flush only after both transports stop recording spans.
+        await asyncio.to_thread(telemetry.shutdown)
 
 
 app = FastAPI(

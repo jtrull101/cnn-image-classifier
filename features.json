@@ -275,10 +275,14 @@
   {
     "id": "healthscan-grpc",
     "title": "Trial gRPC for every HealthScanAI call to the classifier",
-    "status": "planned",
+    "status": "in_progress",
     "plan": "plans/healthscan-grpc/plan.md",
-    "tests": [],
-    "notes": "Verify 17 operations and two event streams with classifier HTTP blocked and no automatic fallback."
+    "tests": [
+      "make grpc-check",
+      "apps/api/tests/unit/test_grpc_trial.py",
+      "tests/integration/test_keycloak_stack.py"
+    ],
+    "notes": "Opt-in mTLS health, prediction and download events. Python bindings built from the packaged schema. Java interoperability measured. The other 16 operations and HealthScanAI cutover remain pending."
   },
   {
     "id": "hide-internal-errors",

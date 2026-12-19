@@ -19,6 +19,7 @@ WORKDIR /app
 # Third-party dependencies need only the project manifests, so this layer survives source changes.
 COPY pyproject.toml uv.lock ./
 COPY apps/api/pyproject.toml apps/api/
+COPY proto/pyproject.toml proto/
 COPY packages/cli/pyproject.toml packages/cli/
 COPY packages/config/pyproject.toml packages/config/
 COPY packages/data/pyproject.toml packages/data/
@@ -28,6 +29,7 @@ COPY packages/utils/pyproject.toml packages/utils/
 RUN uv sync --locked --no-dev --no-install-workspace --no-cache
 
 COPY packages/ packages/
+COPY proto/ proto/
 COPY apps/api/ apps/api/
 RUN uv sync --locked --no-dev --no-cache
 
