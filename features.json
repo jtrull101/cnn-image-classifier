@@ -100,13 +100,14 @@
     "plan": "plans/fastapi-ui-enhancement/plan.md",
     "tests": [
       "make ui-check",
+      "apps/api/tests/e2e/test_batch_page.py",
       "make ui-mutation",
       "apps/api/tests/unit/test_batch_privacy.py",
       "apps/api/tests/unit/test_websocket_manager.py",
       "tests/integration/test_keycloak_stack.py::test_batch_observer_receives_counts_without_names",
       "make mutation"
     ],
-    "notes": "Batch privacy, viewer churn and 400 authenticated progress deliveries passed. Queue reducer tested. Browser integration and Docker verification remain open."
+    "notes": "Batch privacy, viewer churn and 400 authenticated progress deliveries passed. The batch page uses generated SDK uploads without history. One equivalent submit mutation awaits review."
   },
   {
     "id": "fix-api-training-model-path",

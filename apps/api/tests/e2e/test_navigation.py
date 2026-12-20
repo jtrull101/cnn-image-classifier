@@ -34,7 +34,7 @@ def _stub_models_empty(page: Page) -> None:
 
 @pytest.mark.parametrize(
     "path",
-    ["/", "/predict", "/models-ui", "/train"],
+    ["/", "/predict", "/batch", "/models-ui", "/train"],
 )
 def test_navbar_renders_on_page(page: Page, live_server_url: str, path: str) -> None:
     """Navbar <nav> element is present on every UI page."""
@@ -53,6 +53,7 @@ def test_navbar_renders_on_page(page: Page, live_server_url: str, path: str) -> 
     [
         ("/", "/"),
         ("/predict", "/predict"),
+        ("/batch", "/batch"),
         ("/models-ui", "/models-ui"),
         ("/train", "/train"),
     ],

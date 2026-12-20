@@ -115,3 +115,30 @@ export function reduce(state: Queue, event: Event): Queue {
         : { phase: "editing", files: files.toSpliced(event.index, 1) };
   }
 }
+
+type Send = (
+  files: File[],
+  model: undefined,
+  history: false,
+) => Promise<BatchPredictionResponse>;
+
+/** Publish the in-flight state before starting I/O, and reconcile only its own response. */
+export async function submit(
+  current: Queue,
+  publish: (state: Queue) => void,
+  send: Send,
+): Promise<void> {
+  const request = reduce(current, { type: "submit" });
+  if (request === current || request.phase !== "running") return;
+  publish(request);
+  try {
+    const response = await send(uploads(request), undefined, false);
+    publish(reduce(request, { type: "finish", request, response }));
+  } catch (error) {
+    const reason =
+      error instanceof Error && error.name === "TimeoutError"
+        ? "timeout"
+        : "network";
+    publish(reduce(request, { type: "fail", request, reason }));
+  }
+}

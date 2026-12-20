@@ -9,3 +9,7 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+#batch [x-cloak] {
+  display: none;
+}

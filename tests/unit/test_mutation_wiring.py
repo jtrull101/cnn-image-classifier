@@ -37,5 +37,6 @@ def test_make_mutation_runs_and_checks_the_models_package() -> None:
     )
     assert rule is not None
     recipe = rule.group(1)
+    assert "$(MAKE) ui-mutation" in recipe
     assert "cd packages/models" in recipe
     assert "check_mutation.py mutants/mutmut-cicd-stats.json" in recipe

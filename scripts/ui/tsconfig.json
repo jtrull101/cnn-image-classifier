@@ -7,7 +7,22 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitReturns": true,
     "noEmit": true,
-    "types": []
+    "types": [],
+    "allowImportingTsExtensions": true,
+    "experimentalDecorators": true,
+    "paths": {
+      "@angular/common/http": [
+        "./node_modules/@angular/common/types/http.d.ts"
+      ],
+      "@angular/core": [
+        "./node_modules/@angular/core/types/core.d.ts"
+      ],
+      "rxjs": [
+        "./node_modules/rxjs"
+      ]
+    }
   },
-  "include": ["*.mts"]
+  "include": [
+    "*.mts"
+  ]
 }

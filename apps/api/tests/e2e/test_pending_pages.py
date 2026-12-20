@@ -1,7 +1,7 @@
 """Checks for the page and the backing JSON endpoints that have no UI page of their own yet.
 
-History, analytics and batch have no UI page: the navigation does not link to them (see
-test_navbar_links.py), and their JSON endpoints are checked here.
+History and analytics have no UI page: the navigation does not link to them (see
+test_navigation.py), and their JSON endpoints are checked here.
 """
 
 import pytest
@@ -15,9 +15,10 @@ pytestmark = [pytest.mark.e2e, pytest.mark.serial]
 # ---------------------------------------------------------------------------
 
 
-def test_built_page_loads(page: Page, live_server_url: str) -> None:
+@pytest.mark.parametrize("path", ["/compare", "/batch"])
+def test_built_page_loads(page: Page, live_server_url: str, path: str) -> None:
     """The pages the navigation links to answer 200 with an HTML document."""
-    response = page.goto(f"{live_server_url}/compare")
+    response = page.goto(f"{live_server_url}{path}")
     assert response is not None
     assert response.status == 200
     assert "html" in page.content().lower()

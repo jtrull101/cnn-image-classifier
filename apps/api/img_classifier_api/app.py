@@ -431,6 +431,12 @@ async def models_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request=request, name="models.html", context={})
 
 
+@app.get("/batch", response_class=HTMLResponse)
+async def batch_page(request: Request) -> HTMLResponse:
+    """Serve the batch prediction queue."""
+    return templates.TemplateResponse(request=request, name="batch.html", context={})
+
+
 @app.get("/compare", response_class=HTMLResponse)
 async def compare_page(request: Request) -> HTMLResponse:
     """Serve the multi-model comparison interface."""

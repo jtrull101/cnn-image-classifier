@@ -324,3 +324,23 @@ after schema changes. `make grpc-check` compares a wheel built from the source
 distribution with fresh compiler output and verifies the committed Java sources.
 It checks compatibility with the schema in `origin/main` when
 present. Set `GRPC_BASE` to a different local Git revision to check another base.
+
+## Batch prediction page
+
+The `/batch` page keeps up to 100 selected images in browser memory. Users
+can add or remove images before submitting one request to the active model.
+The queue disables prediction history and sends position-based names so
+duplicate filenames remain distinguishable. This protects local filenames.
+It does not strip metadata embedded in image bytes.
+
+The queue in `scripts/ui/batch.mts` matches every success and failure to
+an input. A missing or repeated result invalidates the response. An interrupted
+upload keeps the selection for a user-initiated retry. A two-minute browser
+deadline bounds the wait. The classifier may still finish after disconnection.
+The page uses its own response for completion because the shared WebSocket
+broadcasts do not identify which browser submitted a batch.
+
+Run `make ui-assets` to bundle the generated Angular prediction service
+with the queue and rebuild the stylesheet. Only the batch page loads
+`static/ui/batch.js`. Run `make ui-check` for the pinned frontend checks,
+`make ui-mutation` for Stryker and `make test-e2e` for the browser suite.

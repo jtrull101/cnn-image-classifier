@@ -146,8 +146,14 @@ ui-mutation: ui-install ## Run every queue test against every Stryker mutant
 ui-format: ui-install ## Format the batch queue and its tests
 	cd scripts/ui && npm run format
 
-ui-assets: ui-install ## Rebuild the committed UI stylesheet, font and licences with locked npm packages
+ui-assets: ui-install ## Rebuild the committed UI scripts, stylesheet, font and licences with locked npm packages
 	mkdir -p "$(UI_ASSETS)"
+	cd scripts/ui && node_modules/.bin/esbuild browser.mts --bundle --minify --global-name=Batch \
+		--tsconfig=../../sdk/typescript/tsconfig.json --alias:@angular/core=@angular/core \
+		--alias:@angular/common=@angular/common --alias:rxjs=rxjs --define:ngDevMode=false \
+		--legal-comments=inline --outfile="$(abspath $(UI_ASSETS))"/batch.js
+	cd scripts/ui && cp node_modules/@angular/core/LICENSE "$(abspath $(UI_ASSETS))"/Angular-LICENSE
+	sed '$${/^[[:space:]]*$$/d;}' scripts/ui/node_modules/rxjs/LICENSE.txt > "$(UI_ASSETS)"/RxJS-LICENSE
 	cd scripts/ui && node_modules/.bin/tailwindcss -i input.css -o "$(abspath $(UI_ASSETS))"/bundle.css
 	cd scripts/ui && cp node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2 "$(abspath $(UI_ASSETS))"/
 	cd scripts/ui && cp node_modules/@fontsource-variable/inter/LICENSE "$(abspath $(UI_ASSETS))"/Inter-LICENSE
@@ -204,7 +210,8 @@ install-hooks: ## Point Git at .githooks (format check, lint, staged secret scan
 	@$(INSTALL_HOOKS_CMD)
 
 # Run all pre-commit checks (format check, lint, typecheck, tests)
-mutation: ui-mutation ## Mutation-test the queue and guarded API and models modules; fails if any mutant goes undetected
+mutation: ## Mutation-test the queue and guarded API and models modules; fails if any mutant goes undetected
+	$(MAKE) ui-mutation
 	cd apps/api && uv run mutmut run
 	cd apps/api && uv run mutmut export-cicd-stats
 	uv run python scripts/check_mutation.py || { cd apps/api && uv run mutmut results; exit 1; }  # list the survivors, still failing
@@ -262,7 +269,7 @@ test-api: test-image ## Run api tests
 	@echo "Running API app tests..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . apps/api/tests -v
 
-test-e2e: ## Run Playwright browser tests
+test-e2e: ui-install ## Run Playwright browser tests
 	@echo "Running browser E2E tests (Playwright)..."
 	@LD_LIBRARY_PATH=$(PLAYWRIGHT_LIBS):$$LD_LIBRARY_PATH \
 		uv run pytest -c pyproject.toml --rootdir . apps/api/tests/e2e -v \

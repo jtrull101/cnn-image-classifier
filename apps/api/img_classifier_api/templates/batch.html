@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Batch prediction - Image Classifier{% endblock %}
+
+{% block content %}
+<section id="batch" class="max-w-4xl mx-auto space-y-6" x-data="batchPage()" aria-labelledby="batch-title">
+    <header>
+        <h1 id="batch-title" class="text-3xl font-bold mb-2">Batch prediction</h1>
+        <p>Classify up to 100 images with the active model. Results stay on this page and are not saved to history.</p>
+    </header>
+    <div class="bg-base-100 rounded-2xl shadow-sm p-5 sm:p-8 space-y-5">
+        <div class="flex flex-wrap gap-4 items-center justify-between">
+            <h2 class="text-xl font-semibold">Image queue</h2>
+            <span class="font-mono text-sm" role="status" x-text="state.files.length + ' / 100 images'"></span>
+        </div>
+        <div x-show="editable" class="border-2 border-dashed border-base-content/40 rounded-xl text-center p-6">
+            <label class="block font-medium mb-3" for="batch-images">Add images</label>
+            <input id="batch-images" type="file" multiple accept="image/*" class="file-input file-input-bordered w-full max-w-sm"
+                   :disabled="!editable" @change="edit({ type: 'add', files: Array.from($event.target.files) }); $event.target.value = ''">
+            <p class="mt-3 text-sm">Choose more files to add them to the queue. Files with the same name stay separate.</p>
+        </div>
+        <div role="alert" x-ref="failure" tabindex="-1" :hidden="state.phase !== 'failed'" x-cloak class="rounded-lg border border-error p-4">
+            <p x-show="state.reason === 'capacity'">Too many images. No new files were added. Select a smaller group.</p>
+            <p x-show="state.reason === 'timeout'">The batch timed out. Your files are still here. Try a smaller batch.</p>
+            <p x-show="state.reason === 'network'">Could not process this batch. Check your connection and try again.</p>
+            <p x-show="state.reason === 'response'">The results did not match this queue. Try again.</p>
+        </div>
+        <div role="status" aria-live="polite">
+            <p x-show="state.phase === 'running'" x-cloak class="flex gap-3 items-center">
+                <span class="loading loading-spinner" aria-hidden="true"></span>Classifying images…
+            </p>
+            <p :hidden="state.phase !== 'complete'" x-cloak class="font-semibold" x-ref="summary" tabindex="-1" x-text="summary"></p>
+        </div>
+        <ol class="divide-y divide-base-content/20" aria-label="Queued images">
+            <template x-for="(row, index) in rows" :key="index">
+                <li class="flex gap-3 items-center py-3">
+                    <span class="font-mono text-sm" x-text="index + 1"></span>
+                    <div class="flex-1 min-w-0 break-words">
+                        <p class="font-semibold" x-text="row.file.name"></p>
+                        <p class="text-sm" x-text="row.file.size.toLocaleString() + ' bytes'"></p>
+                        <template x-if="row.outcome">
+                            <div class="mt-1">
+                                <template x-if="row.outcome.type === 'prediction'">
+                                    <p><strong x-text="row.outcome.label"></strong>
+                                        <span x-text="(row.outcome.confidence * 100).toFixed(1) + '%'"></span>
+                                        · <span x-text="row.outcome.model"></span></p>
+                                </template>
+                                <template x-if="row.outcome.type === 'error'">
+                                    <p><strong>Failed</strong> · <span x-text="row.outcome.message"></span></p>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-ghost" x-show="editable" :disabled="!editable"
+                            :aria-label="'Remove image ' + (index + 1) + ' ' + row.file.name"
+                            @click="edit({type: 'remove', index}); $nextTick(() => document.getElementById('batch-images').focus())">Remove</button>
+                </li>
+            </template>
+        </ol>
+        <div class="flex flex-wrap gap-3 justify-end">
+            <button type="button" class="btn btn-outline" :disabled="!state.files.length || state.phase === 'running'"
+                    @click="edit({type: 'clear'}); $nextTick(() => document.getElementById('batch-images').focus())"
+                    x-text="state.phase === 'complete' ? 'New batch' : 'Clear queue'"></button>
+            <button type="button" class="btn btn-primary" x-show="state.phase !== 'complete'"
+                    :disabled="!editable || !state.files.length" @click="classify()">Classify images</button>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/ui/batch.js"></script>
+<script>
+    /** Bind the page to the generated same-origin client and the typed queue. */
+    function batchPage() {
+        const deadlineMs = 120000;
+        const client = Batch.createApplication({providers: [Batch.provideHttpClient()]})
+            .then(app => new Batch.PredictionsService(app.injector.get(Batch.HttpClient), location.origin));
+        return {
+            state: Batch.empty,
+            /** Only a pending selection or a failed request can be edited. */
+            get editable() {
+                return this.state.phase === 'editing' || this.state.phase === 'failed';
+            },
+            /** Keep each result with its file until Alpine removes that row on reset. */
+            get rows() {
+                const {files, outcomes} = this.state;
+                return files.map((file, index) => ({file, outcome: outcomes?.[index]}));
+            },
+            /** Announce counts without relying on the globally shared progress channel. */
+            get summary() {
+                if (this.state.phase !== 'complete') return '';
+                const failed = this.state.outcomes.filter(item => item.type === 'error').length;
+                return (this.state.files.length - failed) + ' classified · ' + failed + ' failed';
+            },
+            /** Keep the request identity independent of Alpine's reactive proxies. */
+            edit(event) {
+                this.state = Batch.reduce(Alpine.raw(this.state), event);
+            },
+            /** Issue one request for the whole queue with an explicit deadline. */
+            async classify() {
+                await Batch.submit(Alpine.raw(this.state), next => { this.state = next; },
+                    async (...args) => Batch.firstValueFrom((await client).batchPredict(...args)
+                        .pipe(Batch.timeout(deadlineMs))));
+                await this.$nextTick();
+                if (this.state.phase === 'complete') this.$refs.summary.focus();
+                if (this.state.phase === 'failed') this.$refs.failure.focus();
+            },
+        };
+    }
+</script>
+{% endblock %}

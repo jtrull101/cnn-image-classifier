@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { empty, reduce, uploads } from "./batch.mts";
+import { empty, reduce, submit as dispatch, uploads } from "./batch.mts";
 
 const image = new File(["pixels"], "sensitive.jpg", { type: "image/jpeg" });
 const other = new File(["other"], image.name, { type: "image/png" });
@@ -165,6 +165,59 @@ for (const [name, change] of Object.entries({
       assert.equal(invalid.phase, "failed");
       assert.equal(invalid.reason, "response");
       assert.equal(invalid.files, pending.files);
+    },
+  );
+}
+
+for (const state of [empty, pending, done]) {
+  test("does not post while " + state.phase, async () => {
+    await dispatch(state, assert.fail, assert.fail);
+  });
+}
+
+test("sends private uploads exactly once without history", async () => {
+  const published = [];
+  const calls = [];
+  await dispatch(
+    ready,
+    (next) => published.push(next),
+    async (...args) => {
+      assert.deepEqual(published, [pending]);
+      calls.push(args);
+      return response;
+    },
+  );
+  assert.deepEqual(published, [pending, done]);
+  assert.equal(calls.length, 1);
+  const [files, model, history] = calls[0];
+  assert.deepEqual(
+    files.map((file) => file.name),
+    ["image-0", "image-1"],
+  );
+  assert.equal(model, undefined);
+  assert.equal(history, false);
+});
+
+for (const [error, reason] of [
+  [Object.assign(new Error(), { name: "TimeoutError" }), "timeout"],
+  [new Error("untrusted detail"), "network"],
+  [null, "network"],
+]) {
+  test(
+    "transport failure " + String(error) + " restores the queue",
+    async () => {
+      const published = [];
+      await dispatch(
+        ready,
+        (next) => published.push(next),
+        async () => {
+          throw error;
+        },
+      );
+      assert.deepEqual(published, [
+        pending,
+        { phase: "failed", files: ready.files, reason },
+      ]);
     },
   );
 }

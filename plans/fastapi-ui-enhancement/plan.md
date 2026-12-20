@@ -85,8 +85,8 @@ Docker host. No isolated runner is needed for this revision.
 
 - [x] Test a typed queue independently of the DOM with every phase and event.
 - [x] Correlate mixed results using names assigned by position on each submission.
-- [ ] Connect the generated Angular SDK, disable history and render the queue.
-- [ ] Verify the page with Chromium, keyboard navigation, axe and the live API.
+- [x] Connect the generated Angular SDK, disable history and render the queue.
+- [x] Verify the page with Chromium, keyboard navigation, axe and the live API.
 
 The server returns separate lists of successes and failures. Use an opaque
 upload name for each position so duplicate local names stay distinguishable.
@@ -118,3 +118,42 @@ The full check reached the Docker suite after the UI checks passed. Socket
 timeouts creating Ryuk containers stopped that run. All 80 focused Python
 workflow, privacy and WebSocket tests passed separately. Keep full
 verification open until the suite passes on the new revision.
+
+### Browser delivery
+
+- [x] Regenerate the OpenAPI document and Angular SDK for the batch page.
+- [x] Match responses to repeated local names and keep shared notifications out of the queue.
+- [x] Reproduce and fix lost focus after delayed results and stale bindings on reset.
+- [ ] Resolve the equivalent submit guard mutant with approval and rerun the full mutation gate.
+
+The generated client runs on the same origin via Angular HttpClient. Set the
+browser deadline to 120 seconds for the whole request. Only an explicit user
+action can retry. A delayed-response regression test holds the request until
+the pending controls render. Resetting and adding files again must raise no
+browser errors. A separate test verifies listeners still receive all shared
+frames without unrelated completion toasts.
+
+The CPU smoke run submitted five batches of 21 synthetic inputs to the
+repository model through Chromium. Every request returned 200 with 20
+predictions and the corrupt file correctly identified at position ten.
+Each batch reused the same local filename. Elapsed times including rendering
+were 1.42, 1.38, 1.39, 1.25 and 1.34 seconds. All five summaries received
+focus and no JavaScript errors were recorded. This local test used an
+isolated database with authentication disabled on loopback.
+
+| Coverage | Browser delivery result |
+|---|---|
+| Unit | All 41 Node cases passed with full line, branch and function coverage for the queue. |
+| Integration and positive | The real SDK, CPU inference and five repeated submissions passed. All 72 Chromium tests passed. |
+| Negative | Refused files, duplicate names, escaped errors and stale rows passed. |
+| Stress | The 101st selection left the existing 100 rows intact. |
+| Chaos | Interrupting the upload retained the files. An explicit retry reached FastAPI. |
+| Load | Five 21-file batches met the page deadline with no browser errors. |
+| Mutation | Incomplete. Stryker killed 125 of 126. Removing the second submit guard leaves identical behavior because only a successful submit changes the queue. |
+
+Axe passed for the queue and navigation after correcting the active link's
+contrast. Keyboard and overflow checks covered 390, 768, 1024, 1280 and
+1440 pixels. The generated SDK compiled and matched regeneration. No
+breaking OpenAPI changes were found. The clean UI build reproduced all
+assets. The complete check passed 2,217 Python tests at 96.74% coverage.
+Keep the page in progress until the mutation check passes.

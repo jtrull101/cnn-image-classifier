@@ -83,9 +83,19 @@ def test_the_generated_code_is_marked_generated() -> None:
 
 
 def test_every_generated_source_file_is_under_src() -> None:
-    sources = [p for p in _SDK.rglob("*.ts") if "node_modules" not in p.parts]
+    """Every input belongs to src and a built SDK must mirror it exactly in dist."""
+    source = _SDK / "src"
+    output = _SDK / "dist"
+    sources = set(source.rglob("*.ts"))
     assert sources
-    assert [p for p in sources if "src" not in p.relative_to(_SDK).parts] == []
+    expected = set(sources)
+    if output.exists():
+        modules = {output / path.relative_to(source) for path in sources}
+        expected.update(path.with_suffix(".d.ts") for path in modules)
+        assert set(output.rglob("*.js")) == {path.with_suffix(".js") for path in modules}
+
+    actual = {path for path in _SDK.rglob("*.ts") if "node_modules" not in path.parts}
+    assert actual == expected
 
 
 @pytest.mark.parametrize("make_target", ["sdk-check", "sdk-build", "api-breaking"])

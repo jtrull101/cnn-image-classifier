@@ -159,13 +159,8 @@ class WebSocketClient {
                 break;
                 
             case 'batch_progress':
+                // Broadcast frames have no link to the current user's request.
                 this.emit('batch_progress', payload);
-                if (payload.completed && payload.total) {
-                    const percent = Math.round((payload.completed / payload.total) * 100);
-                    if (percent % 25 === 0) { // Show toast every 25%
-                        window.showToast(`Batch progress: ${percent}%`, 'info', 2000);
-                    }
-                }
                 break;
                 
             case 'error':

@@ -4570,6 +4570,25 @@
         ]
       }
     },
+    "/batch": {
+      "get": {
+        "description": "Serve the batch prediction queue.",
+        "operationId": "batch_page",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Batch Page"
+      }
+    },
     "/compare": {
       "get": {
         "description": "Serve the multi-model comparison interface.",
