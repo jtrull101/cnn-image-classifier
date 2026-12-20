@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the versioned SDKs on Linux amd64. Compare fresh output so stale files fail CI.
+# Build the classifier packages on Linux amd64 and verify their contents.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
@@ -7,6 +7,12 @@ trap 'rm -rf "$work"' EXIT
 export BUF_CACHE_DIR="$work/buf"
 buf lint proto
 if [[ $1 == check ]]; then
+    tracked=$(git ls-files -- 'sdk/java/*.java' 'proto/*_pb2*.py' 'proto/*_pb2*.pyi')
+    if [[ -n $tracked ]]; then
+        echo "Generated classifier bindings belong in build artifacts:" >&2
+        printf '%s\n' "$tracked" >&2
+        exit 1
+    fi
     base=${GRPC_BASE:-origin/main}
     git rev-parse --verify "$base^{commit}" >/dev/null
     if [[ -n $(git ls-tree "$base" -- proto) ]]; then
@@ -31,15 +37,27 @@ mkdir "$work/python" "$work/java"
 sources=(proto/classifier/v1/*.proto)
 python -m grpc_tools.protoc -Iproto --python_out="$work/python" --pyi_out="$work/python" \
     --grpc_python_out="$work/python" "${sources[@]}"
-"$work/protoc" -Iproto --plugin=protoc-gen-grpc-java="$work/grpc-java" \
-    --java_out="$work/java" --grpc-java_out="$work/java" "${sources[@]}"
-# Normalize trailing spaces emitted by the Java generator before comparing or copying.
-find "$work/java" -name "*.java" -exec sed -i 's/[[:blank:]]*$//; ${/^$/d;}' {} +
-if [[ $1 == generate ]]; then
-    mkdir -p sdk/java
-    cp -R "$work/java/com" sdk/java/
-fi
 uv build --directory proto --out-dir "$work/dist"
 python -m zipfile -e "$work"/dist/*.whl "$work/wheel"
 diff -ru "$work/python/classifier" "$work/wheel/classifier"
-diff -ru sdk/java "$work/java"
+
+# Package the same schema that ships in the Python source distribution.
+mkdir "$work/source"
+tar -xzf "$work"/dist/*.tar.gz --strip-components=1 -C "$work/source"
+jar="$work/dist/classifier-v1-sources.jar"
+plugin="--plugin=protoc-gen-grpc-java=$work/grpc-java"
+"$work/protoc" -I"$work/source" "$plugin" --java_out="$jar" --grpc-java_out="$jar" \
+    "$work"/source/classifier/v1/*.proto
+python -m zipfile -e "$jar" "$work/packaged"
+
+# Compare both Java generators against the checkout, independently of the archive.
+"$work/protoc" -Iproto "$plugin" --java_out="$work/java" --grpc-java_out="$work/java" \
+    "${sources[@]}"
+java_package="$work/packaged/com/canyouhearme/healthscan/classifier/v1"
+test -s "$java_package/Classifier.java"
+test -s "$java_package/ClassifierServiceGrpc.java"
+diff -ru "$work/java/com" "$work/packaged/com"
+if [[ $1 == generate ]]; then
+    mkdir -p dist
+    cp "$work"/dist/*.whl "$work"/dist/*.tar.gz "$jar" dist/
+fi

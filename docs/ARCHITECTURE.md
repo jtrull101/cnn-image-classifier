@@ -353,9 +353,13 @@ bad images or missing deadlines INVALID_ARGUMENT, missing models or jobs NOT_FOU
 and oversized images RESOURCE_EXHAUSTED. TLS failures happen before RPC handling.
 
 Edit `proto/classifier/v1/classifier.proto` and run `make grpc` on Linux amd64.
-Commit the schema and generated Java sources in `sdk/java`. The Python package in
-`proto/` compiles bindings into its wheel during installation. Run `make sync`
-after schema changes. `make grpc-check` compares a wheel built from the source
-distribution with fresh compiler output and verifies the committed Java sources.
+The Python wheel, source distribution and `classifier-v1-sources.jar` land in
+`dist/`. Both Java generators read the schema from the source distribution.
+The Python wheel compiles its bindings during the build. Run `make sync` after
+schema changes. HealthScanAI generates its client during its own Gradle build.
+
+`make grpc-check` compares the unpacked wheel and Java sources JAR with fresh
+compiler output from the checkout. Commit the schema only. CI rejects tracked
+Java bindings in `sdk/java` and generated Python modules and stubs in `proto/`.
 It checks compatibility with the schema in `origin/main` when
 present. Set `GRPC_BASE` to a different local Git revision to check another base.

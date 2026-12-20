@@ -333,7 +333,7 @@ db-reset: ## Delete and recreate the database
 	@echo "Database reset complete!"
 
 .PHONY: grpc grpc-check
-grpc: ## Build Python and regenerate Java classifier bindings on Linux amd64
+grpc: ## Build Python packages and a Java sources JAR in dist/ on Linux amd64
 	uv run --isolated --locked --only-group grpc --python 3.13.18 bash scripts/grpc-contract.sh generate
 
 grpc-check: ## Lint the schema and check compatibility and generated bindings
