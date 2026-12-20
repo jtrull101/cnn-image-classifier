@@ -5,11 +5,12 @@ from datetime import UTC
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from img_classifier_api.app import app
+from img_classifier_api.crud.history_sync import ImportedPrediction, save_once, stored_hashes
 from img_classifier_api.crud.predictions import create_prediction
 from img_classifier_api.database import get_db
 from img_classifier_api.models.prediction import PredictionHistory
@@ -52,14 +53,18 @@ def db() -> Generator[Session]:
 
 @pytest.fixture
 def client(db: Session) -> Generator[TestClient]:
+    """Use the real routes without starting TensorFlow or shutting down global telemetry."""
+
     def override() -> Generator[Session]:
+        """Supply the isolated prediction database."""
         yield db
 
     app.dependency_overrides[get_db] = override
+    client = TestClient(app)
     try:
-        with TestClient(app) as c:
-            yield c
+        yield client
     finally:
+        client.close()
         app.dependency_overrides.pop(get_db, None)
 
 
@@ -338,3 +343,136 @@ class TestSyncHistory:
     def test_returns_message_field(self, client: TestClient) -> None:
         data = client.post("/api/v1/history/sync", json={"predictions": []}).json()
         assert "message" in data
+
+
+@pytest.mark.parametrize(
+    ("hashes", "saved", "skipped"),
+    [
+        pytest.param(("a", "b", "a"), 2, 1, id="non-adjacent-repeat"),
+        pytest.param(("a",) * 1000, 1, 999, id="thousand-identical-hashes"),
+        pytest.param((None, None, "", ""), 4, 0, id="no-deduplication-without-hash"),
+    ],
+)
+def test_sync_reserves_only_present_hashes(
+    client: TestClient, db: Session, hashes: tuple[str | None, ...], saved: int, skipped: int
+) -> None:
+    """Apply duplicate checks within one payload as well as against stored predictions."""
+    rows = [
+        _pred(image_hash=value, image_name=f"{index}.png") for index, value in enumerate(hashes)
+    ]
+    data = client.post("/api/v1/history/sync", json={"predictions": rows}).json()
+    assert (data["synced"], data["skipped"], data["errors"]) == (saved, skipped, [])
+    assert data["total_processed"] == len(rows)
+    records = db.query(PredictionHistory).order_by(PredictionHistory.id).all()
+    assert [record.image_name for record in records] == [row["image_name"] for row in rows[:saved]]
+
+
+def test_sync_recovers_after_rejected_row(client: TestClient, db: Session) -> None:
+    """A failed insert cannot reserve a hash or invalidate the next insert."""
+    rows = [
+        _pred(image_hash="one", image_name="first.png"),
+        _pred(image_hash="two", image_name="rejected.png", confidence=None),
+        _pred(image_hash="two", image_name="corrected.png"),
+        _pred(image_hash="two", image_name="repeat.png"),
+    ]
+    data = client.post("/api/v1/history/sync", json={"predictions": rows}).json()
+    assert data["errors"] == [{"prediction": "rejected.png", "error": "Could not be saved"}]
+    assert (data["synced"], data["skipped"], data["total_processed"]) == (2, 1, 4)
+    records = db.query(PredictionHistory).order_by(PredictionHistory.id).all()
+    assert [record.image_name for record in records] == ["first.png", "corrected.png"]
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        pytest.param({"image_name": "invalid.png"}, id="missing-model-and-scores"),
+        pytest.param(_pred(image_name="invalid.png", image_hash=["x"]), id="non-string-hash"),
+        pytest.param(_pred(image_name="invalid.png", image_hash=7), id="numeric-hash"),
+        pytest.param(_pred(image_name=None), id="null-filename"),
+    ],
+)
+def test_sync_isolates_invalid_entries(client: TestClient, invalid: dict[str, object]) -> None:
+    """Report malformed entries without discarding the following valid item."""
+    rows = [invalid, _pred(image_name="valid.png", image_hash="x")]
+    response = client.post("/api/v1/history/sync", json={"predictions": rows})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["errors"] == [
+        {"prediction": invalid["image_name"] or "unknown", "error": "Could not be saved"}
+    ]
+    assert (data["synced"], data["skipped"], data["total_processed"]) == (1, 0, 2)
+
+
+def test_sync_rolls_back_only_the_failed_write(client: TestClient, db: Session) -> None:
+    """Fail a real database flush between two good writes without poisoning the session."""
+
+    def reject_second_write(_session: Session, _context: object, _instances: object) -> None:
+        """Cause a real NOT NULL violation during flush of the marked insert."""
+        for row in db.new:
+            if isinstance(row, PredictionHistory) and row.image_name == "rejected.png":
+                row.confidence = None
+
+    rows = [
+        _pred(image_hash="one", image_name="first.png"),
+        _pred(image_hash="two", image_name="rejected.png"),
+        _pred(image_hash="two", image_name="corrected.png"),
+        _pred(image_hash="two", image_name="duplicate.png"),
+    ]
+    event.listen(db, "before_flush", reject_second_write)
+    try:
+        response = client.post("/api/v1/history/sync", json={"predictions": rows})
+    finally:
+        event.remove(db, "before_flush", reject_second_write)
+    data = response.json()
+    assert data["errors"] == [{"prediction": "rejected.png", "error": "Could not be saved"}]
+    assert (data["synced"], data["skipped"], data["total_processed"]) == (2, 1, 4)
+    assert db.is_active
+    assert [
+        row.image_name for row in db.query(PredictionHistory).order_by(PredictionHistory.id)
+    ] == ["first.png", "corrected.png"]
+
+
+@pytest.mark.parametrize("digest", [None, "", "new"])
+def test_import_tracks_only_nonempty_hashes(db: Session, digest: str | None) -> None:
+    """Reject neither repeated hashless rows nor a distinct, new hash."""
+    known = {"previous"}
+    entry = ImportedPrediction.model_validate(_pred(image_hash=digest))
+    assert save_once(db, entry, known)
+    assert known == ({"previous", "new"} if digest else {"previous"})
+
+
+def test_hash_lookup_filters_invalid_and_unrelated_values(db: Session) -> None:
+    """Query only nonempty string hashes submitted in the current request."""
+    for digest in ("match", "other", "", "7"):
+        create_prediction(db, _pred(image_hash=digest))
+    rows = [{"image_hash": value} for value in ("match", "", 7, ["invalid"], "absent")]
+    assert stored_hashes(db, rows) == {"match"}
+    assert stored_hashes(db, []) == set()
+
+
+@pytest.mark.parametrize(
+    ("sent", "utc"),
+    [
+        pytest.param("2026-05-01T01:30:00+05:00", "2026-04-30T20:30:00Z", id="east-previous-day"),
+        pytest.param("2026-05-01T23:30:00-04:00", "2026-05-02T03:30:00Z", id="west-next-day"),
+        pytest.param("2026-05-01T12:30:00", "2026-05-01T12:30:00Z", id="naive-as-utc"),
+    ],
+)
+def test_synced_timestamp_keeps_the_instant(client: TestClient, sent: str, utc: str) -> None:
+    """Round-tripping through SQLite must not shift the time of a browser prediction."""
+    row = _pred(timestamp=sent)
+    parsed = ImportedPrediction.model_validate(row)
+    assert parsed.timestamp is not None
+    assert parsed.timestamp.tzinfo is UTC
+    data = client.post("/api/v1/history/sync", json={"predictions": [row]}).json()
+    assert data["synced"] == 1
+    assert client.get("/api/v1/history").json()["predictions"][0]["timestamp"] == utc
+
+
+def test_save_once_returns_skipped_before_writing(db: Session) -> None:
+    """Known content must be counted as skipped without another database write."""
+    entry = ImportedPrediction.model_validate(_pred(image_hash="known"))
+    known = {"known"}
+    assert save_once(db, entry, known) is False
+    assert known == {"known"}
+    assert db.query(PredictionHistory).count() == 0

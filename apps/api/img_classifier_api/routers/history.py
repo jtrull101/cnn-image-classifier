@@ -3,7 +3,7 @@
 import html
 import logging
 from datetime import datetime
-from typing import Annotated, Any, cast
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -11,9 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from img_classifier_api.crud.history_sync import ImportedPrediction, save_once, stored_hashes
 from img_classifier_api.crud.predictions import (
     count_predictions,
-    create_prediction,
     delete_prediction,
     export_predictions,
     get_prediction_by_id,
@@ -82,7 +82,8 @@ class PredictionHistoryResponse(BaseModel):
 class SyncRequest(BaseModel):
     """Request body for syncing local storage with server."""
 
-    predictions: list[dict[str, Any]] = Field(
+    # Validate individual rows after transport parsing so one bad item cannot reject the batch.
+    predictions: list[dict[str, object]] = Field(
         ..., description="List of predictions from local storage"
     )
 
@@ -311,8 +312,9 @@ async def sync_history(
     Sync local storage predictions with server database.
 
     This endpoint accepts predictions from browser localStorage and
-    saves them to the server database, avoiding duplicates based on
-    image_hash and timestamp.
+    saves valid entries independently. A nonempty image_hash already stored
+    or saved earlier in this request is skipped. Entries without a hash
+    are saved individually. Timestamps without an offset are treated as UTC.
 
     Args:
         request: SyncRequest with list of predictions
@@ -325,42 +327,27 @@ async def sync_history(
     skipped = 0
     errors = []
 
-    # Batch-lookup existing hashes in a single query to avoid N+1
-    all_hashes = {p.get("image_hash") for p in request.predictions if p.get("image_hash")}
-    if all_hashes:
-        existing_hashes: set[str] = {
-            row[0]
-            for row in db.query(PredictionHistory.image_hash)
-            .filter(PredictionHistory.image_hash.in_(all_hashes))
-            .all()
-        }
-    else:
-        existing_hashes = set()
-
-    for pred_data in request.predictions:
+    known = stored_hashes(db, request.predictions)
+    for position, raw in enumerate(request.predictions, start=1):
         try:
-            image_hash = pred_data.get("image_hash")
-            if image_hash and image_hash in existing_hashes:
+            if save_once(db, ImportedPrediction.model_validate(raw), known):
+                synced += 1
+            else:
                 skipped += 1
-                continue
-
-            # Create new prediction
-            create_prediction(db, pred_data)
-            synced += 1
-
-        except (ValueError, SQLAlchemyError):
-            logger.exception(
-                "Failed to sync prediction '%s'", pred_data.get("image_name", "unknown")
-            )
+        except (ValueError, SQLAlchemyError) as failure:
+            logger.warning("History item %d failed (%s)", position, type(failure).__name__)
+            name = raw.get("image_name")
             errors.append(
-                {"prediction": pred_data.get("image_name", "unknown"), "error": _SYNC_ERROR}
+                SyncError(
+                    prediction=name if isinstance(name, str) else "unknown", error=_SYNC_ERROR
+                )
             )
 
     return SyncResponse(
         message="Sync completed",
         synced=synced,
         skipped=skipped,
-        errors=[SyncError(**e) for e in errors],
+        errors=errors,
         total_processed=len(request.predictions),
     )
 
