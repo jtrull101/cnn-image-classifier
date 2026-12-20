@@ -344,3 +344,15 @@ issuer faults, request load and concurrent replay. A name containing a control c
 returned INVALID_ARGUMENT and a colon returned HTTP 422. Neither response
 echoed the submitted name. The corrected request reused the key across both
 transports and produced one completed job.
+
+## HealthScanAI connection and rollback
+
+- [x] Map the Spring properties to the server trust requirements.
+- [x] Document how to verify the selected transport and switch back before accepting work.
+
+HealthScanAI `6eb9cda` uses a single startup selector. The parity fixture
+uses local addresses and temporary certificates. The Compose example requires
+shared DNS and separately issued identities. Issuance, renewal ownership and
+an adoption decision remain open. The restart test recovered on the original
+channel after container replacement. Changing the certificate files still
+requires restarting the process that loaded them.

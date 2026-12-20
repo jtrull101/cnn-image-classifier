@@ -288,7 +288,7 @@
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Bindings build from the packaged schema. All 19 RPCs, rollback, training replays, issuer recovery and configured upload limits passed locally. HTTP remains default. Both transports resolved a third-page dataset. Watch reconnect retained the original deadline. All project-name mutants killed. Java mutations and rollout gates remain open."
+    "notes": "Bindings build from the packaged schema. All 19 RPCs, rollback, training replays, issuer recovery and configured upload limits passed locally. HTTP remains default. Both transports resolved a third-page dataset. Watch reconnect retained the original deadline. All project-name mutants killed. HealthScanAI reconnect and rollback documented. Java mutations and rollout gates remain open."
   },
   {
     "id": "hide-internal-errors",

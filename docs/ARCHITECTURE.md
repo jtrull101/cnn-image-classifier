@@ -352,6 +352,47 @@ Missing credentials return UNAUTHENTICATED, insufficient roles PERMISSION_DENIED
 bad images or missing deadlines INVALID_ARGUMENT, missing models or jobs NOT_FOUND
 and oversized images RESOURCE_EXHAUSTED. TLS failures happen before RPC handling.
 
+### Connect HealthScanAI and rehearse rollback
+
+Keep HealthScanAI's `classifier.base-url`, Keycloak token endpoint and separate
+user and creator clients configured. The base URL is required even during the
+trial. Mount the client identity and server trust bundle read-only in the
+backend. Keep both signing keys outside the application containers.
+
+These Spring properties assume the backend can resolve the classifier as
+`api` on a shared private network and the server certificate covers that name.
+Use the actual private DNS name when the services run in separate stacks.
+The one-hour subscription deadline matches the parity fixture.
+
+```properties
+classifier.transport=grpc
+classifier.grpc.endpoint.host=api
+classifier.grpc.endpoint.port=50051
+classifier.grpc.endpoint.trust-bundle=/run/classifier-client/server-ca.crt
+classifier.grpc.endpoint.certificate=/run/classifier-client/client.crt
+classifier.grpc.endpoint.private-key=/run/classifier-client/client.key
+classifier.grpc.stream-timeout=1h
+```
+
+The trust bundle verifies the classifier. The client chain must verify against
+the server's `client-ca.crt`. Restart the backend after rotating client files.
+A channel reconnect alone reuses credentials loaded at startup.
+
+1. Pause new submissions and record active job IDs. Drain in-flight requests
+   before restarting HealthScanAI with the selected transport.
+2. Check authenticated classifier health through HealthScanAI and follow a
+   known job through the browser relay. Backend liveness alone cannot verify
+   the classifier connection. Check that the inactive listener saw no calls.
+3. To roll back, restore access to the HTTP base URL, set
+   `classifier.transport=http` and restart HealthScanAI. Verify authenticated
+   health and job status over HTTP and progress over SSE before resuming work.
+   Reconcile outstanding jobs by ID. Never resubmit a job to test rollback.
+
+The selector covers all 17 unary operations and both streams. There is no
+automatic fallback. HTTP remains the default until rollout is approved.
+
+### Build and verify bindings
+
 Edit `proto/classifier/v1/classifier.proto` and run `make grpc` on Linux amd64.
 The Python wheel, source distribution and `classifier-v1-sources.jar` land in
 `dist/`. Both Java generators read the schema from the source distribution.
