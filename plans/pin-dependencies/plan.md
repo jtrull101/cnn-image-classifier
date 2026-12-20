@@ -53,12 +53,21 @@ updates remain unverified until Renovate reads the merged configuration.
 - [x] Resolve the OpenCV dependencies and base updates using signed Debian snapshot metadata.
 - [x] Lock every archive and its SHA-256 and install without network access.
 - [x] Verify regeneration, malformed pins and integrity rejection.
-- [ ] Confirm runtime imports and the full suite after the Makefile fix and Docker teardown timeouts.
+- [x] Confirm runtime imports and the full suite after the Makefile fix and Docker teardown timeouts.
 
 Refresh with `make debian-lock DEBIAN_SNAPSHOT=YYYYMMDDThhmmssZ` using a recent
 UTC snapshot with valid signed metadata. The 20261219T000000Z snapshot produced
 53 archives twice with identical hashes. APT rejected a corrupted digest.
-All 215 focused tests passed. Resume with `make check` if interrupted.
+All 215 focused tests passed. The Debian branch passed 2,149 tests.
+
+## Combined verification
+
+- [x] Run `make check` and `make test-e2e` on the combined branch.
+- [ ] Verify hosted Renovate proposals after merge.
+
+At `6ac94a26`, all 2,156 tests passed with 96.78% coverage and all 59 Chromium
+tests passed. The runtime loaded native libraries, found trusted roots and
+contained no shell or package manager. Strict Renovate validation passed.
 
 ## Browser assets
 

@@ -484,11 +484,13 @@
     "plan": "plans/pin-dependencies/plan.md",
     "tests": [
       "tests/unit/test_pinned_dependencies.py",
+      "tests/unit/test_makefile.py",
+      "apps/api/tests/integration/test_live_api.py::TestImageRuntime::test_minimal_runtime",
       "tests/unit/test_renovate_config.py",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_scripts_match_the_pinned_versions",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
-    "notes": "Combined Python patch automation, browser SHA-512 integrity and the 53-archive Debian lock. Full integration verification pending."
+    "notes": "Combined Python patch automation, browser SHA-512 integrity and the 53-archive Debian lock. Local checks passed. Verify hosted Renovate proposals after merge."
   },
   {
     "id": "pre-commit-hooks",
