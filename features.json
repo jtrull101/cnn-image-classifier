@@ -100,10 +100,11 @@
     "plan": "plans/fastapi-ui-enhancement/plan.md",
     "tests": [
       "apps/api/tests/unit/test_batch_privacy.py",
+      "apps/api/tests/unit/test_websocket_manager.py",
       "tests/integration/test_keycloak_stack.py::test_batch_observer_receives_counts_without_names",
       "make mutation"
     ],
-    "notes": "Batch filename regression and live observer passed. Docker create timeouts blocked the final suite. Queue UI remains pending."
+    "notes": "Batch privacy, viewer churn and 400 authenticated progress deliveries passed. The queue UI remains pending."
   },
   {
     "id": "fix-api-training-model-path",

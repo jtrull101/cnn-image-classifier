@@ -29,7 +29,7 @@ These statuses are copied from the tracker and were not re-verified.
 - [x] Reproduce filenames in shared progress and refusal and failure logs.
 - [x] Keep filenames in the uploader response and use counts in shared messages.
 - [x] Verify the authenticated WebSocket path and mutate the notification functions.
-- [ ] Complete the full suite after Docker container creation recovers.
+- [x] Complete the full suite after Docker container creation recovers.
 
 Unit and integration cases cover successful and refused uploads. Inject an
 inference exception to cover failure logging. Throughput, capacity and external
@@ -52,5 +52,31 @@ The initial fix passed 2,194 tests. After extracting the mutation-tested
 functions, all 115 focused unit tests passed. The live observer test passed
 again through nginx and Keycloak. Two full runs stopped when Docker timed
 out creating Ryuk containers for unrelated image, OpenBao and SSO tests.
-Keep full verification open. Stress and load are inapplicable to this
+The subsequent full run passed with the viewer churn fix. Stress and load are inapplicable to this
 message-only change. The injected inference fault verified the error path.
+
+## Queue progress under viewer churn
+
+- [x] Disconnect a viewer during the start, item and terminal frames.
+- [x] Verify delivery to remaining viewers and preserve one outcome per upload.
+- [x] Test both shared and room broadcasts while membership changes.
+
+Exercise normal delivery, disconnects and subsequent delivery with the real
+manager. Cover concurrent viewers and verify the authenticated observer.
+
+All seven new regressions failed before the fix. A disconnect during
+start or completion returned 500. A disconnect after a successful image
+counted it twice. Snapshotting each audience and checking membership at
+send time prevents both problems, including when the last viewer leaves
+a room and the room is removed.
+
+| Coverage | Result |
+|---|---|
+| Unit, positive and negative | 55 focused tests passed. New arrivals joined on the next frame. |
+| Integration | The authenticated single-image case and multi-viewer case passed through nginx and Keycloak. |
+| Stress and fault injection | All 64 viewers left during the first send. No later sends reached them. Removing one viewer at each batch phase preserved delivery to the other. |
+| Load | 20 viewers received 400 frames in order without names. The p95 frame gap was under two seconds. |
+| Mutation | Both recipient mutants and all 17 notification mutants were killed. The full gate passed with 21 API and 14 model timeouts outside these modules. |
+
+The final `make check` passed 2,210 tests at 96.92% coverage on the local
+Docker host. No isolated runner is needed for this revision.

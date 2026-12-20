@@ -15,6 +15,8 @@ from typing import Any
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from img_classifier_api.websocket_recipients import recipients
+
 logger = logging.getLogger(__name__)
 
 
@@ -119,7 +121,7 @@ class WebSocketManager:
         exclude = exclude or set()
         disconnected = set()
 
-        for connection in self.active_connections:
+        for connection in recipients(self.active_connections):
             if connection in exclude:
                 continue
 
@@ -149,7 +151,7 @@ class WebSocketManager:
 
         disconnected = set()
 
-        for connection in self.rooms[room]:
+        for connection in recipients(self.rooms[room]):
             try:
                 await connection.send_json(message)
             except WebSocketDisconnect:

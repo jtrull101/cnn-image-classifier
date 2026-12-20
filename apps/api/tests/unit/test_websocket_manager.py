@@ -428,3 +428,55 @@ class TestGetRooms:
         manager.join_room(ws, "room1")
         manager.leave_room(ws, "room1")
         assert manager.get_rooms() == []
+
+
+@pytest.mark.parametrize("room", [None, "training"], ids=["all", "room"])
+async def test_new_viewers_join_on_the_next_frame(room: str | None) -> None:
+    """A join during delivery takes effect on the next broadcast."""
+    manager = WebSocketManager()
+    viewer, newcomer = _make_ws(), _make_ws()
+    manager.active_connections.add(viewer)
+    if room:
+        manager.join_room(viewer, room)
+
+    async def join(_message: object) -> None:
+        """Register a second viewer while the first frame is in flight."""
+        manager.active_connections.add(newcomer)
+        if room:
+            manager.join_room(newcomer, room)
+
+    viewer.send_json.side_effect = join
+    for frame in (1, 2):
+        if room:
+            await manager.broadcast_to_room(room, {"frame": frame})
+        else:
+            await manager.broadcast({"frame": frame})
+    newcomer.send_json.assert_awaited_once_with({"frame": 2})
+    assert viewer.send_json.await_count == 2
+
+
+@pytest.mark.parametrize("room", [None, "training"], ids=["all", "room"])
+async def test_departed_viewers_receive_no_pending_frame(room: str | None) -> None:
+    """The first recipient removes all peers before their sends begin."""
+    manager = WebSocketManager()
+    viewers = tuple(_make_ws() for _ in range(64))
+    manager.active_connections.update(viewers)
+
+    async def depart(_message: object) -> None:
+        """Change membership during the first send independently of set iteration order."""
+        for viewer in viewers:
+            if room:
+                manager.leave_room(viewer, room)
+            else:
+                manager.disconnect(viewer)
+
+    for viewer in viewers:
+        viewer.send_json.side_effect = depart
+        if room:
+            manager.join_room(viewer, room)
+    if room:
+        await manager.broadcast_to_room(room, {"frame": 1})
+        assert len(manager.active_connections) == len(viewers)
+    else:
+        await manager.broadcast({"frame": 1})
+    assert sum(viewer.send_json.await_count for viewer in viewers) == 1

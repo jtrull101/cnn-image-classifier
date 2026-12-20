@@ -16,6 +16,7 @@ import time
 import uuid
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from html import unescape
@@ -29,7 +30,7 @@ from classifier.v1 import classifier_pb2 as rpc
 from classifier.v1.classifier_pb2_grpc import ClassifierServiceStub
 from google.protobuf.json_format import ParseDict
 from PIL import Image
-from websockets.asyncio.client import connect
+from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import InvalidStatus
 
 
@@ -430,8 +431,41 @@ def _metadata(stack: _Stack) -> tuple[tuple[str, str], ...]:
     return (("authorization", f"Bearer {_service_token(stack)}"),)
 
 
-async def test_batch_observer_receives_counts_without_names(stack: _Stack) -> None:
-    """A signed-in viewer sees progress without another caller's upload names."""
+async def _batch_frames(
+    socket: ClientConnection, count: int, filename: str
+) -> tuple[str, list[float]]:
+    """Measure every frame gap and check ordered delivery without upload names."""
+    started = time.perf_counter()
+    intervals: list[float] = []
+    batch_ids: set[str] = set()
+    for position, expected in enumerate((*range(count + 1), count)):
+        raw = await socket.recv()
+        now = time.perf_counter()
+        intervals.append(now - started)
+        started = now
+        assert filename not in str(raw)
+        frame = json.loads(raw)
+        assert frame["completed"] == expected
+        assert frame["total"] == count
+        if 0 < position <= count:
+            assert "current_image" not in frame
+        batch_ids.add(frame["batch_id"])
+    assert len(batch_ids) == 1
+    return batch_ids.pop(), intervals
+
+
+@pytest.mark.parametrize(
+    ("viewers", "count"),
+    [
+        pytest.param(1, 1, id="single-image"),
+        # Each batch includes start and completion frames as well as per-image progress.
+        pytest.param(_LOAD_CLIENTS, _LOAD_REQUESTS // _LOAD_CLIENTS - 2, id="fan-out"),
+    ],
+)
+async def test_batch_observer_receives_counts_without_names(
+    stack: _Stack, viewers: int, count: int
+) -> None:
+    """Signed-in viewers receive every progress frame without another caller's names."""
     with stack.client() as viewer:
         _sign_in(stack, viewer, "viewer")
         cookies = "; ".join(f"{name}={value}" for name, value in viewer.cookies.items())
@@ -441,25 +475,42 @@ async def test_batch_observer_receives_counts_without_names(stack: _Stack) -> No
     Image.new("RGB", (64, 64), "navy").save(image, "JPEG")
     filename = "private-subject-123.jpg"
     async with (
-        connect(
-            url, ssl=stack.tls, additional_headers={"Cookie": cookies}, open_timeout=_TIMEOUT
-        ) as socket,
+        AsyncExitStack() as connections,
         httpx.AsyncClient(verify=stack.tls, timeout=_TIMEOUT) as uploader,
         asyncio.timeout(_TIMEOUT),
     ):
-        assert "connected" in str(await socket.recv())
-        response = await uploader.post(
-            stack.reach("https://localhost/api/v1/predict/batch"),
-            params={"save_to_history": "false"},
-            headers=headers,
-            files=[("files", (filename, image.getvalue(), "image/jpeg"))],
+        sockets = await asyncio.gather(
+            *(
+                connections.enter_async_context(
+                    connect(
+                        url,
+                        ssl=stack.tls,
+                        additional_headers={"Cookie": cookies},
+                        open_timeout=_TIMEOUT,
+                    )
+                )
+                for _ in range(viewers)
+            )
         )
-        assert response.raise_for_status().json()["results"][0]["filename"] == filename
-        frames = [json.loads(await socket.recv()) for _ in range(3)]
-    assert [frame["completed"] for frame in frames] == [0, 1, 1]
-    assert len({frame["batch_id"] for frame in frames}) == 1
-    assert filename not in json.dumps(frames)
-    assert "current_image" not in frames[1]
+        for socket in sockets:
+            assert "connected" in str(await socket.recv())
+        async with asyncio.TaskGroup() as group:
+            observers = [
+                group.create_task(_batch_frames(socket, count, filename)) for socket in sockets
+            ]
+            response = await uploader.post(
+                stack.reach("https://localhost/api/v1/predict/batch"),
+                params={"save_to_history": "false"},
+                headers=headers,
+                files=[("files", (filename, image.getvalue(), "image/jpeg")) for _ in range(count)],
+            )
+            results = response.raise_for_status().json()["results"]
+            assert [item["filename"] for item in results] == [filename] * count
+    assert len({observer.result()[0] for observer in observers}) == 1
+    if viewers > 1:
+        samples = sorted(gap for observer in observers for gap in observer.result()[1])
+        assert len(samples) == _LOAD_REQUESTS
+        assert samples[int(len(samples) * 0.95)] < _P95_BUDGET_SECONDS
 
 
 def test_grpc_parity(stack: _Stack) -> None:
