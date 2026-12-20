@@ -134,7 +134,7 @@ upload limit, event queue and OpenTelemetry providers.
 ## Paginated reads
 
 - [x] Share HTTP ordering, limits and opaque cursors for models, datasets and jobs.
-- [ ] Follow dataset cursors in HealthScanAI when resolving names for inspection or training.
+- [x] Follow dataset cursors in HealthScanAI when resolving names for inspection or training.
 - [x] Preserve optional values, full totals and dataset paths on every page.
 - [x] Check authenticated parity, bad cursors, bounded capacity, load and issuer outage.
 - [x] Verify both generated clients, mutation coverage and the full suite.
@@ -254,11 +254,11 @@ revision. Each target builds the image from a Git archive of that revision.
 
 | Target | Verified locally |
 |---|---|
-| `make cnn-grpc-parity` | Same 17 controller operations and two authenticated WebSocket streams on each transport. No connection to the inactive classifier address. Both application probes returned UP. |
+| `make cnn-grpc-parity` | Same 17 controller operations and two authenticated WebSocket streams on each transport. No connection to the inactive classifier address. Both application probes returned UP. Inspection and training found the dataset after 200 earlier entries on both transports. |
 | `make cnn-grpc-parity` rolling switch | 100 predictions on gRPC, 100 across both clients and 100 after closing gRPC. All matched and HTTP retained the active model. |
 | `make cnn-grpc-load` | 920 sustained requests without errors, 64 successful burst predictions and 16 terminal download failures delivered. |
-| `make cnn-grpc-chaos` | Dropped classifier connection, stalled TLS, exhausted stream capacity, unavailable issuer and a disconnected training watch. Completion reached the client with one job in the registry. |
-| `make check` | 831 regression and six HTTP load cases passed, including five ArchUnit rules guarding client access and configuration. |
+| `make cnn-grpc-chaos` | Dropped classifier connection, stalled TLS, exhausted stream capacity, unavailable issuer and a disconnected training watch. The second inventory call failed during a disconnect and a fresh lookup succeeded after recovery. Both training watches used the same absolute deadline. Completion reached the client with one job in the registry. |
+| `make check` | 839 regression and six HTTP load cases passed, including five ArchUnit rules guarding client access and configuration. |
 
 Both transports delivered CANCELLED after RUNNING and returned 404 after
 removal. An active worker can continue after tracking ends. Downloads covered
@@ -273,7 +273,8 @@ and three routes limit generalization. See HealthScanAI's
 measurements use a different setup from the earlier nginx baseline.
 
 Before adoption, resolve the classifier filename mutation, two Java model
-mutations and four Java relay mutations. Agree on resource and performance
+mutations, three HTTP dataset mutations and four Java relay mutations.
+Agree on resource and performance
 limits, certificate provisioning and the archive fixture. Keep generated
 bindings at package build time and preserve every validation gate.
 

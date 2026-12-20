@@ -284,7 +284,7 @@
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "All 19 RPCs, rollback, training replays, issuer recovery and configured upload limits passed locally. HTTP remains default. Dataset cursor lookup and rollout gates remain open."
+    "notes": "All 19 RPCs, rollback, training replays, issuer recovery and configured upload limits passed locally. HTTP remains default. Both transports resolved a third-page dataset. Watch reconnect retained the original deadline. Mutation and rollout gates remain open."
   },
   {
     "id": "hide-internal-errors",
