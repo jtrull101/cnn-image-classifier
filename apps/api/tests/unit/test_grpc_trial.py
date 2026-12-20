@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import uuid
+from collections.abc import AsyncGenerator
 from contextlib import aclosing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,6 +24,11 @@ from fastapi.security import HTTPAuthorizationCredentials
 from grpc import StatusCode, aio
 from img_classifier_config import ArchitectureComplexity
 from oidc_tokens import CREATOR_ROLE, USER_ROLE, Signer
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Sum
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import SpanKind, get_current_span
 
 from img_classifier_api import grpc_trial
@@ -82,6 +88,39 @@ def test_trial_rejects_disabled_authorization() -> None:
         )
 
 
+def _assert_download_metrics(reader: InMemoryMetricReader, status: str | None) -> None:
+    """Count only the stream, independently of concurrent unary status reads."""
+    data = reader.get_metrics_data()
+    assert data is not None
+    metrics = {
+        metric.name: metric.data
+        for resource in data.resource_metrics
+        for scope in resource.scope_metrics
+        for metric in scope.metrics
+    }
+    active = metrics["classifier.grpc.active"]
+    assert isinstance(active, Sum)
+    (stream,) = [
+        point
+        for point in active.data_points
+        if point.attributes and point.attributes["rpc.method"] == "WatchDownload"
+    ]
+    assert stream.value == int(status is None)
+    if status is None:
+        assert "rpc.server.call.duration" not in metrics
+        return
+    duration = metrics["rpc.server.call.duration"]
+    assert isinstance(duration, Histogram)
+    (sample,) = [
+        point
+        for point in duration.data_points
+        if point.attributes and point.attributes["rpc.method"] == "WatchDownload"
+    ]
+    assert sample.count == 1
+    assert sample.attributes is not None
+    assert sample.attributes["rpc.status"] == status
+
+
 @pytest.mark.parametrize(
     "terminal",
     [DownloadJobStatus.COMPLETED, DownloadJobStatus.FAILED, None],
@@ -94,13 +133,19 @@ async def test_download_stream_releases_subscription(
     signer = Signer.generate()
     signer.trust(monkeypatch)
     context = Mock(spec=aio.ServicerContext)
+    trace_id = "1234567890abcdef1234567890abcdef"
+    parent_id = "1122334455667788"
     context.invocation_metadata.return_value = (
         ("authorization", f"Bearer {signer.token(USER_ROLE)}"),
+        ("traceparent", f"00-{trace_id}-{parent_id}-01"),
     )
     context.time_remaining.return_value = 10
-    meter = Mock()
-    duration = meter.get_meter.return_value.create_histogram.return_value
-    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), meter))
+    reader = InMemoryMetricReader()
+    spans = InMemorySpanExporter()
+    tracer = TracerProvider()
+    tracer.add_span_processor(SimpleSpanProcessor(spans))
+    telemetry = Telemetry(tracer, MeterProvider(metric_readers=(reader,)))
+    service = ClassifierService(FastAPI(), AsyncMock(), telemetry)
     job_id = uuid.uuid4().hex
     created = datetime(2026, 1, 1, tzinfo=UTC)
     job = DownloadStatusResponse(
@@ -116,8 +161,12 @@ async def test_download_stream_releases_subscription(
     download_jobs.add(job_id, job)
     try:
         request = WatchDownloadRequest(job_id=job_id)
-        async with asyncio.timeout(5), aclosing(service.WatchDownload(request, context)) as events:
+        watch = service.WatchDownload(request, context)
+        assert isinstance(watch, AsyncGenerator)
+        async with asyncio.timeout(5), aclosing(watch) as events:
             first = await anext(events)
+            _assert_download_metrics(reader, None)
+            assert not spans.get_finished_spans()
             assert first.job_id == job_id
             assert first.status == "running"
             assert first.message == "receiving"
@@ -148,14 +197,26 @@ async def test_download_stream_releases_subscription(
                 with pytest.raises(StopAsyncIteration):
                     await anext(events)
             else:
-                # Schedule cancellation behind the read so it reaches the empty queue first.
-                pending = asyncio.ensure_future(anext(events))
-                asyncio.get_running_loop().call_soon(pending.cancel)
+                # Keep the span in the task that opened it while cancelling the blocked read.
+                task = asyncio.current_task()
+                assert task is not None
+                asyncio.get_running_loop().call_soon(task.cancel)
                 with pytest.raises(asyncio.CancelledError):
-                    await pending
+                    await anext(events)
+                task.uncancel()
                 assert download_events.subscriber_count(job_id) == 0
-                assert duration.record.call_args.args[1]["rpc.status"] == "CANCELLED"
+            expected = StatusCode.CANCELLED if terminal is None else StatusCode.OK
+            _assert_download_metrics(reader, expected.name)
+            (span,) = [
+                item for item in spans.get_finished_spans() if item.name.endswith("/WatchDownload")
+            ]
+            assert span.parent is not None
+            assert span.parent.trace_id == int(trace_id, 16)
+            assert span.parent.span_id == int(parent_id, 16)
+            assert span.attributes is not None
+            assert span.attributes["rpc.grpc.status_code"] == expected.value[0]
     finally:
+        telemetry.shutdown()
         download_jobs.remove(job_id)
     assert download_events.subscriber_count(job_id) == 0
 
@@ -406,6 +467,7 @@ async def test_training_snapshots(monkeypatch: pytest.MonkeyPatch, terminal: str
             )
             return
         watch = service.WatchTraining(rpc.WatchTrainingRequest(job_id=job_id), context)
+        assert isinstance(watch, AsyncGenerator)
         async with asyncio.timeout(5), aclosing(watch):
             first = (await anext(watch)).snapshot
             assert first == (await service.GetTrainingStatus(read, context)).snapshot
@@ -1078,8 +1140,10 @@ async def test_rpc_start_training(monkeypatch: pytest.MonkeyPatch, explicit: boo
         data_percent=0.5 if explicit else None,
         architecture_complexity="simple" if explicit else None,
         dropout_rate=0 if explicit else None,
-        use_model_checkpoint=False if explicit else None,
     )
+    if explicit:
+        request.use_model_checkpoint = False
+    assert request.HasField("use_model_checkpoint") is explicit
     runner = AsyncMock()
     monkeypatch.setattr(training, "run_training_job", runner)
     monkeypatch.setattr(training, "training_jobs", JobStore())
@@ -1097,6 +1161,7 @@ async def test_rpc_start_training(monkeypatch: pytest.MonkeyPatch, explicit: boo
     assert first.replayed is False
     assert retry.replayed and retry.job_id == first.job_id and retry.created_at == first.created_at
     runner.assert_awaited_once()
+    assert runner.await_args is not None
     job_id, body = runner.await_args.args
     assert job_id == first.job_id
     assert body.dataset_path == "/datasets/mine"

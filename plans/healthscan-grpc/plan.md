@@ -288,3 +288,17 @@ gRPC prediction and gRPC comparison accepted the same 5 MiB synthetic JPEG
 and returned matching scores. One extra byte returned HTTP 413 and gRPC
 RESOURCE_EXHAUSTED. Health remained available. The configured file ceiling
 fits inside the unary receive limit with 4,096 bytes reserved for framing.
+
+## Download stream telemetry
+
+- [x] Check the active count, parent trace and duration with in-memory OpenTelemetry providers.
+- [x] Verify successful and failed job snapshots finish normally and cancellation releases the stream.
+
+This unit test covers positive and negative lifecycle paths. Existing transport
+integration, stress, chaos and load scenarios remain unchanged. No runtime code changes.
+
+The three cases passed with real in-memory providers. A failed download is a
+delivered terminal snapshot with RPC status OK. Cancelling a blocked read records
+CANCELLED. Each stream returns the active count to zero and records one duration.
+The first full run timed out removing the OpenBao container after all tests
+passed. The unchanged rerun passed all 2,267 tests with 96.82% coverage.
