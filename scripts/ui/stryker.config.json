@@ -1,0 +1,8 @@
+{
+  "mutate": ["*.mts"],
+  "testRunner": "command",
+  "commandRunner": { "command": "node --test batch.test.mjs" },
+  "coverageAnalysis": "off",
+  "thresholds": { "break": 100 },
+  "reporters": ["clear-text", "progress"]
+}

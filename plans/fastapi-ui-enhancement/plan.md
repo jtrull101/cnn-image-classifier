@@ -80,3 +80,41 @@ a room and the room is removed.
 
 The final `make check` passed 2,210 tests at 96.92% coverage on the local
 Docker host. No isolated runner is needed for this revision.
+
+## Feature 5.2 batch queue
+
+- [x] Test a typed queue independently of the DOM with every phase and event.
+- [x] Correlate mixed results using names assigned by position on each submission.
+- [ ] Connect the generated Angular SDK, disable history and render the queue.
+- [ ] Verify the page with Chromium, keyboard navigation, axe and the live API.
+
+The server returns separate lists of successes and failures. Use an opaque
+upload name for each position so duplicate local names stay distinguishable.
+Keep originals in memory. Do not associate a browser queue with global
+progress messages, which have no request correlation until after dispatch.
+Test capacity and rejection at 100 and 101 files, double submission, failure,
+timeout, stale responses, recovery and malformed replies. Run Stryker with
+the same tests and no mutation exclusions. Measure browser load once wired.
+
+The first 34 Node tests covered every reducer line, branch and function.
+All 99 Stryker mutants were killed. The command runner executes the full
+Node test file for every mutation. Node enforces the coverage thresholds
+in `make ui-check`. TypeScript checks responses against the generated SDK.
+Prettier, ESLint and the TypeScript parser are pinned in the UI lockfile.
+The initial Stryker install reported four npm findings. Patched minimatch
+and qs overrides cleared them. Rebuilding the existing UI assets produced
+identical files.
+
+| Category | Evidence |
+|---|---|
+| Unit and positive | Duplicate names, upload contents, order, removal and mixed results passed. |
+| Negative | Redundant submits, inconsistent counts, missing results and stale responses passed. |
+| Stress | 100 files accepted. 101 rejected without changing the selection. |
+| Chaos | Timeout and network events followed by retry passed in the reducer. Live failures remain open. |
+| Integration and load | Browser and live SDK coverage awaits page wiring. |
+| Mutation | 99 killed, none survived, skipped or timed out. Existing Python gates passed with cached results. |
+
+The full check reached the Docker suite after the UI checks passed. Socket
+timeouts creating Ryuk containers stopped that run. All 80 focused Python
+workflow, privacy and WebSocket tests passed separately. Keep full
+verification open until the suite passes on the new revision.

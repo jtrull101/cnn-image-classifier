@@ -32,7 +32,7 @@ jobs:
       run: |
         generated=$(mktemp -d)
         make ui-assets UI_ASSETS="$generated"
-        npm audit --prefix scripts/ui
+        make ui-check
         diff -ru apps/api/img_classifier_api/static/ui "$generated"
 
     - name: Install pinned uv for the gRPC contract

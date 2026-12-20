@@ -133,9 +133,20 @@ openapi: ## Regenerate the committed OpenAPI spec (apps/api/openapi.json) from t
 
 UI_ASSETS := apps/api/img_classifier_api/static/ui
 
-.PHONY: ui-assets
-ui-assets: ## Rebuild the committed UI stylesheet, font and licences with locked npm packages
+.PHONY: ui-assets ui-install ui-check ui-mutation ui-format
+ui-install: ## Install the locked frontend tooling
 	cd scripts/ui && npm ci --ignore-scripts
+
+ui-check: ui-install ## Audit, format-check, lint, type-check and test the batch queue
+	cd scripts/ui && npm audit && npm run check
+
+ui-mutation: ui-install ## Run every queue test against every Stryker mutant
+	cd scripts/ui && npm run mutation
+
+ui-format: ui-install ## Format the batch queue and its tests
+	cd scripts/ui && npm run format
+
+ui-assets: ui-install ## Rebuild the committed UI stylesheet, font and licences with locked npm packages
 	mkdir -p "$(UI_ASSETS)"
 	cd scripts/ui && node_modules/.bin/tailwindcss -i input.css -o "$(abspath $(UI_ASSETS))"/bundle.css
 	cd scripts/ui && cp node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2 "$(abspath $(UI_ASSETS))"/
@@ -193,7 +204,7 @@ install-hooks: ## Point Git at .githooks (format check, lint, staged secret scan
 	@$(INSTALL_HOOKS_CMD)
 
 # Run all pre-commit checks (format check, lint, typecheck, tests)
-mutation: ## Mutation-test the guarded API and models modules; fails if any mutant goes undetected
+mutation: ui-mutation ## Mutation-test the queue and guarded API and models modules; fails if any mutant goes undetected
 	cd apps/api && uv run mutmut run
 	cd apps/api && uv run mutmut export-cicd-stats
 	uv run python scripts/check_mutation.py || { cd apps/api && uv run mutmut results; exit 1; }  # list the survivors, still failing
@@ -213,7 +224,7 @@ docs: ## Build the documentation site; broken links fail
 docs-serve: ## Serve the documentation site locally
 	uv run mkdocs serve
 
-check: security docs test-image ## Format, lint, type check, scan, build docs and test
+check: ui-check security docs test-image ## Format, lint, type check, scan, build docs and test
 	@if docker info >/dev/null 2>&1; then \
 		status=0; \
 		CLASSIFIER_CHECK_IMAGE=$(TEST_IMAGE) $(PRE_COMMIT_CMD) || status=$$?; \
