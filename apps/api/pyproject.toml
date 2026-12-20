@@ -81,6 +81,7 @@ pythonVersion = "3.12"
 source_paths = ["img_classifier_api"]
 only_mutate = [
     "img_classifier_api/grpc_trial.py",
+    "img_classifier_api/grpc_jobs.py",
     "img_classifier_api/auth.py",
     "img_classifier_api/comparison.py",
     "img_classifier_api/compute_device.py",

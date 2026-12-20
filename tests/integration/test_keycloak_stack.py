@@ -49,6 +49,7 @@ _TIMEOUT = 30
 _MAX_REDIRECTS = 10
 _OK, _UNAUTHORIZED, _FORBIDDEN, _NOT_FOUND = 200, 401, 403, 404
 _RENEWAL_DEADLINE_SECONDS = 10
+_REFUSED_URL = "https://127.0.0.1/sample.zip"
 _LOAD_REQUESTS, _LOAD_CLIENTS, _P95_BUDGET_SECONDS = 400, 20, 2.0
 _COMPARISON_REQUESTS, _COMPARISON_CLIENTS = 100, 4
 _PORTS_OVERRIDE = """
@@ -348,9 +349,11 @@ def test_tokens_still_work_while_keycloak_is_unreachable(
         metadata = (("authorization", headers["Authorization"]),)
         comparison = rpc.ComparePredictionsRequest(image=_sample_image())
         inspect = rpc.GetDatasetInfoRequest(dataset_path=synthetic_dataset)
+        download = rpc.StartDownloadRequest(url=_REFUSED_URL, idempotency_key=uuid.uuid4().hex)
         stack.compose("pause", "keycloak")
         try:
             during = client.get(url, headers=headers)
+            queued = stub.StartDownload(download, metadata=metadata, timeout=_TIMEOUT)
             found = stub.DiscoverModels(
                 rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
             )
@@ -360,6 +363,9 @@ def test_tokens_still_work_while_keycloak_is_unreachable(
             snapshot = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
         finally:
             stack.compose("unpause", "keycloak")
+        retry = stub.StartDownload(download, metadata=_metadata(stack), timeout=_TIMEOUT)
+        assert retry.replayed
+        assert retry.job_id == queued.job_id
         assert info == stub.GetDatasetInfo(inspect, metadata=_metadata(stack), timeout=_TIMEOUT)
         assert scores.predictions
         assert all(score.class_name != "ERROR" for score in scores.predictions.values())
@@ -982,4 +988,65 @@ def test_grpc_dataset_inspection_load(stack: _Stack, synthetic_dataset: str) -> 
             return time.monotonic() - start
 
         seconds = sorted(pool.map(measure, range(_LOAD_REQUESTS)))
+    assert seconds[int(len(seconds) * 0.95)] < _P95_BUDGET_SECONDS
+
+
+@pytest.mark.parametrize("http_first", [False, True], ids=["grpc-to-http", "http-to-grpc"])
+def test_grpc_download_replay(stack: _Stack, http_first: bool) -> None:
+    """Replay the original receipt across transports and observe a real safe-download refusal."""
+    key = uuid.uuid4().hex
+    metadata = _metadata(stack)
+    request = rpc.StartDownloadRequest(url=_REFUSED_URL, idempotency_key=key)
+    url = stack.reach("https://localhost/api/v1/datasets/download/url")
+    headers = {**dict(metadata), "Idempotency-Key": key}
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        if http_first:
+            response = client.post(url, headers=headers, json={"url": _REFUSED_URL})
+        receipt = stub.StartDownload(request, metadata=metadata, timeout=_TIMEOUT)
+        if not http_first:
+            response = client.post(url, headers=headers, json={"url": _REFUSED_URL})
+        expected = response.raise_for_status().json()
+        assert receipt.job_id == expected["job_id"]
+        assert receipt.status == expected["status"] == "queued"
+        assert receipt.message == expected["message"]
+        assert datetime.fromisoformat(receipt.created_at) == datetime.fromisoformat(
+            expected["created_at"]
+        )
+        assert receipt.replayed is http_first
+        assert response.headers.get("Idempotent-Replayed") == (None if http_first else "true")
+        events = list(
+            stub.WatchDownload(
+                rpc.WatchDownloadRequest(job_id=receipt.job_id), metadata=metadata, timeout=_TIMEOUT
+            )
+        )
+        assert events[-1].status == "failed"
+        assert "not a public host" in events[-1].error
+        with pytest.raises(grpc.RpcError) as reused:
+            stub.StartDownload(
+                rpc.StartDownloadRequest(url=_REFUSED_URL, name="different", idempotency_key=key),
+                metadata=metadata,
+                timeout=_TIMEOUT,
+            )
+        assert reused.value.code() == grpc.StatusCode.ALREADY_EXISTS
+
+
+def test_grpc_concurrent_download_retries(stack: _Stack) -> None:
+    """Concurrent retries with one key must produce exactly one original receipt."""
+    request = rpc.StartDownloadRequest(url=_REFUSED_URL, idempotency_key=uuid.uuid4().hex)
+    metadata = _metadata(stack)
+    with _channel(stack) as channel, ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
+        grpc.channel_ready_future(channel).result(timeout=_P95_BUDGET_SECONDS)
+        stub = ClassifierServiceStub(channel)
+
+        def submit(_: int) -> tuple[rpc.StartDownloadResponse, float]:
+            """Measure a single bounded request on the shared channel."""
+            start = time.monotonic()
+            receipt = stub.StartDownload(request, metadata=metadata, timeout=_TIMEOUT)
+            return receipt, time.monotonic() - start
+
+        samples = tuple(pool.map(submit, range(_LOAD_REQUESTS)))
+    assert len({receipt.job_id for receipt, _ in samples}) == 1
+    assert sum(not receipt.replayed for receipt, _ in samples) == 1
+    seconds = sorted(elapsed for _, elapsed in samples)
     assert seconds[int(len(seconds) * 0.95)] < _P95_BUDGET_SECONDS

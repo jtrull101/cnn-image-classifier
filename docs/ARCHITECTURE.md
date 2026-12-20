@@ -310,6 +310,15 @@ dimensions use an empty list. `DeleteDataset` requires a direct directory name.
 Both calls require the creator role. Deleting an alias or nested path is rejected
 before removal on both transports.
 
+`StartDownload` requires the creator role. Supply an HTTPS URL and optionally a
+name, extraction preference, origin credential and idempotency key. Extraction
+defaults to enabled. The origin credential is separate from the RPC bearer token.
+A retry with the same key returns the original queued receipt with `replayed` set.
+The HTTP and RPC listeners share a key store for 24 hours. HTTP request bytes must
+match the compact JSON encoding of supplied fields in schema order for replay
+across transports. A different body returns `ALREADY_EXISTS` and an outstanding
+reservation returns `ABORTED`. Follow the returned job through `WatchDownload`.
+
 The default deployment remains HTTP only. To enable the trial on an internal Compose
 network, add `docker-compose.grpc.yml` to the existing Compose files. Set
 `IMG_CLASSIFIER_GRPC_TLS_DIR` to a private host directory outside the checkout.

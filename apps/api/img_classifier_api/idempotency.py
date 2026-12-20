@@ -183,16 +183,24 @@ async def idempotency(
     """Reserve the request's key, or replay its stored response; without a key do nothing."""
     if key is None:
         return
+    slot = (request.method, request.url.path, key)
+    outcome = reserve(request.app.state.idempotency, slot, await request.body())
+    if isinstance(outcome, StoredResponse):
+        raise ReplayedResponse(outcome)
+    setattr(request.state, _STATE_ATTRIBUTE, outcome)
+
+
+def reserve(store: IdempotencyStore, slot: Slot, body: bytes) -> Reservation | StoredResponse:
+    """Reserve a key after authorization or return the original serialized receipt."""
+    _, _, key = slot
     if not _KEY_PATTERN.fullmatch(key):
         raise ProblemError(
             400,
             f"{IDEMPOTENCY_KEY_HEADER} must be 1 to 255 printable ASCII characters",
             code="idempotency_key_invalid",
         )
-    store: IdempotencyStore = request.app.state.idempotency
-    slot = (request.method, request.url.path, key)
     try:
-        outcome = store.begin(slot, _fingerprint(await request.body()))
+        return store.begin(slot, _fingerprint(body))
     except KeyReusedError:
         raise ProblemError(
             422,
@@ -205,9 +213,6 @@ async def idempotency(
             "A request with this Idempotency-Key is still running",
             code="idempotency_request_in_progress",
         ) from None
-    if isinstance(outcome, StoredResponse):
-        raise ReplayedResponse(outcome)
-    setattr(request.state, _STATE_ATTRIBUTE, outcome)
 
 
 class IdempotencyMiddleware:

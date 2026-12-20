@@ -1,6 +1,7 @@
 """Bound the opt-in transport and reject ambiguous bearer credentials."""
 
 import asyncio
+import hashlib
 import uuid
 from contextlib import aclosing
 from datetime import UTC, datetime
@@ -28,6 +29,8 @@ from img_classifier_api import grpc_trial
 from img_classifier_api.comparison import compare_models
 from img_classifier_api.compute_device import DeviceKind
 from img_classifier_api.grpc_trial import ClassifierService, bearer_token, grpc_address
+from img_classifier_api.idempotency import IdempotencyStore, StoredResponse
+from img_classifier_api.job_store import JobStore
 from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, encode_cursor
 from img_classifier_api.routers import datasets, training
 from img_classifier_api.routers.datasets import (
@@ -945,3 +948,113 @@ async def test_dataset_rpc_delete(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     delete.assert_awaited_once_with("a")
     assert response.message == "deleted"
+
+
+@pytest.mark.parametrize("key", [None, "key-1"], ids=["independent", "replay"])
+async def test_start_download(monkeypatch: pytest.MonkeyPatch, key: str | None) -> None:
+    """Start background work once per key and preserve explicitly false extraction."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    app.state.idempotency = IdempotencyStore()
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    request = rpc.StartDownloadRequest(
+        url="https://example.com/data.zip",
+        name="sample",
+        extract=False,
+        authorization="Bearer origin",
+        idempotency_key=key,
+    )
+    runner = AsyncMock()
+    monkeypatch.setattr(datasets, "_run_url_download", runner)
+    monkeypatch.setattr(datasets, "_safe_dataset_path", Mock())
+    monkeypatch.setattr(datasets, "_datasets_dir", Mock(return_value=Path("/datasets")))
+    monkeypatch.setattr(datasets, "download_jobs", JobStore())
+    async with service.workers:
+        first = await service.StartDownload(request, _context(signer.token(CREATOR_ROLE)))
+        repeat = await service.StartDownload(request, _context(signer.token(CREATOR_ROLE)))
+    assert first.status == "queued"
+    assert first.job_id
+    assert first.message == "Dataset download queued"
+    assert datetime.fromisoformat(first.created_at).tzinfo == UTC
+    assert not first.replayed
+    assert repeat.replayed is (key is not None)
+    assert (repeat.job_id == first.job_id) is (key is not None)
+    assert runner.await_count == (2 if key is None else 1)
+    expected = datasets.DownloadUrlRequest(
+        url=request.url, name="sample", extract=False, authorization="Bearer origin"
+    )
+    assert runner.await_args_list[0] == call(first.job_id, expected)
+    if key is not None:
+        stored = app.state.idempotency.begin(
+            ("POST", "/api/v1/datasets/download/url", key),
+            hashlib.sha256(expected.model_dump_json().encode()).hexdigest(),
+        )
+        assert isinstance(stored, StoredResponse)
+        assert stored.status == 200
+        assert stored.media_type == "application/json"
+        assert datasets.DownloadJobResponse.model_validate_json(stored.body).job_id == first.job_id
+        assert repeat.created_at == first.created_at
+
+
+@pytest.mark.parametrize(
+    ("role", "key", "url", "code", "detail"),
+    [
+        (USER_ROLE, "ok", "bad", StatusCode.PERMISSION_DENIED, "Insufficient role"),
+        (CREATOR_ROLE, "ok", "", StatusCode.INVALID_ARGUMENT, "Invalid download request"),
+        (
+            CREATOR_ROLE,
+            "",
+            "https://example.com/data",
+            StatusCode.INVALID_ARGUMENT,
+            "Invalid idempotency key",
+        ),
+        (
+            CREATOR_ROLE,
+            "key",
+            "http://private/data",
+            StatusCode.INVALID_ARGUMENT,
+            "Invalid download request",
+        ),
+    ],
+)
+async def test_download_submission_errors(
+    monkeypatch: pytest.MonkeyPatch, role: str, key: str, url: str, code: StatusCode, detail: str
+) -> None:
+    """Deny invalid submissions without leaking input, storing a receipt or scheduling work."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    app.state.idempotency = IdempotencyStore()
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    context = _context(signer.token(role))
+    with pytest.raises(aio.AbortError):
+        await service.StartDownload(rpc.StartDownloadRequest(url=url, idempotency_key=key), context)
+    context.abort.assert_awaited_once_with(code, detail)
+    assert len(app.state.idempotency) == 0
+
+
+@pytest.mark.parametrize("conflict", [False, True], ids=["in-progress", "different-body"])
+async def test_download_reserved_key(monkeypatch: pytest.MonkeyPatch, conflict: bool) -> None:
+    """Recognize compact HTTP payloads and keep defaults out of the fingerprint."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    store = app.state.idempotency = IdempotencyStore()
+    url = "https://example.com/data.zip"
+    store.begin(
+        ("POST", "/api/v1/datasets/download/url", "shared"),
+        hashlib.sha256(b'{"url":"https://example.com/data.zip"}').hexdigest(),
+    )
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    request = rpc.StartDownloadRequest(
+        url=url, idempotency_key="shared", name="data" if conflict else None
+    )
+    context = _context(signer.token(CREATOR_ROLE))
+    with pytest.raises(aio.AbortError):
+        await service.StartDownload(request, context)
+    if conflict:
+        context.abort.assert_awaited_once_with(StatusCode.ALREADY_EXISTS, "Idempotency key reused")
+    else:
+        context.abort.assert_awaited_once_with(StatusCode.ABORTED, "Request in progress")
+    assert len(store) == 1

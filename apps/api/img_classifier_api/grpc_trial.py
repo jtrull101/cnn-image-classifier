@@ -5,7 +5,7 @@ import logging
 import os
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
-from contextlib import aclosing, asynccontextmanager
+from contextlib import AsyncExitStack, aclosing, asynccontextmanager
 from functools import partial
 from pathlib import Path
 from time import monotonic
@@ -23,7 +23,9 @@ from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapProp
 
 from img_classifier_api.auth import load_oidc_settings, require_creator, require_user
 from img_classifier_api.comparison import NO_MODELS, compare_models
+from img_classifier_api.grpc_jobs import start_download
 from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from img_classifier_api.problem import ProblemError
 from img_classifier_api.routers import datasets, models, training
 from img_classifier_api.routers.datasets import (
     DownloadStatusResponse,
@@ -51,6 +53,11 @@ _FAILURES = {
     404: (StatusCode.NOT_FOUND, "Resource not found"),
     413: (StatusCode.RESOURCE_EXHAUSTED, "Upload limit exceeded"),
     503: (StatusCode.UNAVAILABLE, "Identity provider unavailable"),
+}
+_KEY_FAILURES = {
+    "idempotency_key_invalid": (StatusCode.INVALID_ARGUMENT, "Invalid idempotency key"),
+    "idempotency_key_reused": (StatusCode.ALREADY_EXISTS, "Idempotency key reused"),
+    "idempotency_request_in_progress": (StatusCode.ABORTED, "Request in progress"),
 }
 _INTERNAL = (StatusCode.INTERNAL, "Classifier request failed")
 type Health = Callable[[], Awaitable[HealthCheckResponse]]
@@ -217,6 +224,7 @@ class ClassifierService(services.ClassifierServiceServicer):
         """Use the same state and telemetry providers as the API."""
         self.app = app
         self.health = health
+        self.workers = asyncio.TaskGroup()
         self.tracer = telemetry.tracer_provider.get_tracer(_SERVICE)
         meter = telemetry.meter_provider.get_meter(_SERVICE)
         self.active = meter.create_up_down_counter("classifier.grpc.active")
@@ -254,8 +262,13 @@ class ClassifierService(services.ClassifierServiceServicer):
             except asyncio.CancelledError:
                 code = StatusCode.CANCELLED
                 raise
+            except ProblemError as error:
+                code, detail = _KEY_FAILURES.get(error.code, _INTERNAL)
+                await context.abort(code, detail)
             except HTTPException as error:
                 code, detail = _FAILURES.get(error.status_code, _INTERNAL)
+                if error.status_code == 400 and method == "StartDownload":
+                    detail = "Invalid download request"
                 if error.status_code == 400 and method.startswith("List"):
                     detail = "Invalid page limit or cursor"
                 if error.status_code == 400 and method == "ComparePredictions":
@@ -436,6 +449,14 @@ class ClassifierService(services.ClassifierServiceServicer):
             )
 
     @override
+    async def StartDownload(
+        self, request: messages.StartDownloadRequest, context: aio.ServicerContext
+    ) -> messages.StartDownloadResponse:
+        """Queue a safe URL download or replay its original receipt after authorization."""
+        async with self._call("StartDownload", context, creator=True):
+            return await start_download(self.workers, self.app.state.idempotency, request)
+
+    @override
     async def GetDownloadStatus(
         self, request: messages.GetDownloadStatusRequest, context: aio.ServicerContext
     ) -> messages.GetDownloadStatusResponse:
@@ -504,12 +525,15 @@ async def grpc_listener(
     server = aio.server(
         options=(("grpc.max_receive_message_length", limit), ("grpc.so_reuseport", 0))
     )
-    services.add_ClassifierServiceServicer_to_server(
-        ClassifierService(app, health, telemetry), server
-    )
+    service = ClassifierService(app, health, telemetry)
+    services.add_ClassifierServiceServicer_to_server(service, server)
     port = server.add_secure_port(address, credentials)
-    await server.start()
+    # Stop admission before draining accepted jobs, even on exceptional lifespan exit.
+    drains = AsyncExitStack()
+    await drains.enter_async_context(service.workers)
     try:
+        await server.start()
+        drains.push_async_callback(server.stop, _DRAIN_SECONDS)
         yield port
     finally:
-        await server.stop(_DRAIN_SECONDS)
+        await drains.aclose()

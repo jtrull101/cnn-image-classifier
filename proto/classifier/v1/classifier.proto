@@ -21,6 +21,8 @@ service ClassifierService {
   rpc ListTrainingJobs(ListTrainingJobsRequest) returns (ListTrainingJobsResponse);
   rpc Predict(PredictRequest) returns (PredictResponse);
   rpc ComparePredictions(ComparePredictionsRequest) returns (ComparePredictionsResponse);
+  // Creator only. Retry the same request with the same idempotency key.
+  rpc StartDownload(StartDownloadRequest) returns (StartDownloadResponse);
   rpc GetDownloadStatus(GetDownloadStatusRequest) returns (GetDownloadStatusResponse);
   rpc GetTrainingStatus(GetTrainingStatusRequest) returns (GetTrainingStatusResponse);
   rpc WatchTraining(WatchTrainingRequest) returns (stream WatchTrainingResponse);
@@ -251,4 +253,21 @@ message DeleteDatasetRequest {
 
 message DeleteDatasetResponse {
   string message = 1;
+}
+
+message StartDownloadRequest {
+  string url = 1;
+  optional string name = 2;
+  optional bool extract = 3;
+  // Credential for the download origin, separate from the caller bearer token.
+  optional string authorization = 4;
+  optional string idempotency_key = 5;
+}
+
+message StartDownloadResponse {
+  string job_id = 1;
+  string status = 2;
+  string message = 3;
+  string created_at = 4;
+  bool replayed = 5;
 }

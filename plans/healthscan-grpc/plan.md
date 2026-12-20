@@ -174,7 +174,7 @@ Remaining classifier calls from HealthScanAI 4772fd0 after comparison, in implem
 
 - [x] Inspect a dataset with the same path confinement and creator check as HTTP.
 - [x] Delete a dataset with creator authorization and path checks.
-- [ ] Start a URL download with the existing safety and idempotency checks.
+- [x] Start a URL download with the existing safety and idempotency checks.
 - [ ] Start training and replay duplicate requests without creating a second job.
 - [ ] Cancel training and observe the terminal state on the existing stream.
 
@@ -185,3 +185,22 @@ Remaining classifier calls from HealthScanAI 4772fd0 after comparison, in implem
 - [x] Test signed role denial, confinement and optional sample dimensions in isolation.
 - [x] Compare real HTTP and RPC results for synthetic classes in a private volume.
 - [x] Verify concurrent inspection, invalid input, issuer outage and mutation coverage.
+
+## Job submission
+
+- [x] Authorize creator calls before validation, replay or background work.
+- [x] Reuse the HTTP job handlers, key store, URL checks and stream notifications.
+- [x] Drain submitted tasks with the server and release reservations on submission failure.
+- [x] Exercise duplicate starts, conflicts, limits, denied destinations and role checks.
+- [x] Verify HTTP and RPC visibility, concurrent retries, issuer outage and mutations.
+
+Use the same HTTP method and route for the key slot. Fingerprint the compact
+JSON form of supplied fields. A different body with the same key must fail
+without starting another job, including after a transport switch.
+
+Download tests verified both replay directions, 400 concurrent requests for one
+key, creator denial, issuer recovery and the terminal event for a blocked
+loopback destination. Full verification remains open after local GPU allocation
+and Docker socket failures.
+
+- [ ] Verify the combined job changes with the full suite.

@@ -282,7 +282,7 @@
       "apps/api/tests/unit/test_grpc_trial.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Opt-in mTLS health, prediction and download events. Python bindings built from the packaged schema. Java interoperability measured. 16 of 19 operations implemented. Inspection and direct-name deletion verified. Comparison preserves per-model failures. Cursor and registry regressions covered. Channel readiness and sustained load have separate two-second checks. HealthScanAI remains on HTTP and SSE."
+    "notes": "Opt-in mTLS health, prediction and download events. Python bindings built from the packaged schema. Java interoperability measured. 17 of 19 operations implemented. Download replay verified. Full suite pending after GPU and Docker failures. Inspection and direct-name deletion verified. Comparison preserves per-model failures. Cursor and registry regressions covered. Channel readiness and sustained load have separate two-second checks. HealthScanAI remains on HTTP and SSE."
   },
   {
     "id": "hide-internal-errors",
