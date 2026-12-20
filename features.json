@@ -484,9 +484,11 @@
     "plan": "plans/pin-dependencies/plan.md",
     "tests": [
       "tests/unit/test_pinned_dependencies.py",
+      "tests/unit/test_renovate_config.py::test_html_manager_refreshes_integrity",
+      "apps/api/tests/e2e/test_dashboard.py::test_dashboard_scripts_match_the_pinned_versions",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
-    "notes": "UI styles and Inter use a separate npm lockfile. Debian snapshot pinning and update automation remain."
+    "notes": "Browser scripts use versioned cdnjs URLs and SHA-512 integrity. Python patch automation and Debian snapshot pinning remain."
   },
   {
     "id": "pre-commit-hooks",

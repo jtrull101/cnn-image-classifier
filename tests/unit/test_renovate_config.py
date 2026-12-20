@@ -34,3 +34,10 @@ def test_the_shared_policy_comes_from_a_public_repository() -> None:
     """The Mend app gives a public repository no access to a private preset, so Renovate stops."""
     assert _PUBLIC_POLICY in _CONFIG["extends"]
     assert not [preset for preset in _CONFIG["extends"] if "agentic-config" in preset]
+
+
+def test_html_manager_refreshes_integrity() -> None:
+    """Require a digest when a dashboard dependency is added or updated."""
+    html = _CONFIG.get("html", {})
+    assert html.get("pinDigests") is True
+    assert html["digest"]["enabled"] is True

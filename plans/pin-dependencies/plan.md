@@ -7,13 +7,32 @@ scanner tools in `scripts/security.sh`.
 - [x] CI runs on `ubuntu-24.04`, not `ubuntu-latest`.
 - [x] CI installs exact Python patch versions (3.12.16, 3.13.18); the matrix keeps its job names via
   `minor`, because they are required checks.
-- [x] External scripts have exact versions and SHA-384 integrity hashes.
+- [x] External scripts have exact versions and SHA-512 integrity hashes.
 - [x] `make ui-assets` builds local CSS and copies the Latin Inter variable font and licences.
   Tailwind reads templates, JavaScript and the HTML fragments in Python routers. Regenerate when classes change.
   Autoprefixer supplies current browser data. The app CSP permits local styles and fonts.
 - [ ] Debian packages in the API image are not pinned, and the build runs `apt-get upgrade`. Pinning
   `apt` versions breaks when Debian removes a version; a snapshot mirror would allow it.
-- [ ] Renovate does not update the Python patch versions or CDN versions and hashes.
+- [ ] Automate Python patch versions.
+- [x] Pair CDN versions with SHA-512 integrity updates through Renovate's HTML manager.
+- [x] Check browser execution, integrity failures and CSP restrictions.
+
+## Script integrity
+
+The Renovate HTML manager reads cdnjs script URLs and their integrity attributes
+together. Keep each release pinned. Allow only the three library directories
+in the external script policy. HTMX and Alpine matched the previous bytes.
+The Chart.js distribution matched after removing the jsDelivr header comment.
+Each SHA-512 value matched both the downloaded script and cdnjs metadata.
+
+Renovate 44.239.1 extracted all three versions and hashes. Three tests failed
+before the change. The 30 focused tests and all 59 Chromium cases passed.
+Chromium checked runtime versions and rejected a mismatched hash. Isolated
+changes to the digest, host and refresh setting each failed a guard test.
+The asset rebuild matched and npm audit found no vulnerabilities. After Docker
+timeouts during the first build, the cached build passed all 2,146 tests
+with unchanged timeouts and concurrency. Hosted
+updates remain unverified until Renovate reads the merged configuration.
 
 ## Browser assets
 

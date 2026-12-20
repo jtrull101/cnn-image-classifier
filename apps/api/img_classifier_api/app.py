@@ -283,7 +283,9 @@ class CSPMiddleware(BaseHTTPMiddleware):
     _POLICY = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline' 'unsafe-eval' "
-        "https://unpkg.com https://cdn.jsdelivr.net; "
+        "https://cdnjs.cloudflare.com/ajax/libs/htmx/ "
+        "https://cdnjs.cloudflare.com/ajax/libs/alpinejs/ "
+        "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/; "
         "style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: blob:; "
         "connect-src 'self' ws: wss:; "
