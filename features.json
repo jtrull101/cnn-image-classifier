@@ -447,7 +447,8 @@
     "status": "done",
     "plan": "plans/mutation-testing/plan.md",
     "tests": [
-      "tests/unit/test_check_mutation.py"
+      "tests/unit/test_check_mutation.py",
+      "tests/unit/test_makefile.py::test_forked_mutation_workers_do_not_inherit_cuda"
     ],
     "notes": ""
   },

@@ -207,3 +207,15 @@ def test_check_shares_its_own_image_until_every_worker_finishes(goals: tuple[str
         assert f"docker image rm {image}" in commands
         images.add(image)
     assert len(images) == 2
+
+
+@pytest.mark.parametrize("package", ["apps/api", "packages/models"], ids=["api", "models"])
+def test_forked_mutation_workers_do_not_inherit_cuda(package: str) -> None:
+    """Each mutmut worker must avoid the parent process's TensorFlow GPU context."""
+    commands = subprocess.run(
+        ["make", "-n", "mutation"], cwd=_ROOT, check=True, capture_output=True, text=True
+    ).stdout.splitlines()
+    (run,) = [
+        line for line in commands if line.startswith(f"cd {package} &&") and "mutmut run" in line
+    ]
+    assert "CUDA_VISIBLE_DEVICES= uv run mutmut run" in run
