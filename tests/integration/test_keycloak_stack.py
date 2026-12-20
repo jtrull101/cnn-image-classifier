@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from html import unescape
 from pathlib import Path
+from threading import Barrier
 from urllib.parse import urlsplit, urlunsplit
 
 import grpc
@@ -28,6 +29,7 @@ from classifier.v1 import classifier_pb2 as rpc
 from classifier.v1.classifier_pb2_grpc import ClassifierServiceStub
 from google.protobuf.json_format import ParseDict
 from PIL import Image
+from tests.chaos import ScenarioBuilder, Trigger
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
 
@@ -1085,8 +1087,9 @@ async def test_cancel_training_stream(stack: _Stack, running_jobs: str) -> None:
         assert running_jobs not in missing.value.details()
 
 
-def test_training_submission_over_mtls(stack: _Stack, synthetic_dataset: str) -> None:
-    """Run one real epoch and replay the same job without starting another training run."""
+@pytest.fixture
+def training_request(stack: _Stack, synthetic_dataset: str) -> rpc.StartTrainingRequest:
+    """Seed one private two-class dataset with explicit train and test splits."""
     metadata = _metadata(stack)
     with _channel(stack) as channel:
         stub = ClassifierServiceStub(channel)
@@ -1113,7 +1116,7 @@ for split in ("train", "test"):
 """,
             path,
         )
-        request = rpc.StartTrainingRequest(
+        return rpc.StartTrainingRequest(
             dataset_path=path,
             project_name=synthetic_dataset,
             num_epochs=1,
@@ -1121,6 +1124,16 @@ for split in ("train", "test"):
             architecture_complexity="simple",
             idempotency_key=uuid.uuid4().hex,
         )
+
+
+def test_training_submission_over_mtls(
+    stack: _Stack, training_request: rpc.StartTrainingRequest
+) -> None:
+    """Run one real epoch and replay the same job without starting another training run."""
+    request = training_request
+    metadata = _metadata(stack)
+    with _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
         receipt = stub.StartTraining(request, metadata=metadata, timeout=_TIMEOUT)
         assert receipt.status == "queued"
         assert not receipt.replayed
@@ -1139,3 +1152,174 @@ for split in ("train", "test"):
             rpc.GetTrainingStatusRequest(job_id=receipt.job_id), metadata=metadata, timeout=_TIMEOUT
         )
         assert status.snapshot == final
+
+
+@dataclass(frozen=True)
+class _TrainingReceipt:
+    """Compare the accepted job and timestamp across both wire formats."""
+
+    job_id: str
+    created_at: datetime
+    replayed: bool
+
+
+def _http_training_receipt(
+    client: httpx.Client,
+    url: str,
+    headers: dict[str, str],
+    request: rpc.StartTrainingRequest,
+) -> _TrainingReceipt | None:
+    """Use the same compact JSON field order as the RPC's byte-based reservation."""
+    response = client.post(
+        url,
+        headers=headers,
+        json={
+            "dataset_path": request.dataset_path,
+            "project_name": request.project_name,
+            "num_epochs": request.num_epochs,
+            "batch_size": request.batch_size,
+            "architecture_complexity": request.architecture_complexity,
+        },
+    )
+    if response.status_code == httpx.codes.CONFLICT:
+        assert response.json()["code"] == "idempotency_request_in_progress"
+        return None
+    body = response.raise_for_status().json()
+    assert body["status"] == "queued"
+    replay = response.headers.get("Idempotent-Replayed")
+    assert replay in (None, "true")
+    return _TrainingReceipt(
+        body["job_id"], datetime.fromisoformat(body["created_at"]), replay == "true"
+    )
+
+
+def test_training_concurrent_replays(
+    stack: _Stack, training_request: rpc.StartTrainingRequest
+) -> None:
+    """Race both listeners for one key and require a single actual training run."""
+    metadata = _metadata(stack)
+    headers = {**dict(metadata), "Idempotency-Key": training_request.idempotency_key}
+    url = stack.reach("https://localhost/api/v1/training/start")
+    gate = Barrier(_LOAD_CLIENTS, timeout=_TIMEOUT)
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+
+        def jobs() -> rpc.ListTrainingJobsResponse:
+            """Read the shared job count independently of the replay flags."""
+            return stub.ListTrainingJobs(
+                rpc.ListTrainingJobsRequest(), metadata=metadata, timeout=_TIMEOUT
+            )
+
+        def submit(index: int) -> _TrainingReceipt | None:
+            """Only a competing request during reservation may report in-progress."""
+            gate.wait()
+            if index % 2:
+                return _http_training_receipt(client, url, headers, training_request)
+            try:
+                result = stub.StartTraining(training_request, metadata=metadata, timeout=_TIMEOUT)
+            except grpc.RpcError as error:
+                assert error.code() == grpc.StatusCode.ABORTED
+                return None
+            assert result.status == "queued"
+            return _TrainingReceipt(
+                result.job_id, datetime.fromisoformat(result.created_at), result.replayed
+            )
+
+        before = jobs().total
+        with ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
+            attempts = tuple(pool.map(submit, range(_LOAD_CLIENTS)))
+        receipts = tuple(item for item in attempts if item is not None)
+        assert sum(not item.replayed for item in receipts) == 1
+        assert len({(item.job_id, item.created_at) for item in receipts}) == 1
+        original = receipts[0]
+        expected = _TrainingReceipt(original.job_id, original.created_at, True)
+        assert _http_training_receipt(client, url, headers, training_request) == expected
+        replay = stub.StartTraining(training_request, metadata=metadata, timeout=_TIMEOUT)
+        assert (
+            _TrainingReceipt(
+                replay.job_id, datetime.fromisoformat(replay.created_at), replay.replayed
+            )
+            == expected
+        )
+        changed = rpc.StartTrainingRequest()
+        changed.CopyFrom(training_request)
+        changed.project_name = "different"
+        with pytest.raises(grpc.RpcError) as reused:
+            stub.StartTraining(changed, metadata=metadata, timeout=_TIMEOUT)
+        assert reused.value.code() == grpc.StatusCode.ALREADY_EXISTS
+        events = list(
+            stub.WatchTraining(
+                rpc.WatchTrainingRequest(job_id=original.job_id),
+                metadata=metadata,
+                timeout=_TIMEOUT,
+            )
+        )
+        terminal = events[-1].snapshot
+        assert terminal.job_id == original.job_id
+        assert terminal.status == "completed"
+        after = jobs()
+        assert after.total == before + 1
+        assert terminal in after.jobs
+
+
+def test_training_issuer_recovery(
+    stack: _Stack, training_request: rpc.StartTrainingRequest
+) -> None:
+    """Valid cached keys allow training during an outage without exposing a receipt to a forgery."""
+    metadata = _metadata(stack)
+    accepted: list[str] = []
+
+    def pause() -> None:
+        """Interrupt the private issuer after the classifier has loaded its signing keys."""
+        stack.compose("pause", "keycloak")
+
+    def restore() -> None:
+        """Resume token issuance even when outage assertions fail."""
+        stack.compose("unpause", "keycloak")
+
+    with _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        before = stub.ListTrainingJobs(
+            rpc.ListTrainingJobsRequest(), metadata=metadata, timeout=_TIMEOUT
+        )
+
+        def during() -> None:
+            """Queue one run and enforce authorization before any replay."""
+            receipt = stub.StartTraining(training_request, metadata=metadata, timeout=_TIMEOUT)
+            assert receipt.status == "queued"
+            assert not receipt.replayed
+            accepted.append(receipt.job_id)
+            forged = (("authorization", "Bearer forged.token.value"),)
+            with pytest.raises(grpc.RpcError) as refused:
+                stub.StartTraining(training_request, metadata=forged, timeout=_TIMEOUT)
+            assert refused.value.code() == grpc.StatusCode.UNAUTHENTICATED
+            assert receipt.job_id not in refused.value.details()
+
+        def after() -> None:
+            """A fresh service token must retrieve the original job and its terminal snapshot."""
+            renewed = _metadata(stack)
+            retry = stub.StartTraining(training_request, metadata=renewed, timeout=_TIMEOUT)
+            assert retry.replayed
+            assert accepted == [retry.job_id]
+            events = list(
+                stub.WatchTraining(
+                    rpc.WatchTrainingRequest(job_id=retry.job_id),
+                    metadata=renewed,
+                    timeout=_TIMEOUT,
+                )
+            )
+            assert events[-1].snapshot.status == "completed"
+            jobs = stub.ListTrainingJobs(
+                rpc.ListTrainingJobsRequest(), metadata=renewed, timeout=_TIMEOUT
+            )
+            assert jobs.total == before.total + 1
+            assert events[-1].snapshot in jobs.jobs
+
+        (
+            ScenarioBuilder("issuer unavailable during training submission")
+            .trigger(Trigger(pause, restore))
+            .during(during)
+            .after(after)
+            .build()
+            .run()
+        )

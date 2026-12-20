@@ -209,7 +209,7 @@ and Docker socket failures.
 
 - [x] Share all HTTP defaults, validate filenames before queuing and enforce creator access.
 - [x] Verify typed submission, idempotency, invalid options and job lookup errors.
-- [ ] Exercise the real terminal stream, issuer faults and concurrent replays.
+- [x] Exercise the real terminal stream, issuer faults and concurrent replays.
 - [ ] Check package generation, full tests and mutation results.
 
 Cancellation follows HTTP semantics. It publishes a final snapshot and removes
@@ -222,6 +222,23 @@ coverage using `TF_GPU_ALLOCATOR=cuda_malloc_async make check`. All 116 job
 submission mutants were killed. A project-name regex mutation changes only the
 letter case of a hexadecimal escape. Resolve it before the final mutation gate.
 HealthScanAI rollout remains open.
+
+## Concurrent training and issuer recovery
+
+Twenty callers shared one idempotency key across HTTP and gRPC. The test
+uses matching compact JSON bytes because the existing store fingerprints
+request bytes. Exactly one original receipt was issued. A competing request
+can report in-progress while the reservation is open. Once accepted, both
+transports replayed the original job ID and timestamp. Changing the project
+under the same key returned ALREADY_EXISTS. One additional job was listed
+and its completed snapshot matched the training stream.
+
+In a separate run the classifier accepted an existing creator token during
+a Keycloak pause and denied a forged token access to the stored receipt.
+After recovery a fresh token replayed that job. The shared scenario builder
+unwinds faults in reverse order and has nine tests covering failed injection,
+validation, cleanup and incomplete configurations. The full classifier check
+passed 2,264 tests at 96.82% coverage on 2026-12-20.
 
 ## HealthScanAI integration trial, 2026-12-20
 
