@@ -113,8 +113,7 @@ The first slice implements 3 of 19 operations. [Paired measurements](paired-tria
 cover 1,600 successful Java requests across four stacks. The generated Python
 client checked parity with HTTP on the real container. Local unit tests verified
 the stream snapshot, terminal event and cancellation cleanup. Both generated
-clients verified NOT_FOUND on the wire. A live successful download through
-HealthScanAI is still pending. HealthScanAI itself remains on HTTP and SSE.
+clients verified NOT_FOUND on the wire. This first slice used HTTP and SSE in HealthScanAI. The later [public archive trial](#public-archive-trial) covers both transports.
 
 The Python wheel compiles `proto/classifier/v1` during the build. The Java sources JAR builds
 from the packaged schema. The Linux amd64 generation toolchain pins the Python compiler
@@ -262,7 +261,7 @@ revision. Each target builds the image from a Git archive of that revision.
 
 Both transports delivered CANCELLED after RUNNING and returned 404 after
 removal. An active worker can continue after tracking ends. Downloads covered
-a rejected loopback URL. A successful public HTTPS archive remains unverified.
+a rejected loopback URL. The [public archive trial](#public-archive-trial) also verified success.
 
 The matched CPU benchmark used three fresh HTTPS/gRPC pairs and 1,800 timed
 calls. Median per-run p95 in milliseconds was 16.68 versus 9.63 for health,
@@ -275,7 +274,7 @@ measurements use a different setup from the earlier nginx baseline.
 Before adoption, resolve four Java model mutations across both transports,
 three HTTP dataset mutations, one HTTP cancellation mutation and three relay mutations.
 Agree on resource and performance
-limits, certificate provisioning and the archive fixture. Keep generated
+limits and certificate provisioning. Keep generated
 bindings at package build time and preserve every validation gate.
 
 
@@ -385,3 +384,20 @@ Direct MIME and bounded-read tests killed all 27 helper mutations in a
 temporary copy with the predictions router added to the mutation scope.
 The final classifier check passed 2,282 tests at 96.91% coverage.
 Publish the classifier revision before the dependent HealthScanAI branch.
+
+## Public archive trial
+
+- [x] Pin a public ZIP and verify its contents against the original Git blob.
+- [x] Match the status and terminal WebSocket event on gRPC and HTTP rollback.
+- [x] Verify extraction and ZIP removal within the disposable classifier.
+
+HealthScanAI's `make cnn-grpc-parity` requires HTTPS access to
+`codeload.github.com` from the classifier container. The archive comes from
+this repository's first commit, `354ebd61a1d285b104abcd77b0b8d56549bdf18f`.
+It contains only a 24-byte README. The test checks its SHA-256 after
+extraction because GitHub can change ZIP metadata. Synthetic image
+fixtures separately cover dataset inspection and training.
+
+All three cases passed against e8e826f3. Both transports refused a loopback
+URL before successfully downloading the public ZIP in the same session.
+The test uses the existing public-host and TLS checks without credentials.
