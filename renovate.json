@@ -3,7 +3,45 @@
   "extends": ["github>jtrull101/renovate-config:renovate-policy", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
   "rangeStrategy": "pin",
   "labels": ["dependencies"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^(?:Makefile|\\.github/workflows/[^/]+\\.ya?ml)$/"
+      ],
+      "matchStrings": [
+        "(?:python-version: \"|uv python install |--python )(?<currentValue>3\\.(?:12|13)\\.\\d+)\\b"
+      ],
+      "depNameTemplate": "python",
+      "datasourceTemplate": "python-version",
+      "versioningTemplate": "python"
+    }
+  ],
   "packageRules": [
+    {
+      "description": "Keep Python 3.12 build pins on the same minor",
+      "matchDatasources": [
+        "python-version"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "matchCurrentVersion": "/^3\\.12\\.\\d+$/",
+      "allowedVersions": "/^3\\.12\\.\\d+$/",
+      "groupName": "Python 3.12 patches"
+    },
+    {
+      "description": "Keep Python 3.13 build pins on the same minor",
+      "matchDatasources": [
+        "python-version"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "matchCurrentVersion": "/^3\\.13\\.\\d+$/",
+      "allowedVersions": "/^3\\.13\\.\\d+$/",
+      "groupName": "Python 3.13 patches"
+    },
     {
       "description": "The supported Python range is a project decision; pinning it breaks installs",
       "matchDepTypes": ["requires-python"],

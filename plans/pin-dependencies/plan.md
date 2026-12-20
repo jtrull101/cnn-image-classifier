@@ -13,7 +13,24 @@ scanner tools in `scripts/security.sh`.
   Autoprefixer supplies current browser data. The app CSP permits local styles and fonts.
 - [ ] Debian packages in the API image are not pinned, and the build runs `apt-get upgrade`. Pinning
   `apt` versions breaks when Debian removes a version; a snapshot mirror would allow it.
-- [ ] Renovate does not update the Python patch versions or CDN versions and hashes.
+- [x] Automate Python patch updates in CI and the gRPC build within each supported minor.
+- [x] Verify extraction with Renovate and reject cross-minor updates.
+- [ ] Automate CDN version and integrity updates together.
+
+## Python patch updates
+
+Keep 3.12 and 3.13 separate so updating one patch cannot replace a supported
+matrix line. The Renovate python-version datasource covers the matrix,
+explicit uv installs and both gRPC build targets. The Docker manager retains
+ownership of image tags and digests.
+
+Renovate 44.239.1 validated the configuration and extracted 12 pins.
+Five regression cases failed before configuration. All 33 pinning tests and
+2,149 full-suite tests then passed. Three isolated configuration mutations
+removed the Makefile match, crossed minors or allowed prereleases. Each
+failed its intended test. This configuration adds no runtime traffic or
+dependencies requiring stress, chaos or load tests. Hosted update proposals
+remain unverified until Renovate reads the merged configuration.
 
 ## Browser assets
 
