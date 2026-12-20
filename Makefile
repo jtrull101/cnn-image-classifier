@@ -39,6 +39,17 @@ sync: ## Sync all uv dependency groups
 build: build-config build-utils build-data build-models build-training build-cli build-rpc build-api ## Build all packages and apps
 	@echo "All packages and apps built successfully!"
 
+.PHONY: debian-lock
+debian-lock: ## Refresh the API library lock from a recent DEBIAN_SNAPSHOT=YYYYMMDDThhmmssZ
+	@set -eu; \
+	image=$$(awk '$$1 == "FROM" && $$4 == "libs" {print $$2}' $(API_DOCKERFILE)); \
+	target=apps/api/debian.lock; lock=$$(mktemp "$$target.XXXXXX"); \
+	trap 'rm -f "$$lock"' EXIT; \
+	docker run --rm -i --platform linux/amd64 -e DEBIAN_SNAPSHOT "$$image" \
+	    bash -s < scripts/lock-debian.sh > "$$lock"; \
+	chmod 644 "$$lock"; \
+	mv "$$lock" "$$target"
+
 # Build the image the container tests run. A cold build inside the first container test would use
 # up its timeout, so it is built here; the test fixture then reuses the Docker layer cache.
 # Finish fallible prerequisites before allocating a tag that only check can release.

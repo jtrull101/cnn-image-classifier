@@ -2,7 +2,7 @@
 # let TensorFlow use an NVIDIA GPU. The library stage gathers the system libraries OpenCV needs.
 # UBI Micro supplies the patched C runtime. Remove its shell and bring the Python interpreter,
 # native extensions and CA bundle from the same Debian stage.
-# System package versions are not pinned individually.
+# Refresh the verified Debian package set explicitly with make debian-lock.
 
 # Stage 1: install dependencies
 FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS builder
@@ -52,15 +52,13 @@ RUN rm -rf apps/api/data
 # Stage 2: gather what UBI Micro lacks
 FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS libs
 
-# Security updates published since the base image was built, then the libraries OpenCV loads.
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
-    libglib2.0-0t64 \
-    libsm6 \
-    libxext6 \
-    libxrender1 \
-    libgomp1 \
-    libgl1 \
-    && rm -rf /var/lib/apt/lists/*
+# Verify each archive against the signed snapshot transaction before installing offline.
+COPY apps/api/debian.lock /tmp/debian.lock
+RUN set -eu; install -d -o _apt /debs; \
+    while read -r digest file url; do \
+        /usr/lib/apt/apt-helper download-file "$url" "/debs/$file" "SHA256:$digest"; \
+    done < /tmp/debian.lock
+RUN --network=none DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /debs/*.deb
 
 COPY --from=builder /app/.venv /app/.venv
 

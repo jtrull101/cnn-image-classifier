@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 import yaml
@@ -118,3 +119,52 @@ def test_api_runtime_is_pinned_and_does_not_restore_the_vulnerable_base() -> Non
     assert re.fullmatch(r"registry\.access\.redhat\.com/ubi10/ubi-micro:\d+\.\d+-\d+", repository)
     assert re.fullmatch(r"[0-9a-f]{64}", digest)
     assert digest != "147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd"
+
+
+_DEBIAN_LOCK = _ROOT / "apps/api/debian.lock"
+_SNAPSHOT = re.compile(
+    r"https://snapshot\.debian\.org/archive/debian(?:-security)?/"
+    r"(?P<stamp>\d{8}T\d{6}Z)/pool/(?:updates/)?main/[^/]+/[^/]+/(?P<archive>[^/]+\.deb)"
+)
+
+
+def test_debian_install_uses_only_verified_archives() -> None:
+    """The image must not resolve packages or upgrade them against a moving repository."""
+    dockerfile = (_ROOT / "apps/api/Dockerfile").read_text(encoding="utf-8")
+    assert "apt-get update" not in dockerfile
+    assert "apt-get upgrade" not in dockerfile
+    assert "apps/api/debian.lock" in dockerfile
+    assert 'apt-helper download-file "$url" "/debs/$file" "SHA256:$digest"' in dockerfile
+    assert "install -d -o _apt /debs" in dockerfile
+    assert "RUN --network=none DEBIAN_FRONTEND=noninteractive apt-get install" in dockerfile
+    assert "--no-install-recommends /debs/*.deb" in dockerfile
+
+
+def test_debian_lock_covers_the_runtime_libraries() -> None:
+    """Each package must come from the same dated snapshot with a unique exact version."""
+    stamps: set[str] = set()
+    packages: set[str] = set()
+    for line in _DEBIAN_LOCK.read_text(encoding="utf-8").splitlines():
+        digest, file, url = line.split()
+        assert re.fullmatch(r"[a-f0-9]{64}", digest)
+        match = _SNAPSHOT.fullmatch(url)
+        assert match, url
+        stamps.add(match["stamp"])
+        name, version, arch = unquote(file).split("_")
+        assert re.fullmatch(r"[a-z0-9][a-z0-9+.-]+", name)
+        assert re.fullmatch(r"(?:\d+:)?\d[0-9A-Za-z.+~-]*", version)
+        assert arch in {"amd64.deb", "all.deb"}
+        # Debian stores the epoch in APT's cache filename but omits it in the pool.
+        assert unquote(match["archive"]) == f"{name}_{version.split(':')[-1]}_{arch}"
+        assert name not in packages
+        packages.add(name)
+
+    assert len(stamps) == 1
+    assert {
+        "libglib2.0-0t64",
+        "libsm6",
+        "libxext6",
+        "libxrender1",
+        "libgomp1",
+        "libgl1",
+    } <= packages

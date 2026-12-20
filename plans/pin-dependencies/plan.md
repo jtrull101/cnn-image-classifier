@@ -11,8 +11,6 @@ scanner tools in `scripts/security.sh`.
 - [x] `make ui-assets` builds local CSS and copies the Latin Inter variable font and licences.
   Tailwind reads templates, JavaScript and the HTML fragments in Python routers. Regenerate when classes change.
   Autoprefixer supplies current browser data. The app CSP permits local styles and fonts.
-- [ ] Debian packages in the API image are not pinned, and the build runs `apt-get upgrade`. Pinning
-  `apt` versions breaks when Debian removes a version; a snapshot mirror would allow it.
 - [x] Automate Python patch updates in CI and the gRPC build within each supported minor.
 - [x] Verify extraction with Renovate and reject cross-minor updates.
 - [x] Pair CDN versions with SHA-512 integrity updates through Renovate's HTML manager.
@@ -49,6 +47,18 @@ The asset rebuild matched and npm audit found no vulnerabilities. After Docker
 timeouts during the first build, the cached build passed all 2,146 tests
 with unchanged timeouts and concurrency. Hosted
 updates remain unverified until Renovate reads the merged configuration.
+
+## Debian library stage
+
+- [x] Resolve the OpenCV dependencies and base updates using signed Debian snapshot metadata.
+- [x] Lock every archive and its SHA-256 and install without network access.
+- [x] Verify regeneration, malformed pins and integrity rejection.
+- [ ] Confirm runtime imports and the full suite after the Makefile fix and Docker teardown timeouts.
+
+Refresh with `make debian-lock DEBIAN_SNAPSHOT=YYYYMMDDThhmmssZ` using a recent
+UTC snapshot with valid signed metadata. The 20261219T000000Z snapshot produced
+53 archives twice with identical hashes. APT rejected a corrupted digest.
+All 215 focused tests passed. Resume with `make check` if interrupted.
 
 ## Browser assets
 
