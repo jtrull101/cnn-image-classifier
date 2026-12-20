@@ -15,9 +15,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.sse import EventSourceResponse
 from img_classifier_config import ArchitectureComplexity, DatasetDetector
 from img_classifier_training import HyperparameterSpace, OptimizerType, TrainingOrchestrator
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from img_classifier_api.dataset_paths import confine, datasets_dir
+from img_classifier_api.dataset_paths import confine, datasets_dir, validate_project_name
 from img_classifier_api.idempotency import IDEMPOTENCY_RESPONSES, idempotency
 from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.job_store import JobStore
@@ -80,7 +80,9 @@ class TrainingJobRequest(BaseModel):
 
     # Required
     dataset_path: str = Field(..., description="Path to dataset directory")
-    project_name: str = Field(..., description="Name for this training project")
+    project_name: Annotated[str, AfterValidator(validate_project_name)] = Field(
+        ..., description="Name for this training project"
+    )
 
     # Basic parameters
     num_epochs: int = Field(25, ge=1, le=200, description="Number of training epochs")

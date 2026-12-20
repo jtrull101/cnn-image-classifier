@@ -175,8 +175,8 @@ Remaining classifier calls from HealthScanAI 4772fd0 after comparison, in implem
 - [x] Inspect a dataset with the same path confinement and creator check as HTTP.
 - [x] Delete a dataset with creator authorization and path checks.
 - [x] Start a URL download with the existing safety and idempotency checks.
-- [ ] Start training and replay duplicate requests without creating a second job.
-- [ ] Cancel training and observe the terminal state on the existing stream.
+- [x] Start training and replay duplicate requests without creating a second job.
+- [x] Cancel training and observe the terminal state on the existing stream.
 
 ## Dataset inspection and deletion
 
@@ -200,7 +200,25 @@ without starting another job, including after a transport switch.
 
 Download tests verified both replay directions, 400 concurrent requests for one
 key, creator denial, issuer recovery and the terminal event for a blocked
-loopback destination. Full verification remains open after local GPU allocation
+loopback destination. The combined run passed after the earlier GPU allocation
 and Docker socket failures.
 
-- [ ] Verify the combined job changes with the full suite.
+- [x] Verify the combined job changes with the full suite.
+
+## Training submission and cancellation
+
+- [x] Share all HTTP defaults, validate filenames before queuing and enforce creator access.
+- [x] Verify typed submission, idempotency, invalid options and job lookup errors.
+- [ ] Exercise the real terminal stream, issuer faults and concurrent replays.
+- [ ] Check package generation, full tests and mutation results.
+
+Cancellation follows HTTP semantics. It publishes a final snapshot and removes
+the job from the registry. A training thread already executing may still run.
+
+The generated service exposes 19 methods. A synthetic one-epoch training run
+completed over mTLS, replay returned the same ID, and a live subscriber received
+cancellation before EOF. The full local suite passed 2,253 tests with 96.92%
+coverage using `TF_GPU_ALLOCATOR=cuda_malloc_async make check`. All 116 job
+submission mutants were killed. A project-name regex mutation changes only the
+letter case of a hexadecimal escape. Resolve it before the final mutation gate.
+HealthScanAI migration and the rollout decision remain open.

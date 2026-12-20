@@ -646,15 +646,9 @@ def running_jobs() -> Generator[str]:
         datasets.download_jobs.remove(job_id)
 
 
-async def test_job_snapshots_over_mtls(
-    stack: _Stack, monkeypatch: pytest.MonkeyPatch, running_jobs: str
-) -> None:
-    """Exercise live queues and authenticated concurrent reads against the stack's real issuer."""
-    from img_classifier_api.app import app, health_check, telemetry
-    from img_classifier_api.grpc_trial import grpc_listener
-    from img_classifier_api.job_events import DEFAULT_QUEUE_LIMIT
-    from img_classifier_api.routers import datasets, training
-
+@pytest.fixture
+def local_grpc_settings(stack: _Stack, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Use a per-test listening port and the isolated stack's real signing keys."""
     issuer = f"https://localhost:8443/realms/{_REALM}"
     monkeypatch.delenv("IMG_CLASSIFIER_AUTH_DISABLED", raising=False)
     monkeypatch.setenv("IMG_CLASSIFIER_OIDC_ISSUER_URL", issuer)
@@ -664,6 +658,16 @@ async def test_job_snapshots_over_mtls(
     monkeypatch.setenv("IMG_CLASSIFIER_OIDC_CA_CERT", str(stack.work / "keycloak/ca.crt"))
     monkeypatch.setenv("IMG_CLASSIFIER_GRPC_ADDRESS", "127.0.0.1:0")
     monkeypatch.setenv("IMG_CLASSIFIER_GRPC_TLS_DIR", str(stack.work / "grpc"))
+
+
+@pytest.mark.usefixtures("local_grpc_settings")
+async def test_job_snapshots_over_mtls(stack: _Stack, running_jobs: str) -> None:
+    """Exercise live queues and authenticated concurrent reads against the stack's real issuer."""
+    from img_classifier_api.app import app, health_check, telemetry
+    from img_classifier_api.grpc_trial import grpc_listener
+    from img_classifier_api.job_events import DEFAULT_QUEUE_LIMIT
+    from img_classifier_api.routers import datasets, training
+
     job_id = running_jobs
     created = datetime(2026, 1, 1, tzinfo=UTC)
     metadata = _metadata(stack)
@@ -1050,3 +1054,88 @@ def test_grpc_concurrent_download_retries(stack: _Stack) -> None:
     assert sum(not receipt.replayed for receipt, _ in samples) == 1
     seconds = sorted(elapsed for _, elapsed in samples)
     assert seconds[int(len(seconds) * 0.95)] < _P95_BUDGET_SECONDS
+
+
+@pytest.mark.usefixtures("local_grpc_settings")
+async def test_cancel_training_stream(stack: _Stack, running_jobs: str) -> None:
+    """An active subscriber receives cancellation before the shared job disappears."""
+    from img_classifier_api.app import app, health_check, telemetry
+    from img_classifier_api.grpc_trial import grpc_listener
+
+    metadata = _metadata(stack)
+    async with (
+        grpc_listener(app, health_check, telemetry) as port,
+        grpc.aio.secure_channel(f"127.0.0.1:{port}", _credentials(stack)) as channel,
+    ):
+        stub = ClassifierServiceStub(channel)
+        stream = stub.WatchTraining(
+            rpc.WatchTrainingRequest(job_id=running_jobs), metadata=metadata, timeout=_TIMEOUT
+        )
+        assert (await stream.read()).snapshot.status == "queued"
+        request = rpc.CancelTrainingRequest(job_id=running_jobs)
+        result = await stub.CancelTraining(request, metadata=metadata, timeout=_TIMEOUT)
+        assert result.message == "Training job cancelled successfully"
+        terminal = (await stream.read()).snapshot
+        assert terminal.status == "cancelled"
+        assert terminal.HasField("completed_at")
+        assert await stream.read() is grpc.aio.EOF
+        with pytest.raises(grpc.aio.AioRpcError) as missing:
+            await stub.CancelTraining(request, metadata=metadata, timeout=_TIMEOUT)
+        assert missing.value.code() == grpc.StatusCode.NOT_FOUND
+        assert running_jobs not in missing.value.details()
+
+
+def test_training_submission_over_mtls(stack: _Stack, synthetic_dataset: str) -> None:
+    """Run one real epoch and replay the same job without starting another training run."""
+    metadata = _metadata(stack)
+    with _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        page = stub.ListDatasets(rpc.ListDatasetsRequest(), metadata=metadata, timeout=_TIMEOUT)
+        path = next(item.path for item in page.datasets if item.name == synthetic_dataset)
+        stack.compose(
+            "exec",
+            "-T",
+            "api",
+            "python",
+            "-c",
+            """
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+for split in ("train", "test"):
+    for label in ("one", "two"):
+        target = root / split / label
+        target.mkdir(parents=True)
+        data = (root / label / "sample.jpg").read_bytes()
+        for index in range(8):
+            (target / f"{index}.jpg").write_bytes(data)
+""",
+            path,
+        )
+        request = rpc.StartTrainingRequest(
+            dataset_path=path,
+            project_name=synthetic_dataset,
+            num_epochs=1,
+            batch_size=4,
+            architecture_complexity="simple",
+            idempotency_key=uuid.uuid4().hex,
+        )
+        receipt = stub.StartTraining(request, metadata=metadata, timeout=_TIMEOUT)
+        assert receipt.status == "queued"
+        assert not receipt.replayed
+        retry = stub.StartTraining(request, metadata=metadata, timeout=_TIMEOUT)
+        assert retry.replayed and retry.job_id == receipt.job_id
+        events = list(
+            stub.WatchTraining(
+                rpc.WatchTrainingRequest(job_id=receipt.job_id), metadata=metadata, timeout=_TIMEOUT
+            )
+        )
+        final = events[-1].snapshot
+        assert final.status == "completed"
+        assert final.total_epochs == 1
+        assert final.final_results.model_path
+        status = stub.GetTrainingStatus(
+            rpc.GetTrainingStatusRequest(job_id=receipt.job_id), metadata=metadata, timeout=_TIMEOUT
+        )
+        assert status.snapshot == final

@@ -236,6 +236,26 @@ public final class Classifier {
   static final
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_classifier_v1_StartDownloadResponse_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_StartTrainingRequest_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_StartTrainingRequest_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_StartTrainingResponse_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_StartTrainingResponse_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_CancelTrainingRequest_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_CancelTrainingRequest_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_classifier_v1_CancelTrainingResponse_descriptor;
+  static final
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_classifier_v1_CancelTrainingResponse_fieldAccessorTable;
 
   public static com.google.protobuf.Descriptors.FileDescriptor
       getDescriptor() {
@@ -360,48 +380,81 @@ public final class Classifier {
       "ionB\022\n\020_idempotency_key\"n\n\025StartDownload" +
       "Response\022\016\n\006job_id\030\001 \001(\t\022\016\n\006status\030\002 \001(\t" +
       "\022\017\n\007message\030\003 \001(\t\022\022\n\ncreated_at\030\004 \001(\t\022\020\n" +
-      "\010replayed\030\005 \001(\0102\255\014\n\021ClassifierService\022N\n" +
-      "\tGetHealth\022\037.classifier.v1.GetHealthRequ" +
-      "est\032 .classifier.v1.GetHealthResponse\022Q\n" +
-      "\nListModels\022 .classifier.v1.ListModelsRe" +
-      "quest\032!.classifier.v1.ListModelsResponse" +
-      "\022]\n\016DiscoverModels\022$.classifier.v1.Disco" +
-      "verModelsRequest\032%.classifier.v1.Discove" +
-      "rModelsResponse\022N\n\tLoadModel\022\037.classifie" +
-      "r.v1.LoadModelRequest\032 .classifier.v1.Lo" +
-      "adModelResponse\022Z\n\rActivateModel\022#.class" +
-      "ifier.v1.ActivateModelRequest\032$.classifi" +
-      "er.v1.ActivateModelResponse\022T\n\013UnloadMod" +
-      "el\022!.classifier.v1.UnloadModelRequest\032\"." +
-      "classifier.v1.UnloadModelResponse\022W\n\014Lis" +
-      "tDatasets\022\".classifier.v1.ListDatasetsRe" +
-      "quest\032#.classifier.v1.ListDatasetsRespon" +
-      "se\022]\n\016GetDatasetInfo\022$.classifier.v1.Get" +
-      "DatasetInfoRequest\032%.classifier.v1.GetDa" +
-      "tasetInfoResponse\022Z\n\rDeleteDataset\022#.cla" +
-      "ssifier.v1.DeleteDatasetRequest\032$.classi" +
-      "fier.v1.DeleteDatasetResponse\022c\n\020ListTra" +
-      "iningJobs\022&.classifier.v1.ListTrainingJo" +
-      "bsRequest\032\'.classifier.v1.ListTrainingJo" +
-      "bsResponse\022H\n\007Predict\022\035.classifier.v1.Pr" +
-      "edictRequest\032\036.classifier.v1.PredictResp" +
-      "onse\022i\n\022ComparePredictions\022(.classifier." +
-      "v1.ComparePredictionsRequest\032).classifie" +
-      "r.v1.ComparePredictionsResponse\022Z\n\rStart" +
-      "Download\022#.classifier.v1.StartDownloadRe" +
-      "quest\032$.classifier.v1.StartDownloadRespo" +
-      "nse\022f\n\021GetDownloadStatus\022\'.classifier.v1" +
-      ".GetDownloadStatusRequest\032(.classifier.v" +
-      "1.GetDownloadStatusResponse\022f\n\021GetTraini" +
-      "ngStatus\022\'.classifier.v1.GetTrainingStat" +
-      "usRequest\032(.classifier.v1.GetTrainingSta" +
-      "tusResponse\022\\\n\rWatchTraining\022#.classifie" +
-      "r.v1.WatchTrainingRequest\032$.classifier.v" +
-      "1.WatchTrainingResponse0\001\022\\\n\rWatchDownlo" +
-      "ad\022#.classifier.v1.WatchDownloadRequest\032" +
-      "$.classifier.v1.WatchDownloadResponse0\001B" +
-      "-\n)com.canyouhearme.healthscan.classifie" +
-      "r.v1P\001b\006proto3"
+      "\010replayed\030\005 \001(\010\"\254\007\n\024StartTrainingRequest" +
+      "\022\024\n\014dataset_path\030\001 \001(\t\022\024\n\014project_name\030\002" +
+      " \001(\t\022\027\n\nnum_epochs\030\003 \001(\rH\000\210\001\001\022\027\n\nbatch_s" +
+      "ize\030\004 \001(\rH\001\210\001\001\022\032\n\rlearning_rate\030\005 \001(\001H\002\210" +
+      "\001\001\022$\n\027architecture_complexity\030\006 \001(\tH\003\210\001\001" +
+      "\022\031\n\014dropout_rate\030\007 \001(\001H\004\210\001\001\022\035\n\020validatio" +
+      "n_split\030\010 \001(\001H\005\210\001\001\022\027\n\ntest_split\030\t \001(\001H\006" +
+      "\210\001\001\022\031\n\014data_percent\030\n \001(\001H\007\210\001\001\022\037\n\022use_ea" +
+      "rly_stopping\030\013 \001(\010H\010\210\001\001\022$\n\027early_stoppin" +
+      "g_patience\030\014 \001(\rH\t\210\001\001\022!\n\024use_model_check" +
+      "point\030\r \001(\010H\n\210\001\001\022!\n\024min_accuracy_to_save" +
+      "\030\016 \001(\001H\013\210\001\001\022%\n\030optimize_hyperparameters\030" +
+      "\017 \001(\010H\014\210\001\001\022\033\n\016optimizer_type\030\020 \001(\tH\r\210\001\001\022" +
+      "\027\n\nmax_trials\030\021 \001(\rH\016\210\001\001\022\036\n\021search_space" +
+      "_type\030\022 \001(\tH\017\210\001\001\022\034\n\017idempotency_key\030\023 \001(" +
+      "\tH\020\210\001\001B\r\n\013_num_epochsB\r\n\013_batch_sizeB\020\n\016" +
+      "_learning_rateB\032\n\030_architecture_complexi" +
+      "tyB\017\n\r_dropout_rateB\023\n\021_validation_split" +
+      "B\r\n\013_test_splitB\017\n\r_data_percentB\025\n\023_use" +
+      "_early_stoppingB\032\n\030_early_stopping_patie" +
+      "nceB\027\n\025_use_model_checkpointB\027\n\025_min_acc" +
+      "uracy_to_saveB\033\n\031_optimize_hyperparamete" +
+      "rsB\021\n\017_optimizer_typeB\r\n\013_max_trialsB\024\n\022" +
+      "_search_space_typeB\022\n\020_idempotency_key\"n" +
+      "\n\025StartTrainingResponse\022\016\n\006job_id\030\001 \001(\t\022" +
+      "\016\n\006status\030\002 \001(\t\022\017\n\007message\030\003 \001(\t\022\022\n\ncrea" +
+      "ted_at\030\004 \001(\t\022\020\n\010replayed\030\005 \001(\010\"\'\n\025Cancel" +
+      "TrainingRequest\022\016\n\006job_id\030\001 \001(\t\")\n\026Cance" +
+      "lTrainingResponse\022\017\n\007message\030\001 \001(\t2\350\r\n\021C" +
+      "lassifierService\022N\n\tGetHealth\022\037.classifi" +
+      "er.v1.GetHealthRequest\032 .classifier.v1.G" +
+      "etHealthResponse\022Q\n\nListModels\022 .classif" +
+      "ier.v1.ListModelsRequest\032!.classifier.v1" +
+      ".ListModelsResponse\022]\n\016DiscoverModels\022$." +
+      "classifier.v1.DiscoverModelsRequest\032%.cl" +
+      "assifier.v1.DiscoverModelsResponse\022N\n\tLo" +
+      "adModel\022\037.classifier.v1.LoadModelRequest" +
+      "\032 .classifier.v1.LoadModelResponse\022Z\n\rAc" +
+      "tivateModel\022#.classifier.v1.ActivateMode" +
+      "lRequest\032$.classifier.v1.ActivateModelRe" +
+      "sponse\022T\n\013UnloadModel\022!.classifier.v1.Un" +
+      "loadModelRequest\032\".classifier.v1.UnloadM" +
+      "odelResponse\022W\n\014ListDatasets\022\".classifie" +
+      "r.v1.ListDatasetsRequest\032#.classifier.v1" +
+      ".ListDatasetsResponse\022]\n\016GetDatasetInfo\022" +
+      "$.classifier.v1.GetDatasetInfoRequest\032%." +
+      "classifier.v1.GetDatasetInfoResponse\022Z\n\r" +
+      "DeleteDataset\022#.classifier.v1.DeleteData" +
+      "setRequest\032$.classifier.v1.DeleteDataset" +
+      "Response\022c\n\020ListTrainingJobs\022&.classifie" +
+      "r.v1.ListTrainingJobsRequest\032\'.classifie" +
+      "r.v1.ListTrainingJobsResponse\022H\n\007Predict" +
+      "\022\035.classifier.v1.PredictRequest\032\036.classi" +
+      "fier.v1.PredictResponse\022i\n\022ComparePredic" +
+      "tions\022(.classifier.v1.ComparePredictions" +
+      "Request\032).classifier.v1.ComparePredictio" +
+      "nsResponse\022Z\n\rStartDownload\022#.classifier" +
+      ".v1.StartDownloadRequest\032$.classifier.v1" +
+      ".StartDownloadResponse\022f\n\021GetDownloadSta" +
+      "tus\022\'.classifier.v1.GetDownloadStatusReq" +
+      "uest\032(.classifier.v1.GetDownloadStatusRe" +
+      "sponse\022Z\n\rStartTraining\022#.classifier.v1." +
+      "StartTrainingRequest\032$.classifier.v1.Sta" +
+      "rtTrainingResponse\022]\n\016CancelTraining\022$.c" +
+      "lassifier.v1.CancelTrainingRequest\032%.cla" +
+      "ssifier.v1.CancelTrainingResponse\022f\n\021Get" +
+      "TrainingStatus\022\'.classifier.v1.GetTraini" +
+      "ngStatusRequest\032(.classifier.v1.GetTrain" +
+      "ingStatusResponse\022\\\n\rWatchTraining\022#.cla" +
+      "ssifier.v1.WatchTrainingRequest\032$.classi" +
+      "fier.v1.WatchTrainingResponse0\001\022\\\n\rWatch" +
+      "Download\022#.classifier.v1.WatchDownloadRe" +
+      "quest\032$.classifier.v1.WatchDownloadRespo" +
+      "nse0\001B-\n)com.canyouhearme.healthscan.cla" +
+      "ssifier.v1P\001b\006proto3"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,
@@ -659,6 +712,30 @@ public final class Classifier {
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_classifier_v1_StartDownloadResponse_descriptor,
         new java.lang.String[] { "JobId", "Status", "Message", "CreatedAt", "Replayed", });
+    internal_static_classifier_v1_StartTrainingRequest_descriptor =
+      getDescriptor().getMessageTypes().get(39);
+    internal_static_classifier_v1_StartTrainingRequest_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_StartTrainingRequest_descriptor,
+        new java.lang.String[] { "DatasetPath", "ProjectName", "NumEpochs", "BatchSize", "LearningRate", "ArchitectureComplexity", "DropoutRate", "ValidationSplit", "TestSplit", "DataPercent", "UseEarlyStopping", "EarlyStoppingPatience", "UseModelCheckpoint", "MinAccuracyToSave", "OptimizeHyperparameters", "OptimizerType", "MaxTrials", "SearchSpaceType", "IdempotencyKey", });
+    internal_static_classifier_v1_StartTrainingResponse_descriptor =
+      getDescriptor().getMessageTypes().get(40);
+    internal_static_classifier_v1_StartTrainingResponse_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_StartTrainingResponse_descriptor,
+        new java.lang.String[] { "JobId", "Status", "Message", "CreatedAt", "Replayed", });
+    internal_static_classifier_v1_CancelTrainingRequest_descriptor =
+      getDescriptor().getMessageTypes().get(41);
+    internal_static_classifier_v1_CancelTrainingRequest_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_CancelTrainingRequest_descriptor,
+        new java.lang.String[] { "JobId", });
+    internal_static_classifier_v1_CancelTrainingResponse_descriptor =
+      getDescriptor().getMessageTypes().get(42);
+    internal_static_classifier_v1_CancelTrainingResponse_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_classifier_v1_CancelTrainingResponse_descriptor,
+        new java.lang.String[] { "Message", });
     descriptor.resolveAllFeaturesImmutable();
   }
 

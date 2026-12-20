@@ -23,7 +23,7 @@ from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapProp
 
 from img_classifier_api.auth import load_oidc_settings, require_creator, require_user
 from img_classifier_api.comparison import NO_MODELS, compare_models
-from img_classifier_api.grpc_jobs import start_download
+from img_classifier_api.grpc_jobs import cancel_training, start_download, start_training
 from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from img_classifier_api.problem import ProblemError
 from img_classifier_api.routers import datasets, models, training
@@ -267,6 +267,8 @@ class ClassifierService(services.ClassifierServiceServicer):
                 await context.abort(code, detail)
             except HTTPException as error:
                 code, detail = _FAILURES.get(error.status_code, _INTERNAL)
+                if error.status_code == 400 and method == "StartTraining":
+                    detail = "Invalid training request"
                 if error.status_code == 400 and method == "StartDownload":
                     detail = "Invalid download request"
                 if error.status_code == 400 and method.startswith("List"):
@@ -464,6 +466,22 @@ class ClassifierService(services.ClassifierServiceServicer):
         async with self._call("GetDownloadStatus", context):
             job = await get_download_status(request.job_id)
             return messages.GetDownloadStatusResponse(snapshot=_download_snapshot(job))
+
+    @override
+    async def StartTraining(
+        self, request: messages.StartTrainingRequest, context: aio.ServicerContext
+    ) -> messages.StartTrainingResponse:
+        """Queue training with the HTTP creator policy, validation and key store."""
+        async with self._call("StartTraining", context, creator=True):
+            return await start_training(self.workers, self.app.state.idempotency, request)
+
+    @override
+    async def CancelTraining(
+        self, request: messages.CancelTrainingRequest, context: aio.ServicerContext
+    ) -> messages.CancelTrainingResponse:
+        """End job tracking without interrupting an active TensorFlow thread."""
+        async with self._call("CancelTraining", context, creator=True):
+            return await cancel_training(request.job_id)
 
     @override
     async def GetTrainingStatus(

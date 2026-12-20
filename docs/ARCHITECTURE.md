@@ -319,6 +319,13 @@ match the compact JSON encoding of supplied fields in schema order for replay
 across transports. A different body returns `ALREADY_EXISTS` and an outstanding
 reservation returns `ABORTED`. Follow the returned job through `WatchDownload`.
 
+`StartTraining` uses the same key rules as `StartDownload`. Omitted options take
+the HTTP defaults. Supply a confined dataset path and a filename-safe project
+name. Subscribe to `WatchTraining` using the returned job ID. `CancelTraining`
+publishes a terminal cancellation to active subscribers and removes the job
+from the registry. A running TensorFlow thread can still finish its work. Both
+training commands require the creator role.
+
 The default deployment remains HTTP only. To enable the trial on an internal Compose
 network, add `docker-compose.grpc.yml` to the existing Compose files. Set
 `IMG_CLASSIFIER_GRPC_TLS_DIR` to a private host directory outside the checkout.

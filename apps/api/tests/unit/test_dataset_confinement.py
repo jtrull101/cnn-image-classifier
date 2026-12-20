@@ -6,10 +6,12 @@ from unittest.mock import patch
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from img_classifier_api.app import app
 from img_classifier_api.dataset_paths import datasets_dir as datasets_dir_path
 from img_classifier_api.routers.datasets import delete_dataset
+from img_classifier_api.routers.training import TrainingJobRequest
 
 pytestmark = pytest.mark.unit
 
@@ -165,3 +167,13 @@ async def test_delete_direct_dataset(datasets_dir: Path) -> None:
     assert result.message == "Dataset 'mine' deleted successfully"
     assert not (datasets_dir / "mine").exists()
     assert sibling.is_dir()
+
+
+@pytest.mark.parametrize(
+    "name", ["../outside", "/tmp/other", "folder/model", r"folder\model", "bad\x00name", ""]
+)
+def test_training_project_cannot_redirect_saved_model(name: str) -> None:
+    """The project forms a filename prefix and must not change the output directory."""
+    with pytest.raises(ValidationError, match="Invalid project name") as rejected:
+        TrainingJobRequest(dataset_path="mine", project_name=name)
+    assert rejected.value.errors()[0]["msg"] == "Value error, Invalid project name"

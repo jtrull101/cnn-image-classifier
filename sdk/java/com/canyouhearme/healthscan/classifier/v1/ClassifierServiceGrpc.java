@@ -449,6 +449,68 @@ public final class ClassifierServiceGrpc {
     return getGetDownloadStatusMethod;
   }
 
+  private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest,
+      com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse> getStartTrainingMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "StartTraining",
+      requestType = com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest.class,
+      responseType = com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest,
+      com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse> getStartTrainingMethod() {
+    io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest, com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse> getStartTrainingMethod;
+    if ((getStartTrainingMethod = ClassifierServiceGrpc.getStartTrainingMethod) == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        if ((getStartTrainingMethod = ClassifierServiceGrpc.getStartTrainingMethod) == null) {
+          ClassifierServiceGrpc.getStartTrainingMethod = getStartTrainingMethod =
+              io.grpc.MethodDescriptor.<com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest, com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "StartTraining"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new ClassifierServiceMethodDescriptorSupplier("StartTraining"))
+              .build();
+        }
+      }
+    }
+    return getStartTrainingMethod;
+  }
+
+  private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest,
+      com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse> getCancelTrainingMethod;
+
+  @io.grpc.stub.annotations.RpcMethod(
+      fullMethodName = SERVICE_NAME + '/' + "CancelTraining",
+      requestType = com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest.class,
+      responseType = com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse.class,
+      methodType = io.grpc.MethodDescriptor.MethodType.UNARY)
+  public static io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest,
+      com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse> getCancelTrainingMethod() {
+    io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest, com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse> getCancelTrainingMethod;
+    if ((getCancelTrainingMethod = ClassifierServiceGrpc.getCancelTrainingMethod) == null) {
+      synchronized (ClassifierServiceGrpc.class) {
+        if ((getCancelTrainingMethod = ClassifierServiceGrpc.getCancelTrainingMethod) == null) {
+          ClassifierServiceGrpc.getCancelTrainingMethod = getCancelTrainingMethod =
+              io.grpc.MethodDescriptor.<com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest, com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse>newBuilder()
+              .setType(io.grpc.MethodDescriptor.MethodType.UNARY)
+              .setFullMethodName(generateFullMethodName(SERVICE_NAME, "CancelTraining"))
+              .setSampledToLocalTracing(true)
+              .setRequestMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest.getDefaultInstance()))
+              .setResponseMarshaller(io.grpc.protobuf.ProtoUtils.marshaller(
+                  com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse.getDefaultInstance()))
+              .setSchemaDescriptor(new ClassifierServiceMethodDescriptorSupplier("CancelTraining"))
+              .build();
+        }
+      }
+    }
+    return getCancelTrainingMethod;
+  }
+
   private static volatile io.grpc.MethodDescriptor<com.canyouhearme.healthscan.classifier.v1.GetTrainingStatusRequest,
       com.canyouhearme.healthscan.classifier.v1.GetTrainingStatusResponse> getGetTrainingStatusMethod;
 
@@ -716,6 +778,23 @@ public final class ClassifierServiceGrpc {
     }
 
     /**
+     * <pre>
+     * Creator only. Unset training options retain the HTTP defaults.
+     * </pre>
+     */
+    default void startTraining(com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getStartTrainingMethod(), responseObserver);
+    }
+
+    /**
+     */
+    default void cancelTraining(com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse> responseObserver) {
+      io.grpc.stub.ServerCalls.asyncUnimplementedUnaryCall(getCancelTrainingMethod(), responseObserver);
+    }
+
+    /**
      */
     default void getTrainingStatus(com.canyouhearme.healthscan.classifier.v1.GetTrainingStatusRequest request,
         io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetTrainingStatusResponse> responseObserver) {
@@ -892,6 +971,25 @@ public final class ClassifierServiceGrpc {
     }
 
     /**
+     * <pre>
+     * Creator only. Unset training options retain the HTTP defaults.
+     * </pre>
+     */
+    public void startTraining(com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getStartTrainingMethod(), getCallOptions()), request, responseObserver);
+    }
+
+    /**
+     */
+    public void cancelTraining(com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest request,
+        io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse> responseObserver) {
+      io.grpc.stub.ClientCalls.asyncUnaryCall(
+          getChannel().newCall(getCancelTrainingMethod(), getCallOptions()), request, responseObserver);
+    }
+
+    /**
      */
     public void getTrainingStatus(com.canyouhearme.healthscan.classifier.v1.GetTrainingStatusRequest request,
         io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetTrainingStatusResponse> responseObserver) {
@@ -1040,6 +1138,23 @@ public final class ClassifierServiceGrpc {
     public com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusResponse getDownloadStatus(com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusRequest request) throws io.grpc.StatusException {
       return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
           getChannel(), getGetDownloadStatusMethod(), getCallOptions(), request);
+    }
+
+    /**
+     * <pre>
+     * Creator only. Unset training options retain the HTTP defaults.
+     * </pre>
+     */
+    public com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse startTraining(com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest request) throws io.grpc.StatusException {
+      return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
+          getChannel(), getStartTrainingMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse cancelTraining(com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest request) throws io.grpc.StatusException {
+      return io.grpc.stub.ClientCalls.blockingV2UnaryCall(
+          getChannel(), getCancelTrainingMethod(), getCallOptions(), request);
     }
 
     /**
@@ -1192,6 +1307,23 @@ public final class ClassifierServiceGrpc {
     public com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusResponse getDownloadStatus(com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusRequest request) {
       return io.grpc.stub.ClientCalls.blockingUnaryCall(
           getChannel(), getGetDownloadStatusMethod(), getCallOptions(), request);
+    }
+
+    /**
+     * <pre>
+     * Creator only. Unset training options retain the HTTP defaults.
+     * </pre>
+     */
+    public com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse startTraining(com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getStartTrainingMethod(), getCallOptions(), request);
+    }
+
+    /**
+     */
+    public com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse cancelTraining(com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest request) {
+      return io.grpc.stub.ClientCalls.blockingUnaryCall(
+          getChannel(), getCancelTrainingMethod(), getCallOptions(), request);
     }
 
     /**
@@ -1359,6 +1491,25 @@ public final class ClassifierServiceGrpc {
     }
 
     /**
+     * <pre>
+     * Creator only. Unset training options retain the HTTP defaults.
+     * </pre>
+     */
+    public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse> startTraining(
+        com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getStartTrainingMethod(), getCallOptions()), request);
+    }
+
+    /**
+     */
+    public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse> cancelTraining(
+        com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest request) {
+      return io.grpc.stub.ClientCalls.futureUnaryCall(
+          getChannel().newCall(getCancelTrainingMethod(), getCallOptions()), request);
+    }
+
+    /**
      */
     public com.google.common.util.concurrent.ListenableFuture<com.canyouhearme.healthscan.classifier.v1.GetTrainingStatusResponse> getTrainingStatus(
         com.canyouhearme.healthscan.classifier.v1.GetTrainingStatusRequest request) {
@@ -1381,9 +1532,11 @@ public final class ClassifierServiceGrpc {
   private static final int METHODID_COMPARE_PREDICTIONS = 11;
   private static final int METHODID_START_DOWNLOAD = 12;
   private static final int METHODID_GET_DOWNLOAD_STATUS = 13;
-  private static final int METHODID_GET_TRAINING_STATUS = 14;
-  private static final int METHODID_WATCH_TRAINING = 15;
-  private static final int METHODID_WATCH_DOWNLOAD = 16;
+  private static final int METHODID_START_TRAINING = 14;
+  private static final int METHODID_CANCEL_TRAINING = 15;
+  private static final int METHODID_GET_TRAINING_STATUS = 16;
+  private static final int METHODID_WATCH_TRAINING = 17;
+  private static final int METHODID_WATCH_DOWNLOAD = 18;
 
   private static final class MethodHandlers<Req, Resp> implements
       io.grpc.stub.ServerCalls.UnaryMethod<Req, Resp>,
@@ -1457,6 +1610,14 @@ public final class ClassifierServiceGrpc {
         case METHODID_GET_DOWNLOAD_STATUS:
           serviceImpl.getDownloadStatus((com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusRequest) request,
               (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusResponse>) responseObserver);
+          break;
+        case METHODID_START_TRAINING:
+          serviceImpl.startTraining((com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest) request,
+              (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse>) responseObserver);
+          break;
+        case METHODID_CANCEL_TRAINING:
+          serviceImpl.cancelTraining((com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest) request,
+              (io.grpc.stub.StreamObserver<com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse>) responseObserver);
           break;
         case METHODID_GET_TRAINING_STATUS:
           serviceImpl.getTrainingStatus((com.canyouhearme.healthscan.classifier.v1.GetTrainingStatusRequest) request,
@@ -1587,6 +1748,20 @@ public final class ClassifierServiceGrpc {
               com.canyouhearme.healthscan.classifier.v1.GetDownloadStatusResponse>(
                 service, METHODID_GET_DOWNLOAD_STATUS)))
         .addMethod(
+          getStartTrainingMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.canyouhearme.healthscan.classifier.v1.StartTrainingRequest,
+              com.canyouhearme.healthscan.classifier.v1.StartTrainingResponse>(
+                service, METHODID_START_TRAINING)))
+        .addMethod(
+          getCancelTrainingMethod(),
+          io.grpc.stub.ServerCalls.asyncUnaryCall(
+            new MethodHandlers<
+              com.canyouhearme.healthscan.classifier.v1.CancelTrainingRequest,
+              com.canyouhearme.healthscan.classifier.v1.CancelTrainingResponse>(
+                service, METHODID_CANCEL_TRAINING)))
+        .addMethod(
           getGetTrainingStatusMethod(),
           io.grpc.stub.ServerCalls.asyncUnaryCall(
             new MethodHandlers<
@@ -1669,6 +1844,8 @@ public final class ClassifierServiceGrpc {
               .addMethod(getComparePredictionsMethod())
               .addMethod(getStartDownloadMethod())
               .addMethod(getGetDownloadStatusMethod())
+              .addMethod(getStartTrainingMethod())
+              .addMethod(getCancelTrainingMethod())
               .addMethod(getGetTrainingStatusMethod())
               .addMethod(getWatchTrainingMethod())
               .addMethod(getWatchDownloadMethod())

@@ -1058,3 +1058,132 @@ async def test_download_reserved_key(monkeypatch: pytest.MonkeyPatch, conflict: 
     else:
         context.abort.assert_awaited_once_with(StatusCode.ABORTED, "Request in progress")
     assert len(store) == 1
+
+
+@pytest.mark.parametrize("explicit", [False, True], ids=["defaults", "overrides"])
+async def test_rpc_start_training(monkeypatch: pytest.MonkeyPatch, explicit: bool) -> None:
+    """Submit validated options once and replay the same receipt after a retry."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    store = app.state.idempotency = IdempotencyStore()
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    request = rpc.StartTrainingRequest(
+        dataset_path="mine",
+        project_name="trial",
+        idempotency_key="train",
+        num_epochs=3 if explicit else None,
+        learning_rate=0.02 if explicit else None,
+        batch_size=4 if explicit else None,
+        data_percent=0.5 if explicit else None,
+        architecture_complexity="simple" if explicit else None,
+        dropout_rate=0 if explicit else None,
+        use_model_checkpoint=False if explicit else None,
+    )
+    runner = AsyncMock()
+    monkeypatch.setattr(training, "run_training_job", runner)
+    monkeypatch.setattr(training, "training_jobs", JobStore())
+    monkeypatch.setattr(
+        training, "_confined_dataset_path", Mock(return_value=Path("/datasets/mine"))
+    )
+    monkeypatch.setattr(Path, "exists", lambda self: True)
+    async with service.workers:
+        first = await service.StartTraining(request, _context(signer.token(CREATOR_ROLE)))
+        retry = await service.StartTraining(request, _context(signer.token(CREATOR_ROLE)))
+    assert first.job_id
+    assert first.status == "queued"
+    assert first.message == "Training job has been queued and will start shortly"
+    assert datetime.fromisoformat(first.created_at).tzinfo == UTC
+    assert first.replayed is False
+    assert retry.replayed and retry.job_id == first.job_id and retry.created_at == first.created_at
+    runner.assert_awaited_once()
+    job_id, body = runner.await_args.args
+    assert job_id == first.job_id
+    assert body.dataset_path == "/datasets/mine"
+    assert body.project_name == "trial"
+    assert body.num_epochs == (3 if explicit else 25)
+    assert body.learning_rate == (0.02 if explicit else 0.001)
+    assert body.batch_size == (4 if explicit else 32)
+    assert body.data_percent == (0.5 if explicit else 1.0)
+    assert body.dropout_rate == (0.0 if explicit else 0.3)
+    assert body.use_model_checkpoint is (not explicit)
+    assert body.architecture_complexity.value == ("simple" if explicit else "auto")
+    assert len(store) == 1
+
+
+@pytest.mark.parametrize("operation", ["start", "cancel"])
+async def test_training_writes_deny_viewers(
+    monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    """Authorization precedes request parsing and job access for both writes."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    context = _context(signer.token(USER_ROLE))
+    with pytest.raises(aio.AbortError):
+        if operation == "start":
+            await service.StartTraining(rpc.StartTrainingRequest(), context)
+        else:
+            await service.CancelTraining(rpc.CancelTrainingRequest(job_id="private"), context)
+    context.abort.assert_awaited_once_with(StatusCode.PERMISSION_DENIED, "Insufficient role")
+
+
+@pytest.mark.parametrize("epochs", [0, 201], ids=["zero", "over-limit"])
+async def test_rpc_training_limits(monkeypatch: pytest.MonkeyPatch, epochs: int) -> None:
+    """An explicit invalid option must not silently become the default."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    app.state.idempotency = IdempotencyStore()
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    context = _context(signer.token(CREATOR_ROLE))
+    request = rpc.StartTrainingRequest(
+        dataset_path="mine", project_name="trial", num_epochs=epochs, idempotency_key="train"
+    )
+    with pytest.raises(aio.AbortError):
+        await service.StartTraining(request, context)
+    context.abort.assert_awaited_once_with(StatusCode.INVALID_ARGUMENT, "Invalid training request")
+    assert len(app.state.idempotency) == 0
+
+
+async def test_rpc_cancel_training(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Invoke cancellation on the shared job and preserve its confirmation."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    cancel = AsyncMock(return_value=MessageResponse(message="cancelled"))
+    monkeypatch.setattr(training, "cancel_training_job", cancel)
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    response = await service.CancelTraining(
+        rpc.CancelTrainingRequest(job_id="selected"), _context(signer.token(CREATOR_ROLE))
+    )
+    cancel.assert_awaited_once_with("selected")
+    assert response.message == "cancelled"
+
+
+@pytest.mark.parametrize("key", [None, "existing"], ids=["no-key", "http-in-progress"])
+async def test_training_key_scope(monkeypatch: pytest.MonkeyPatch, key: str | None) -> None:
+    """A missing key reaches validation while a reserved HTTP key blocks a duplicate start."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    store = app.state.idempotency = IdempotencyStore()
+    store.begin(
+        ("POST", "/api/v1/training/start", "existing"),
+        hashlib.sha256(b'{"dataset_path":"mine","project_name":"trial"}').hexdigest(),
+    )
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    context = _context(signer.token(CREATOR_ROLE))
+    request = rpc.StartTrainingRequest(
+        dataset_path="mine", project_name="trial", idempotency_key=key
+    )
+    submit = AsyncMock(side_effect=HTTPException(404, "private"))
+    monkeypatch.setattr(training, "start_training_job", submit)
+    with pytest.raises(aio.AbortError):
+        await service.StartTraining(request, context)
+    if key is None:
+        context.abort.assert_awaited_once_with(StatusCode.NOT_FOUND, "Resource not found")
+        submit.assert_awaited_once()
+    else:
+        context.abort.assert_awaited_once_with(StatusCode.ABORTED, "Request in progress")
+        submit.assert_not_called()
+    assert len(store) == 1

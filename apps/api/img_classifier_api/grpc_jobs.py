@@ -6,12 +6,13 @@ from collections.abc import Awaitable, Callable
 from classifier.v1 import classifier_pb2 as messages
 from fastapi import BackgroundTasks, HTTPException
 from google.protobuf.json_format import MessageToDict
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from img_classifier_api.idempotency import IdempotencyStore, StoredResponse, reserve
-from img_classifier_api.routers import datasets
+from img_classifier_api.routers import datasets, training
 
 _DOWNLOAD_PATH = "/api/v1/datasets/download/url"
+_TRAINING_PATH = "/api/v1/training/start"
 
 
 async def _submit[Body: BaseModel, Receipt: BaseModel](
@@ -70,3 +71,38 @@ async def start_download(
         created_at=result.created_at.isoformat(),
         replayed=replayed,
     )
+
+
+async def start_training(
+    workers: asyncio.TaskGroup, store: IdempotencyStore, request: messages.StartTrainingRequest
+) -> messages.StartTrainingResponse:
+    """Validate supplied settings against the HTTP schema before reserving a job."""
+    try:
+        body = training.TrainingJobRequest.model_validate(
+            MessageToDict(request, preserving_proto_field_name=True)
+        )
+    except ValidationError:
+        raise HTTPException(400) from None
+    key = request.idempotency_key if request.HasField("idempotency_key") else None
+    result, replayed = await _submit(
+        workers,
+        store,
+        _TRAINING_PATH,
+        key,
+        body,
+        training.start_training_job,
+        training.TrainingJobResponse,
+    )
+    return messages.StartTrainingResponse(
+        job_id=result.job_id,
+        status=result.status.value,
+        message=result.message,
+        created_at=result.created_at.isoformat(),
+        replayed=replayed,
+    )
+
+
+async def cancel_training(job_id: str) -> messages.CancelTrainingResponse:
+    """Publish the shared terminal event and remove the job from the registry."""
+    result = await training.cancel_training_job(job_id)
+    return messages.CancelTrainingResponse(message=result.message)

@@ -24,6 +24,9 @@ service ClassifierService {
   // Creator only. Retry the same request with the same idempotency key.
   rpc StartDownload(StartDownloadRequest) returns (StartDownloadResponse);
   rpc GetDownloadStatus(GetDownloadStatusRequest) returns (GetDownloadStatusResponse);
+  // Creator only. Unset training options retain the HTTP defaults.
+  rpc StartTraining(StartTrainingRequest) returns (StartTrainingResponse);
+  rpc CancelTraining(CancelTrainingRequest) returns (CancelTrainingResponse);
   rpc GetTrainingStatus(GetTrainingStatusRequest) returns (GetTrainingStatusResponse);
   rpc WatchTraining(WatchTrainingRequest) returns (stream WatchTrainingResponse);
   rpc WatchDownload(WatchDownloadRequest) returns (stream WatchDownloadResponse);
@@ -270,4 +273,42 @@ message StartDownloadResponse {
   string message = 3;
   string created_at = 4;
   bool replayed = 5;
+}
+
+message StartTrainingRequest {
+  string dataset_path = 1;
+  string project_name = 2;
+  optional uint32 num_epochs = 3;
+  optional uint32 batch_size = 4;
+  optional double learning_rate = 5;
+  optional string architecture_complexity = 6;
+  optional double dropout_rate = 7;
+  optional double validation_split = 8;
+  optional double test_split = 9;
+  optional double data_percent = 10;
+  optional bool use_early_stopping = 11;
+  optional uint32 early_stopping_patience = 12;
+  optional bool use_model_checkpoint = 13;
+  optional double min_accuracy_to_save = 14;
+  optional bool optimize_hyperparameters = 15;
+  optional string optimizer_type = 16;
+  optional uint32 max_trials = 17;
+  optional string search_space_type = 18;
+  optional string idempotency_key = 19;
+}
+
+message StartTrainingResponse {
+  string job_id = 1;
+  string status = 2;
+  string message = 3;
+  string created_at = 4;
+  bool replayed = 5;
+}
+
+message CancelTrainingRequest {
+  string job_id = 1;
+}
+
+message CancelTrainingResponse {
+  string message = 1;
 }
