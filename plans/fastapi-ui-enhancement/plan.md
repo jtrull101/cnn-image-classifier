@@ -50,3 +50,6 @@ rendering only, with no added load, dependency, retry or concurrency behavior.
 
 The assets rebuilt identically. The first full check passed 2,162 tests but three
 Docker operations timed out while a separate system prune was running.
+After the prune exited, the unchanged rerun passed all 2,190 tests with
+96.77% coverage. Both test containers and the original image tag were gone
+before the rerun. The rerun removed its own image successfully.
