@@ -134,6 +134,7 @@ upload limit, event queue and OpenTelemetry providers.
 ## Paginated reads
 
 - [x] Share HTTP ordering, limits and opaque cursors for models, datasets and jobs.
+- [ ] Follow dataset cursors in HealthScanAI when resolving names for inspection or training.
 - [x] Preserve optional values, full totals and dataset paths on every page.
 - [x] Check authenticated parity, bad cursors, bounded capacity, load and issuer outage.
 - [x] Verify both generated clients, mutation coverage and the full suite.
@@ -275,3 +276,14 @@ Before adoption, resolve the classifier filename mutation, two Java model
 mutations and four Java relay mutations. Agree on resource and performance
 limits, certificate provisioning and the archive fixture. Keep generated
 bindings at package build time and preserve every validation gate.
+
+
+## Configured upload limits
+
+Compose omitted `IMG_CLASSIFIER_MAX_UPLOAD_BYTES`, leaving both transports
+on the default even when the operator set a smaller limit. A stack configured
+for 5 MiB accepted an extra byte. After forwarding the setting, HTTP prediction,
+gRPC prediction and gRPC comparison accepted the same 5 MiB synthetic JPEG
+and returned matching scores. One extra byte returned HTTP 413 and gRPC
+RESOURCE_EXHAUSTED. Health remained available. The configured file ceiling
+fits inside the unary receive limit with 4,096 bytes reserved for framing.

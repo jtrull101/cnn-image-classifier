@@ -125,6 +125,12 @@ def test_the_api_keeps_its_data_outside_the_read_only_image() -> None:
     ]
 
 
+def test_api_receives_the_configured_upload_limit() -> None:
+    """Forward the per-image ceiling to the process serving both HTTP and gRPC."""
+    variable = "IMG_CLASSIFIER_MAX_UPLOAD_BYTES"
+    assert _services()["api"]["environment"][variable] == "${IMG_CLASSIFIER_MAX_UPLOAD_BYTES:-}"
+
+
 def test_nginx_accepts_batches_of_full_size_images_by_default() -> None:
     """The edge's body limit defaults to more than 100 files at the API's per-file limit."""
     environment = _services()["nginx"]["environment"]

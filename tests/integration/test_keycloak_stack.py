@@ -51,6 +51,8 @@ _TIMEOUT = 30
 _MAX_REDIRECTS = 10
 _OK, _UNAUTHORIZED, _FORBIDDEN, _NOT_FOUND = 200, 401, 403, 404
 _RENEWAL_DEADLINE_SECONDS = 10
+# Exercise a non-default cap above gRPC's usual 4 MiB receive limit.
+_STACK_UPLOAD_BYTES = 5 * 1024 * 1024
 _REFUSED_URL = "https://127.0.0.1/sample.zip"
 _LOAD_REQUESTS, _LOAD_CLIENTS, _P95_BUDGET_SECONDS = 400, 20, 2.0
 _COMPARISON_REQUESTS, _COMPARISON_CLIENTS = 100, 4
@@ -148,6 +150,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Generator[_Stack]:
     work.chmod(0o755)
     env = {
         **os.environ,
+        "IMG_CLASSIFIER_MAX_UPLOAD_BYTES": str(_STACK_UPLOAD_BYTES),
         "IMG_CLASSIFIER_TLS_CERTS_DIR": str(work / "tls"),
         "IMG_CLASSIFIER_KEYCLOAK_CERTS_DIR": str(work / "keycloak"),
     }
@@ -529,6 +532,41 @@ def test_grpc_image_errors(stack: _Stack, image: bytes, code: grpc.StatusCode) -
             rpc.PredictRequest(image=image), metadata=_metadata(stack), timeout=_TIMEOUT
         )
     assert caught.value.code() == code
+
+
+@pytest.mark.parametrize(
+    "extra", [pytest.param(0, id="at-limit"), pytest.param(1, id="one-byte-over")]
+)
+def test_configured_upload_limit(stack: _Stack, extra: int) -> None:
+    """Send the same decodable JPEG at and just above the configured per-image ceiling."""
+    metadata = _metadata(stack)
+    image = _sample_image().ljust(_STACK_UPLOAD_BYTES + extra, b"\0")
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        response = client.post(
+            stack.reach("https://localhost/api/v1/predict"),
+            params={"save_to_history": "false"},
+            headers=dict(metadata),
+            files={"file": ("sample.jpg", image, "image/jpeg")},
+        )
+        predict = rpc.PredictRequest(image=image)
+        compare = rpc.ComparePredictionsRequest(image=image, image_name="sample.jpg")
+        if extra:
+            assert response.status_code == httpx.codes.REQUEST_ENTITY_TOO_LARGE
+            with pytest.raises(grpc.RpcError) as single:
+                stub.Predict(predict, metadata=metadata, timeout=_TIMEOUT)
+            with pytest.raises(grpc.RpcError) as multiple:
+                stub.ComparePredictions(compare, metadata=metadata, timeout=_TIMEOUT)
+            for failure in (single, multiple):
+                assert failure.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
+                assert failure.value.details() == "Upload limit exceeded"
+        else:
+            expected = ParseDict(response.raise_for_status().json(), rpc.PredictResponse())
+            assert stub.Predict(predict, metadata=metadata, timeout=_TIMEOUT) == expected
+            scores = stub.ComparePredictions(compare, metadata=metadata, timeout=_TIMEOUT)
+            assert scores.predictions[expected.model_name] == expected
+        health = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
+        assert health.status == "healthy"
 
 
 @pytest.mark.parametrize("operation", ["health", "models", "datasets", "jobs", "discover"])

@@ -304,6 +304,12 @@ with no names returns `INVALID_ARGUMENT`. The image upload limit applies, with u
 to 4,096 additional bytes for the remaining protobuf fields and framing. Both
 `Predict` and `ComparePredictions` leave prediction history unchanged.
 
+Set `IMG_CLASSIFIER_MAX_UPLOAD_BYTES` in the Compose environment to limit each
+encoded image on both listeners. Blank uses the 10 MiB default. The gRPC
+listener accepts one image per unary request up to that limit. Larger images
+are rejected. The separate nginx `IMG_CLASSIFIER_MAX_BODY_SIZE` ceiling
+applies to the entire HTTP request, including multipart overhead.
+
 `GetDatasetInfo` accepts a listed path or relative dataset name and returns the
 class distribution, sample dimensions and recommended complexity. Missing sample
 dimensions use an empty list. `DeleteDataset` requires a direct directory name.

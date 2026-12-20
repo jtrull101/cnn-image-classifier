@@ -280,10 +280,11 @@
     "tests": [
       "make grpc-check",
       "apps/api/tests/unit/test_grpc_trial.py",
+      "tests/unit/test_compose_sso.py::test_api_receives_the_configured_upload_limit",
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "All 19 RPCs, rollback, mixed training replays and issuer recovery passed locally. HTTP remains default. Mutation findings, archive success and adoption criteria remain open."
+    "notes": "All 19 RPCs, rollback, training replays, issuer recovery and configured upload limits passed locally. HTTP remains default. Dataset cursor lookup and rollout gates remain open."
   },
   {
     "id": "hide-internal-errors",
