@@ -175,3 +175,32 @@ def test_dashboard_styles_load_locally(page: Page, live_server_url: str) -> None
     expect(button).to_have_css("display", "flex")
     expect(button).to_have_css("height", "32px")
     assert page.evaluate("async () => (await document.fonts.load('400 16px Inter')).length") == 1
+
+
+def test_dashboard_scripts_match_the_pinned_versions(page: Page, live_server_url: str) -> None:
+    """A real browser must accept every pinned hash and block a mismatched one."""
+    _stub_empty(page)
+    response = page.goto(f"{live_server_url}/")
+    assert response is not None
+    policy = response.headers["content-security-policy"]
+    scripts = next(rule for rule in policy.split(";") if rule.strip().startswith("script-src "))
+    assert {source for source in scripts.split() if source.startswith("https:")} == {
+        f"https://cdnjs.cloudflare.com/ajax/libs/{name}/"
+        for name in ("htmx", "alpinejs", "Chart.js")
+    }
+    for library, symbol in (("htmx", "htmx"), ("alpinejs", "Alpine"), ("Chart.js", "Chart")):
+        version = page.evaluate("symbol => window[symbol].version", symbol)
+        source = page.locator(f'script[src*="/libs/{library}/"]').get_attribute("src")
+        assert source is not None and f"/{version}/" in source
+
+    assert page.evaluate(
+        """() => new Promise(resolve => {
+            const script = document.createElement('script');
+            script.src = document.querySelector('script[src*="/libs/htmx/"]').src;
+            script.crossOrigin = 'anonymous';
+            script.integrity = 'sha512-' + 'A'.repeat(86) + '==';
+            script.onload = () => resolve(false);
+            script.onerror = () => resolve(true);
+            document.head.append(script);
+        })"""
+    )

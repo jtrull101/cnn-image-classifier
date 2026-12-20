@@ -16,7 +16,7 @@ _EXACT_PYTHON = re.compile(r"^\d+\.\d+\.\d+$")
 _ASSET_TAG = re.compile(r"<(script|link)\b[^>]*>", re.IGNORECASE)
 _EXTERNAL_URL = re.compile(r"""(?:src|href)=["'](https://[^"']+)["']""")
 _EXACT_VERSION_IN_URL = re.compile(r"[@/]\d+\.\d+\.\d+(?:[/.]|$)")
-_INTEGRITY = re.compile(r"""integrity=["']sha384-[A-Za-z0-9+/]{64}["']""")
+_INTEGRITY = re.compile(r"""integrity=["']sha512-[A-Za-z0-9+/]{86}==["']""")
 
 
 def _workflow(path: Path) -> dict:
@@ -67,9 +67,21 @@ def test_external_assets_have_an_exact_version_and_an_integrity_hash(template: P
             if not _EXACT_VERSION_IN_URL.search(url):
                 problems.append(f"{url}: no exact version")
             if not _INTEGRITY.search(tag.group(0)):
-                problems.append(f"{url}: no sha384 integrity")
+                problems.append(f"{url}: no sha512 integrity")
 
     assert problems == []
+
+
+def test_renovate_can_pair_every_browser_script_with_its_integrity_hash() -> None:
+    """Keep all three assets discoverable by the cdnjs HTML manager."""
+    template = (_ROOT / "apps/api/img_classifier_api/templates/base.html").read_text()
+    scripts = re.findall(r'<script\b[^>]*src="(https://[^"]+)"[^>]*>', template)
+    assert len(scripts) == 3
+    assert [re.sub(r"/\d+\.\d+\.\d+/", "/VERSION/", url) for url in scripts] == [
+        "https://cdnjs.cloudflare.com/ajax/libs/htmx/VERSION/htmx.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/alpinejs/VERSION/cdn.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/VERSION/chart.umd.js",
+    ]
 
 
 def test_ui_build_compares_a_fresh_directory_with_the_committed_assets() -> None:

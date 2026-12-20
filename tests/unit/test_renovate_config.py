@@ -84,3 +84,10 @@ def test_python_updates_keep_each_matrix_minor(series: str, other: str) -> None:
     assert not allowed.search(f"{other}.20")
     assert not allowed.search("3.14.0")
     assert not allowed.search(f"{series}.21rc1")
+
+
+def test_html_manager_refreshes_integrity() -> None:
+    """Require a digest when a dashboard dependency is added or updated."""
+    html = _CONFIG.get("html", {})
+    assert html.get("pinDigests") is True
+    assert html["digest"]["enabled"] is True

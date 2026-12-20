@@ -17,6 +17,10 @@
       "versioningTemplate": "python"
     }
   ],
+  "html": {
+    "pinDigests": true,
+    "digest": {"enabled": true}
+  },
   "packageRules": [
     {
       "description": "Keep Python 3.12 build pins on the same minor",
