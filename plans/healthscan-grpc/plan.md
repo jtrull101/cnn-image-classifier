@@ -33,7 +33,7 @@ repeat the inventory before cutover. Cover every new call added during the trial
   and error contracts. Pin Buf, protoc and plugins. Generate Python and Java bindings.
   Run lint, breaking checks against the base branch and generated diff checks in CI.
   Reserve removed names and numbers. Add Make targets for generation and verification.
-- [ ] Implement the Python server using the same model, job and dataset state and
+- [x] Implement the Python server using the same model, job and dataset state and
   authorization logic as FastAPI. Avoid a second model allocation or HTTP proxy.
   Prove detailed health, single prediction and one server stream first.
 - [ ] Cover remaining operations, cursor semantics, upload limits, idempotent job
@@ -45,7 +45,7 @@ repeat the inventory before cutover. Cover every new call added during the trial
 - [ ] In HealthScanAI replace generated HTTP calls and the SSE relay with generated
   Java stubs behind a single transport setting. Keep its browser WebSocket relay.
   Handle backpressure, disconnects and terminal events without polling.
-- [ ] Exercise all 19 operations with only the classifier gRPC listener reachable.
+- [x] Exercise all 19 operations with only the classifier gRPC listener reachable.
   Assert zero REST, SSE and WebSocket attempts from the backend to the classifier.
   Include service health checks and audit new call sites. No automatic HTTP fallback.
 - [ ] Compare the two runs, document results and rehearse explicit rollback by
@@ -221,4 +221,40 @@ cancellation before EOF. The full local suite passed 2,253 tests with 96.92%
 coverage using `TF_GPU_ALLOCATOR=cuda_malloc_async make check`. All 116 job
 submission mutants were killed. A project-name regex mutation changes only the
 letter case of a hexadecimal escape. Resolve it before the final mutation gate.
-HealthScanAI migration and the rollout decision remain open.
+HealthScanAI rollout remains open.
+
+## HealthScanAI integration trial, 2026-12-20
+
+Classifier `3dd83161` ran against the local HealthScanAI worktree on
+`00603d1` with uncommitted transport changes. This evidence applies to
+that worktree. It does not establish deployment or support on either main
+branch. Keep HTTP as the default until the remaining gates pass.
+
+Run these targets from the HealthScanAI trial worktree with
+`CLASSIFIER_REPO` pointing to a classifier clone containing the pinned
+revision. Each target builds the image from a Git archive of that revision.
+
+| Target | Verified locally |
+|---|---|
+| `make cnn-grpc-parity` | Same 17 controller operations and two authenticated WebSocket streams on each transport. No connection to the inactive classifier address. Both application probes returned UP. |
+| `make cnn-grpc-parity` rolling switch | 100 predictions on gRPC, 100 across both clients and 100 after closing gRPC. All matched and HTTP retained the active model. |
+| `make cnn-grpc-load` | 920 sustained requests without errors, 64 successful burst predictions and 16 terminal download failures delivered. |
+| `make cnn-grpc-chaos` | Dropped classifier connection, stalled TLS, exhausted stream capacity, unavailable issuer and a disconnected training watch. Completion reached the client with one job in the registry. |
+| `make check` | 831 regression and six HTTP load cases passed, including five ArchUnit rules guarding client access and configuration. |
+
+Both transports delivered CANCELLED after RUNNING and returned 404 after
+removal. An active worker can continue after tracking ends. Downloads covered
+a rejected loopback URL. A successful public HTTPS archive remains unverified.
+
+The matched CPU benchmark used three fresh HTTPS/gRPC pairs and 1,800 timed
+calls. Median per-run p95 in milliseconds was 16.68 versus 9.63 for health,
+22.34 versus 6.27 for model lists and 171.99 versus 159.92 for predictions.
+Prediction p99 rose from 173.15 to 185.21 ms. The fixed HTTPS-first order
+and three routes limit generalization. See HealthScanAI's
+`plans/classifier-grpc/benchmark.md` for individual runs. These direct TLS
+measurements use a different setup from the earlier nginx baseline.
+
+Before adoption, resolve the classifier filename mutation, two Java model
+mutations and four Java relay mutations. Agree on resource and performance
+limits, certificate provisioning and the archive fixture. Keep generated
+bindings at package build time and preserve every validation gate.

@@ -282,7 +282,7 @@
       "apps/api/tests/unit/test_grpc_trial.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "All 19 classifier RPCs implemented on feat/grpc-start. Local make check passed. Filename validation has an equivalent mutant under review. HealthScanAI still uses HTTP and SSE."
+    "notes": "All 19 RPCs passed the local HealthScanAI trial, including both streams and rollback. HTTP remains default. Mutation findings, archive success and adoption criteria remain open."
   },
   {
     "id": "hide-internal-errors",
