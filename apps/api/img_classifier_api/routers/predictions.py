@@ -23,7 +23,7 @@ from img_classifier_api.comparison import (
 from img_classifier_api.crud.predictions import create_prediction
 from img_classifier_api.database import get_db
 from img_classifier_api.schemas import PredictionResponse
-from img_classifier_api.upload_limit import max_upload_bytes
+from img_classifier_api.upload_limit import max_upload_bytes, read_comparison_image
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +63,12 @@ router = APIRouter()
 # ---------------------------------------------------------------------------
 
 
+def _validate_image_type(file: UploadFile) -> None:
+    """Check the supplied MIME type before decoding the image."""
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(400, "File must be an image")
+
+
 async def _run_prediction(
     request: Request,
     file: UploadFile,
@@ -76,9 +82,7 @@ async def _run_prediction(
     Raises:
         HTTPException on validation or inference errors.
     """
-    # Validate MIME type (client-supplied, so only a first-pass check)
-    if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(400, "File must be an image")
+    _validate_image_type(file)
 
     # Read with size guard (before model lookup so 413 is always reachable)
     max_size = max_upload_bytes(os.environ)
@@ -305,9 +309,11 @@ async def compare_predictions(
         ComparePredictionResponse: Predictions from each model
     """
 
+    contents = await read_comparison_image(file, max_upload_bytes(os.environ))
+
     async def classify(name: str) -> tuple[PredictionResponse, bytes, np.ndarray]:
-        """Rewind the multipart upload for each selected model."""
-        await file.seek(0)
-        return await _run_prediction(request, file, name)
+        """Reuse the bounded upload while retaining model-specific failures."""
+        _validate_image_type(file)
+        return await predict_bytes(request.app, contents, name)
 
     return await compare_models(request.app, file.filename, model_names, classify)

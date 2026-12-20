@@ -281,6 +281,7 @@
       "make grpc",
       "make grpc-check",
       "apps/api/tests/unit/test_dataset_confinement.py",
+      "apps/api/tests/unit/test_upload_limit.py",
       "tests/integration/test_keycloak_stack.py::test_training_concurrent_replays",
       "apps/api/tests/unit/test_grpc_trial.py",
       "apps/api/tests/unit/test_grpc_trial.py::test_download_stream_releases_subscription",
@@ -288,7 +289,7 @@
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Bindings build from the packaged schema. All 19 RPCs, rollback, training replays, issuer recovery and configured upload limits passed locally. HTTP remains default. Both transports resolved a third-page dataset. Watch reconnect retained the original deadline. All project-name mutants killed. HealthScanAI reconnect and rollback documented. Java mutations and rollout gates remain open."
+    "notes": "Bindings build from the packaged schema. All 19 RPCs, rollback, training replays, issuer recovery and configured upload limits passed locally. HTTP remains default. Both transports resolved a third-page dataset. Watch reconnect retained the original deadline. All project-name mutants killed. HTTP comparison now rejects oversized uploads before model selection. Java mutations and rollout gates remain open."
   },
   {
     "id": "hide-internal-errors",

@@ -222,7 +222,7 @@ class TestComparePredict:
     def plain_client(self) -> TestClient:
         return TestClient(app)
 
-    @patch("img_classifier_api.routers.predictions._run_prediction")
+    @patch("img_classifier_api.routers.predictions.predict_bytes")
     def test_returns_predictions_for_requested_models(
         self, mock_run: AsyncMock, plain_client: TestClient
     ) -> None:
@@ -248,7 +248,7 @@ class TestComparePredict:
         assert "model_a" in data["predictions"]
         assert data["predictions"]["model_a"]["class_name"] == "cat"
 
-    @patch("img_classifier_api.routers.predictions._run_prediction")
+    @patch("img_classifier_api.routers.predictions.predict_bytes")
     def test_error_in_one_model_returns_error_entry(
         self, mock_run: AsyncMock, plain_client: TestClient
     ) -> None:
@@ -273,7 +273,7 @@ class TestComparePredict:
             )
         assert response.status_code == 400
 
-    @patch("img_classifier_api.routers.predictions._run_prediction")
+    @patch("img_classifier_api.routers.predictions.predict_bytes")
     def test_returns_filename_in_response(
         self, mock_run: AsyncMock, plain_client: TestClient
     ) -> None:

@@ -356,3 +356,21 @@ shared DNS and separately issued identities. Issuance, renewal ownership and
 an adoption decision remain open. The restart test recovered on the original
 channel after container replacement. Changing the certificate files still
 requires restarting the process that loaded them.
+
+## HTTP comparison upload parity
+
+- [x] Reproduce an oversized comparison returning per-model errors with HTTP 200.
+- [x] Reject the whole upload before comparison and retain real per-model failures.
+- [ ] Check the exact limit, overflow, privacy and recovery in both applications.
+
+Use the existing unit, mutation and Keycloak stack suites. Repeat the browser
+parity and rollback trial against the corrected classifier. Existing load and
+fault scenarios cover the unchanged channel and model lifecycle.
+
+HealthScanAI rollback returned 200 for a 5 MiB image plus one byte. The
+classifier unit tests reproduced this at both overflow sizes. Reading once
+before model selection restored 413 and bounded reads to the limit plus one.
+The Keycloak stack compared identical scores at the limit and rejected both
+single and comparison requests above it. All 2,279 tests passed (96.83%).
+All seven reader mutants were killed. The full mutation gate passed with 21
+API and 14 model timeouts outside the new reader.

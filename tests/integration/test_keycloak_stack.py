@@ -549,9 +549,15 @@ def test_configured_upload_limit(stack: _Stack, extra: int) -> None:
             headers=dict(metadata),
             files={"file": ("sample.jpg", image, "image/jpeg")},
         )
+        comparison = client.post(
+            stack.reach("https://localhost/api/v1/predict/compare"),
+            headers=dict(metadata),
+            files={"file": ("sample.jpg", image, "image/jpeg")},
+        )
         predict = rpc.PredictRequest(image=image)
         compare = rpc.ComparePredictionsRequest(image=image, image_name="sample.jpg")
         if extra:
+            assert comparison.status_code == httpx.codes.REQUEST_ENTITY_TOO_LARGE
             assert response.status_code == httpx.codes.REQUEST_ENTITY_TOO_LARGE
             with pytest.raises(grpc.RpcError) as single:
                 stub.Predict(predict, metadata=metadata, timeout=_TIMEOUT)
@@ -564,6 +570,9 @@ def test_configured_upload_limit(stack: _Stack, extra: int) -> None:
             expected = ParseDict(response.raise_for_status().json(), rpc.PredictResponse())
             assert stub.Predict(predict, metadata=metadata, timeout=_TIMEOUT) == expected
             scores = stub.ComparePredictions(compare, metadata=metadata, timeout=_TIMEOUT)
+            assert scores == ParseDict(
+                comparison.raise_for_status().json(), rpc.ComparePredictionsResponse()
+            )
             assert scores.predictions[expected.model_name] == expected
         health = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
         assert health.status == "healthy"

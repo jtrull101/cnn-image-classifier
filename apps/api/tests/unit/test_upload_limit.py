@@ -1,12 +1,18 @@
 """The upload size limit comes from the environment and a bad value stops the server."""
 
 from collections.abc import Mapping
+from io import BytesIO
 
 import pytest
+from fastapi import HTTPException, UploadFile
 from fastapi.testclient import TestClient
 
 from img_classifier_api.app import app
-from img_classifier_api.upload_limit import UploadLimitError, max_upload_bytes
+from img_classifier_api.upload_limit import (
+    UploadLimitError,
+    max_upload_bytes,
+    read_comparison_image,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -55,3 +61,40 @@ def test_the_limit_in_force_is_the_one_in_the_environment(monkeypatch: pytest.Mo
     within = client.post("/api/v1/predict", files={"file": ("a.jpg", b"x" * 100, "image/jpeg")})
 
     assert (over.status_code, within.status_code != 413) == (413, True)
+
+
+@pytest.mark.parametrize(
+    ("size", "status"),
+    [
+        pytest.param(100, 200, id="at-limit-per-model-failure"),
+        pytest.param(101, 413, id="one-byte-over"),
+        pytest.param(8192, 413, id="beyond-framing-budget"),
+    ],
+)
+def test_comparison_upload_limit(monkeypatch: pytest.MonkeyPatch, size: int, status: int) -> None:
+    """Reject oversized uploads before an unavailable model can mask the refusal."""
+    monkeypatch.setenv(_VARIABLE, "100")
+    response = TestClient(app).post(
+        "/api/v1/predict/compare",
+        params={"model_names": ["missing", "another"]},
+        files={"file": ("private.jpg", bytes(size), "image/jpeg")},
+    )
+    assert response.status_code == status
+    if status == 413:
+        assert response.headers["content-type"] == "application/problem+json"
+        assert "private.jpg" not in response.text
+    else:
+        assert response.json()["predictions"]["missing"]["class_name"] == "ERROR"
+
+
+@pytest.mark.asyncio
+async def test_comparison_reads_only_one_extra_byte() -> None:
+    """Leave the rest of an oversized upload unread and accept the exact original bytes."""
+    limit = 100
+    payload = bytes(range(limit))
+    assert await read_comparison_image(UploadFile(BytesIO(payload)), limit) == payload
+    stream = BytesIO(payload * 2)
+    with pytest.raises(HTTPException) as rejected:
+        await read_comparison_image(UploadFile(stream), limit)
+    assert rejected.value.status_code == 413
+    assert stream.tell() == limit + 1
