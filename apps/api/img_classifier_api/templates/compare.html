@@ -191,17 +191,21 @@
             <!-- Results grid -->
             <template x-if="hasResults && !comparing">
                 <div class="space-y-6">
-                    <!-- Winner banner -->
-                    <div class="bg-warning rounded-xl p-4 text-warning-content flex items-center gap-4 shadow-lg">
-                        <svg class="w-8 h-8 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>
-                        </svg>
-                        <div>
-                            <p class="text-sm font-medium opacity-90">Most confident prediction</p>
-                            <p class="font-bold text-lg" x-text="`${winner.model} → ${winner.class}`"></p>
-                            <p class="text-sm opacity-90" x-text="`${(winner.confidence * 100).toFixed(1)}% confidence`"></p>
+                    <template x-if="!winner.model">
+                        <p role="alert" class="alert alert-error text-white">No model could classify this image.</p>
+                    </template>
+                    <template x-if="winner.model">
+                        <div class="bg-warning rounded-xl p-4 text-warning-content flex items-center gap-4 shadow-lg">
+                            <svg class="w-8 h-8 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>
+                            </svg>
+                            <div>
+                                <p class="text-sm font-medium opacity-90">Most confident prediction</p>
+                                <p class="font-bold text-lg" x-text="`${winner.model} → ${winner.class}`"></p>
+                                <p class="text-sm opacity-90" x-text="`${(winner.confidence * 100).toFixed(1)}% confidence`"></p>
+                            </div>
                         </div>
-                    </div>
+                    </template>
 
                     <!-- Per-model cards -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
