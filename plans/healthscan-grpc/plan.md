@@ -361,7 +361,7 @@ requires restarting the process that loaded them.
 
 - [x] Reproduce an oversized comparison returning per-model errors with HTTP 200.
 - [x] Reject the whole upload before comparison and retain real per-model failures.
-- [ ] Check the exact limit, overflow, privacy and recovery in both applications.
+- [x] Check the exact limit, overflow, privacy and recovery in both applications.
 
 Use the existing unit, mutation and Keycloak stack suites. Repeat the browser
 parity and rollback trial against the corrected classifier. Existing load and
@@ -374,3 +374,14 @@ The Keycloak stack compared identical scores at the limit and rejected both
 single and comparison requests above it. All 2,279 tests passed (96.83%).
 All seven reader mutants were killed. The full mutation gate passed with 21
 API and 14 model timeouts outside the new reader.
+
+HealthScanAI d2e254e pins both contracts to e8e826f3. All three live suites
+for parity, rollback and rolling switch passed. Both browser paths returned
+422 on overflow and recovered on the same client. The six gRPC load and
+15 chaos tests passed. The HealthScanAI build passed 861 regression and six
+HTTP load tests with zero skips.
+
+Direct MIME and bounded-read tests killed all 27 helper mutations in a
+temporary copy with the predictions router added to the mutation scope.
+The final classifier check passed 2,282 tests at 96.91% coverage.
+Publish the classifier revision before the dependent HealthScanAI branch.

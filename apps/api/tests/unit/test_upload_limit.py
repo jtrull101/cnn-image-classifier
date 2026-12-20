@@ -2,12 +2,15 @@
 
 from collections.abc import Mapping
 from io import BytesIO
+from unittest.mock import patch
 
 import pytest
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException, Request, UploadFile
 from fastapi.testclient import TestClient
+from starlette.datastructures import Headers
 
 from img_classifier_api.app import app
+from img_classifier_api.routers.predictions import _run_prediction
 from img_classifier_api.upload_limit import (
     UploadLimitError,
     max_upload_bytes,
@@ -97,4 +100,38 @@ async def test_comparison_reads_only_one_extra_byte() -> None:
     with pytest.raises(HTTPException) as rejected:
         await read_comparison_image(UploadFile(stream), limit)
     assert rejected.value.status_code == 413
+    assert stream.tell() == limit + 1
+
+
+@pytest.mark.parametrize(
+    "content_type",
+    [pytest.param(None, id="absent"), pytest.param("text/plain", id="non-image")],
+)
+@pytest.mark.asyncio
+async def test_reject_non_image_before_reading(content_type: str | None) -> None:
+    """Reject absent and non-image MIME types before inspecting the stream."""
+    stream = BytesIO(b"private")
+    headers = Headers({"content-type": content_type}) if content_type else Headers()
+    request = Request({"type": "http", "app": app})
+    with pytest.raises(HTTPException) as failure:
+        await _run_prediction(request, UploadFile(stream, headers=headers), "selected")
+    assert (failure.value.status_code, failure.value.detail) == (400, "File must be an image")
+    assert stream.tell() == 0
+
+
+@pytest.mark.asyncio
+async def test_single_prediction_preserves_read_bound_and_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pass only the bounded prefix to the selected model on the current application."""
+    limit = 100
+    monkeypatch.setenv(_VARIABLE, str(limit))
+    payload = bytes(range(limit * 2))
+    stream = BytesIO(payload)
+    upload = UploadFile(stream, headers=Headers({"content-type": "image/png"}))
+    request = Request({"type": "http", "app": app})
+    with patch("img_classifier_api.routers.predictions.predict_bytes") as predict:
+        result = await _run_prediction(request, upload, "selected")
+    predict.assert_awaited_once_with(app, payload[: limit + 1], "selected")
+    assert result is predict.return_value
     assert stream.tell() == limit + 1
