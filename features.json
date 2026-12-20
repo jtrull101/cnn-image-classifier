@@ -486,7 +486,7 @@
       "tests/unit/test_pinned_dependencies.py",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
-    "notes": "UI styles and Inter use a separate npm lockfile. Debian snapshot pinning and update automation remain."
+    "notes": "53 Debian archives pinned. Offline install and 215 focused tests passed. Full make check pending after Docker timeouts and a Makefile fix."
   },
   {
     "id": "pre-commit-hooks",
