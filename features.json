@@ -280,13 +280,15 @@
     "tests": [
       "make grpc",
       "make grpc-check",
+      "apps/api/tests/unit/test_dataset_confinement.py",
+      "tests/integration/test_keycloak_stack.py::test_training_concurrent_replays",
       "apps/api/tests/unit/test_grpc_trial.py",
       "apps/api/tests/unit/test_grpc_trial.py::test_download_stream_releases_subscription",
       "tests/unit/test_compose_sso.py::test_api_receives_the_configured_upload_limit",
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Bindings build from the packaged schema. All 19 RPCs, rollback, training replays, issuer recovery and configured upload limits passed locally. HTTP remains default. Both transports resolved a third-page dataset. Watch reconnect retained the original deadline. Mutation and rollout gates remain open."
+    "notes": "Bindings build from the packaged schema. All 19 RPCs, rollback, training replays, issuer recovery and configured upload limits passed locally. HTTP remains default. Both transports resolved a third-page dataset. Watch reconnect retained the original deadline. All project-name mutants killed. Java mutations and rollout gates remain open."
   },
   {
     "id": "hide-internal-errors",

@@ -211,7 +211,7 @@ and Docker socket failures.
 - [x] Share all HTTP defaults, validate filenames before queuing and enforce creator access.
 - [x] Verify typed submission, idempotency, invalid options and job lookup errors.
 - [x] Exercise the real terminal stream, issuer faults and concurrent replays.
-- [ ] Check package generation, full tests and mutation results.
+- [x] Check package generation, full tests and mutation results.
 
 Cancellation follows HTTP semantics. It publishes a final snapshot and removes
 the job from the registry. A training thread already executing may still run.
@@ -220,8 +220,8 @@ The generated service exposes 19 methods. A synthetic one-epoch training run
 completed over mTLS, replay returned the same ID, and a live subscriber received
 cancellation before EOF. The full local suite passed 2,253 tests with 96.92%
 coverage using `TF_GPU_ALLOCATOR=cuda_malloc_async make check`. All 116 job
-submission mutants were killed. A project-name regex mutation changes only the
-letter case of a hexadecimal escape. Resolve it before the final mutation gate.
+submission mutants were killed. The explicit project-name checks replaced the equivalent
+hexadecimal regex mutation. See the boundary checks below.
 HealthScanAI rollout remains open.
 
 ## Concurrent training and issuer recovery
@@ -272,8 +272,8 @@ and three routes limit generalization. See HealthScanAI's
 `plans/classifier-grpc/benchmark.md` for individual runs. These direct TLS
 measurements use a different setup from the earlier nginx baseline.
 
-Before adoption, resolve the classifier filename mutation, two Java model
-mutations, three HTTP dataset mutations and four Java relay mutations.
+Before adoption, resolve four Java model mutations across both transports,
+three HTTP dataset mutations, one HTTP cancellation mutation and three relay mutations.
 Agree on resource and performance
 limits, certificate provisioning and the archive fixture. Keep generated
 bindings at package build time and preserve every validation gate.
@@ -323,3 +323,24 @@ The guard also rejected each generated Python module, type stub and Java
 fixture staged separately in a temporary index. ShellCheck, Buf checks and
 both package targets passed. The full suite passed 2,267 tests at 96.82%
 coverage. Runtime stress, chaos and load are unchanged by this build-only step.
+
+## Rejected training names
+
+- [x] Pin the control-character boundary and forbidden separators in the shared request schema.
+- [x] Reject unsafe prefixes on both authenticated transports before racing a corrected submission with the same key.
+
+The existing concurrent replay check must still observe one job and one original
+receipt. The validation checks exercise bad names without changing the load budget.
+
+The replacement matched the previous validator for every Unicode code point
+and the empty string. All 12 validator mutants were killed. The complete
+dataset path, gRPC job and transport modules killed 53, 116 and 239 mutants
+respectively without timeouts. See the [worker results](../mutation-testing/plan.md)
+for timeouts elsewhere.
+
+The standalone Compose setup timed out building its image. With the standard
+prebuilt image, `make check` passed 2,275 tests at 96.79% coverage, including
+issuer faults, request load and concurrent replay. A name containing a control character
+returned INVALID_ARGUMENT and a colon returned HTTP 422. Neither response
+echoed the submitted name. The corrected request reused the key across both
+transports and produced one completed job.

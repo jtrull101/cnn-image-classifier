@@ -1,7 +1,6 @@
 """Where datasets live, and the guard that keeps client-supplied paths and names inside it."""
 
 import os
-import re
 from pathlib import Path
 
 
@@ -43,6 +42,7 @@ def deletion_target(root: Path, name: str) -> Path | None:
 
 def validate_project_name(name: str) -> str:
     """Require a filename prefix that cannot redirect a saved model to another directory."""
-    if not re.fullmatch(r"[^/\\:\x00-\x1f]+", name):
+    # Space is the first code point after the ASCII control characters.
+    if not name or any(char < " " or char in "/\\:" for char in name):
         raise ValueError("Invalid project name")
     return name

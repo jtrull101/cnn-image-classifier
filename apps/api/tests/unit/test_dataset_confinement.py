@@ -170,10 +170,34 @@ async def test_delete_direct_dataset(datasets_dir: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["../outside", "/tmp/other", "folder/model", r"folder\model", "bad\x00name", ""]
+    "name",
+    [
+        pytest.param("../outside", id="traversal-rejected"),
+        pytest.param("/tmp/other", id="absolute-rejected"),
+        pytest.param("folder/model", id="slash-rejected"),
+        pytest.param(r"folder\model", id="backslash-rejected"),
+        pytest.param("drive:model", id="colon-rejected"),
+        pytest.param("bad\x00name", id="nul-rejected"),
+        pytest.param("bad\x1fname", id="unit-separator-rejected"),
+        pytest.param("model\n", id="trailing-newline-rejected"),
+        pytest.param("", id="empty-rejected"),
+    ],
 )
 def test_training_project_cannot_redirect_saved_model(name: str) -> None:
     """The project forms a filename prefix and must not change the output directory."""
     with pytest.raises(ValidationError, match="Invalid project name") as rejected:
         TrainingJobRequest(dataset_path="mine", project_name=name)
     assert rejected.value.errors()[0]["msg"] == "Value error, Invalid project name"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param(" ", id="first-non-control-preserved"),
+        pytest.param("X-ray trial 1.2", id="spaces-and-dots-preserved"),
+        pytest.param("試験", id="unicode-preserved"),
+    ],
+)
+def test_training_project_preserves_filename_prefix(name: str) -> None:
+    """Preserve accepted project names exactly across request validation."""
+    assert TrainingJobRequest(dataset_path="mine", project_name=name).project_name == name

@@ -1264,6 +1264,25 @@ def test_training_concurrent_replays(
             )
 
         before = jobs().total
+        # A rejected request on either transport must leave the shared key available.
+        invalid = rpc.StartTrainingRequest()
+        invalid.CopyFrom(training_request)
+        invalid.project_name = "private\x1fname"
+        with pytest.raises(grpc.RpcError) as rejected:
+            stub.StartTraining(invalid, metadata=metadata, timeout=_TIMEOUT)
+        assert rejected.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+        assert rejected.value.details() == "Invalid training request"
+        response = client.post(
+            url,
+            headers=headers,
+            json={"dataset_path": training_request.dataset_path, "project_name": "drive:model"},
+        )
+        assert response.status_code == httpx.codes.UNPROCESSABLE_ENTITY
+        assert response.headers["content-type"].startswith("application/problem+json")
+        assert "Invalid project name" in response.text
+        assert "drive:model" not in response.text
+        assert jobs().total == before
+
         with ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
             attempts = tuple(pool.map(submit, range(_LOAD_CLIENTS)))
         receipts = tuple(item for item in attempts if item is not None)
