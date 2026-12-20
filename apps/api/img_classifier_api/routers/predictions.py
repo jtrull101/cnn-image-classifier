@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Query, Req
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from img_classifier_api.batch_notifications import failure_message, report_success
 from img_classifier_api.crud.predictions import create_prediction
 from img_classifier_api.database import get_db
 from img_classifier_api.schemas import PredictionResponse
@@ -263,17 +264,12 @@ async def batch_predict(
             results.append(BatchPredictionResult(filename=file.filename, prediction=result))
 
             if ws_manager:
-                await ws_manager.send_batch_progress(
-                    batch_id,
-                    idx + 1,
-                    total_files,
-                    f"Processed {file.filename}",
-                )
+                await report_success(ws_manager, batch_id, idx, total_files)
         except HTTPException as refusal:
-            logger.warning("Batch item %r refused: %s", file.filename, refusal)
+            logger.warning(failure_message(idx, refusal))
             errors.append(BatchPredictionError(filename=file.filename, error=refusal.detail))
         except Exception as e:
-            logger.warning("Batch item %r failed: %s", file.filename, e, exc_info=True)
+            logger.warning(failure_message(idx, e), exc_info=True)
             errors.append(BatchPredictionError(filename=file.filename, error=_PREDICTION_FAILED))
 
     if ws_manager:

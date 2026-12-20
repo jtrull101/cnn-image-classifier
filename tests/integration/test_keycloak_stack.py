@@ -6,6 +6,7 @@ and session renewal as soon as oauth2-proxy allows.
 
 import asyncio
 import io
+import json
 import os
 import re
 import shutil
@@ -427,6 +428,38 @@ def _channel(stack: _Stack, *, identity: bool = True) -> grpc.Channel:
 def _metadata(stack: _Stack) -> tuple[tuple[str, str], ...]:
     """Authenticate with the same service role as the HTTP reference client."""
     return (("authorization", f"Bearer {_service_token(stack)}"),)
+
+
+async def test_batch_observer_receives_counts_without_names(stack: _Stack) -> None:
+    """A signed-in viewer sees progress without another caller's upload names."""
+    with stack.client() as viewer:
+        _sign_in(stack, viewer, "viewer")
+        cookies = "; ".join(f"{name}={value}" for name, value in viewer.cookies.items())
+    headers = dict(_metadata(stack))
+    url = stack.reach("https://localhost/ws").replace("https://", "wss://")
+    image = io.BytesIO()
+    Image.new("RGB", (64, 64), "navy").save(image, "JPEG")
+    filename = "private-subject-123.jpg"
+    async with (
+        connect(
+            url, ssl=stack.tls, additional_headers={"Cookie": cookies}, open_timeout=_TIMEOUT
+        ) as socket,
+        httpx.AsyncClient(verify=stack.tls, timeout=_TIMEOUT) as uploader,
+        asyncio.timeout(_TIMEOUT),
+    ):
+        assert "connected" in str(await socket.recv())
+        response = await uploader.post(
+            stack.reach("https://localhost/api/v1/predict/batch"),
+            params={"save_to_history": "false"},
+            headers=headers,
+            files=[("files", (filename, image.getvalue(), "image/jpeg"))],
+        )
+        assert response.raise_for_status().json()["results"][0]["filename"] == filename
+        frames = [json.loads(await socket.recv()) for _ in range(3)]
+    assert [frame["completed"] for frame in frames] == [0, 1, 1]
+    assert len({frame["batch_id"] for frame in frames}) == 1
+    assert filename not in json.dumps(frames)
+    assert "current_image" not in frames[1]
 
 
 def test_grpc_parity(stack: _Stack) -> None:

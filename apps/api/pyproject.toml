@@ -80,6 +80,7 @@ pythonVersion = "3.12"
 [tool.mutmut]
 source_paths = ["img_classifier_api"]
 only_mutate = [
+    "img_classifier_api/batch_notifications.py",
     "img_classifier_api/grpc_trial.py",
     "img_classifier_api/auth.py",
     "img_classifier_api/compute_device.py",
@@ -97,6 +98,7 @@ only_mutate = [
     "img_classifier_api/upload_limit.py",
 ]
 pytest_add_cli_args_test_selection = [
+    "tests/unit/test_batch_privacy.py",
     "tests/unit/test_grpc_trial.py",
     "tests/unit/test_auth.py",
     "tests/unit/test_compute_device.py",
