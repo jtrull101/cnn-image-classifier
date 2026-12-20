@@ -171,8 +171,7 @@ class ModelManager:
             except (FileNotFoundError, json.JSONDecodeError, OSError):
                 logger.warning("Failed to load model metadata from %s", metadata_path)
 
-        self.models[model_name] = model
-        self.model_info[model_name] = ModelInfo(
+        info = ModelInfo(
             name=model_name,
             path=str(model_path),
             num_classes=num_classes,
@@ -180,6 +179,8 @@ class ModelManager:
             input_shape=input_shape,
             accuracy=accuracy,
         )
+        self.models[model_name] = model
+        self.model_info[model_name] = info
 
         if self.current_model_name is None:
             self.current_model_name = model_name

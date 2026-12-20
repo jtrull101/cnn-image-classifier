@@ -20,11 +20,13 @@ from opentelemetry.trace import SpanKind
 from opentelemetry.trace import StatusCode as SpanStatus
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
-from img_classifier_api.auth import load_oidc_settings, require_user
-from img_classifier_api.routers import training
+from img_classifier_api.auth import load_oidc_settings, require_creator, require_user
+from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from img_classifier_api.routers import models, training
 from img_classifier_api.routers.datasets import (
     DownloadStatusResponse,
     get_download_status,
+    list_datasets,
     stream_download_events,
 )
 from img_classifier_api.routers.predictions import predict_bytes
@@ -41,6 +43,7 @@ _DRAIN_SECONDS = 5
 _SERVICE = "classifier.v1.ClassifierService"
 _FAILURES = {
     400: (StatusCode.INVALID_ARGUMENT, "Invalid image"),
+    422: (StatusCode.INVALID_ARGUMENT, "Model name too long"),
     401: (StatusCode.UNAUTHENTICATED, "Invalid credentials"),
     403: (StatusCode.PERMISSION_DENIED, "Insufficient role"),
     404: (StatusCode.NOT_FOUND, "Resource not found"),
@@ -70,15 +73,34 @@ def bearer_token(metadata: Iterable[tuple[str, str | bytes]]) -> str | None:
     return match.group(1) if match else None
 
 
-async def _authenticate(context: aio.ServicerContext) -> None:
-    """Require bounded calls and apply the same Keycloak role policy as HTTP reads."""
+async def _authenticate(context: aio.ServicerContext, *, creator: bool) -> None:
+    """Require bounded calls and apply the corresponding HTTP role policy."""
     if context.time_remaining() is None:
         await context.abort(StatusCode.INVALID_ARGUMENT, "Deadline required")
     token = bearer_token(context.invocation_metadata() or ())
     if token is None:
         await context.abort(StatusCode.UNAUTHENTICATED, "Bearer token required")
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
-    await asyncio.to_thread(require_user, credentials)
+    await asyncio.to_thread(require_creator if creator else require_user, credentials)
+
+
+type ListRequest = (
+    messages.ListModelsRequest | messages.ListDatasetsRequest | messages.ListTrainingJobsRequest
+)
+
+
+def _page_limit(request: ListRequest, default: int) -> int:
+    """Distinguish omitted limits from an explicit zero before accessing the store."""
+    if not request.HasField("limit"):
+        return default
+    if not 1 <= request.limit <= MAX_PAGE_SIZE:
+        raise HTTPException(400)
+    return request.limit
+
+
+def _cursor(request: ListRequest) -> str | None:
+    """Pass explicitly empty cursors to the HTTP validator instead of restarting the list."""
+    return request.cursor if request.HasField("cursor") else None
 
 
 def _download_snapshot(event: DownloadStatusResponse) -> messages.WatchDownloadResponse:
@@ -135,7 +157,7 @@ def _training_snapshot(job: training.TrainingStatusResponse) -> messages.Trainin
 
 
 class ClassifierService(services.ClassifierServiceServicer):
-    """Serve the read-only trial methods without a second model or HTTP client."""
+    """Serve trial methods without a second model or HTTP client."""
 
     def __init__(self, app: FastAPI, health: Health, telemetry: Telemetry) -> None:
         """Use the same state and telemetry providers as the API."""
@@ -147,7 +169,9 @@ class ClassifierService(services.ClassifierServiceServicer):
         self.duration = meter.create_histogram("rpc.server.call.duration", unit="s")
 
     @asynccontextmanager
-    async def _call(self, method: str, context: aio.ServicerContext) -> AsyncIterator[None]:
+    async def _call(
+        self, method: str, context: aio.ServicerContext, *, creator: bool = False
+    ) -> AsyncIterator[None]:
         """Trace the whole RPC and return bounded errors without exposing request data."""
         carrier = {
             key: value
@@ -168,7 +192,7 @@ class ClassifierService(services.ClassifierServiceServicer):
         ) as span:
             code = StatusCode.OK
             try:
-                await _authenticate(context)
+                await _authenticate(context, creator=creator)
                 yield
             except aio.AbortError:
                 code = context.code() or StatusCode.UNKNOWN
@@ -178,6 +202,8 @@ class ClassifierService(services.ClassifierServiceServicer):
                 raise
             except HTTPException as error:
                 code, detail = _FAILURES.get(error.status_code, _INTERNAL)
+                if error.status_code == 400 and method.startswith("List"):
+                    detail = "Invalid page limit or cursor"
                 await context.abort(code, detail)
             except Exception as error:
                 code, detail = _INTERNAL
@@ -224,6 +250,112 @@ class ClassifierService(services.ClassifierServiceServicer):
                 confidence=result.confidence,
                 model_name=result.model_name,
                 probabilities=result.probabilities,
+            )
+
+    @override
+    async def DiscoverModels(
+        self, request: messages.DiscoverModelsRequest, context: aio.ServicerContext
+    ) -> messages.DiscoverModelsResponse:
+        """Scan model directories without blocking the RPC event loop."""
+        async with self._call("DiscoverModels", context):
+            found = await asyncio.to_thread(models.discover_model_files, self.app)
+            return messages.DiscoverModelsResponse(model_files=found.model_files, count=found.count)
+
+    @override
+    async def LoadModel(
+        self, request: messages.LoadModelRequest, context: aio.ServicerContext
+    ) -> messages.LoadModelResponse:
+        """Load an allowed model file with the optional caller-supplied alias."""
+        async with self._call("LoadModel", context, creator=True):
+            name = request.model_name if request.HasField("model_name") else None
+            if not request.model_path.strip() or (name is not None and not name.strip()):
+                await context.abort(StatusCode.INVALID_ARGUMENT, "Invalid model path or name")
+            body = models.LoadModelRequest(model_path=request.model_path, model_name=name)
+            result = await models.load_model_file(self.app, body)
+            return messages.LoadModelResponse(model_name=result.model_name, message=result.message)
+
+    @override
+    async def ActivateModel(
+        self, request: messages.ActivateModelRequest, context: aio.ServicerContext
+    ) -> messages.ActivateModelResponse:
+        """Make a loaded model active for both transports."""
+        async with self._call("ActivateModel", context, creator=True):
+            if not request.model_name.strip():
+                await context.abort(StatusCode.INVALID_ARGUMENT, "Model name required")
+            result = models.activate_loaded_model(self.app, request.model_name)
+            return messages.ActivateModelResponse(message=result.message)
+
+    @override
+    async def UnloadModel(
+        self, request: messages.UnloadModelRequest, context: aio.ServicerContext
+    ) -> messages.UnloadModelResponse:
+        """Remove a loaded model from memory while retaining its file."""
+        async with self._call("UnloadModel", context, creator=True):
+            if not request.model_name.strip():
+                await context.abort(StatusCode.INVALID_ARGUMENT, "Model name required")
+            result = models.unload_registered_model(self.app, request.model_name)
+            return messages.UnloadModelResponse(message=result.message)
+
+    @override
+    async def ListModels(
+        self, request: messages.ListModelsRequest, context: aio.ServicerContext
+    ) -> messages.ListModelsResponse:
+        """List loaded models with the active selection and HTTP-compatible continuation."""
+        async with self._call("ListModels", context):
+            page = models.model_page(
+                self.app, _page_limit(request, DEFAULT_PAGE_SIZE), _cursor(request)
+            )
+            return messages.ListModelsResponse(
+                models=[
+                    messages.ModelInfo(
+                        name=item.name,
+                        path=item.path,
+                        num_classes=item.num_classes,
+                        class_names=item.class_names,
+                        input_shape=item.input_shape,
+                        accuracy=item.accuracy,
+                    )
+                    for item in page.models
+                ],
+                current_model=page.current_model,
+                total=page.total,
+                next_cursor=page.next_cursor,
+            )
+
+    @override
+    async def ListDatasets(
+        self, request: messages.ListDatasetsRequest, context: aio.ServicerContext
+    ) -> messages.ListDatasetsResponse:
+        """Return dataset paths and item counts from the shared filesystem inventory."""
+        async with self._call("ListDatasets", context):
+            page = await list_datasets(
+                limit=_page_limit(request, DEFAULT_PAGE_SIZE), cursor=_cursor(request)
+            )
+            return messages.ListDatasetsResponse(
+                datasets=[
+                    messages.DatasetSummary(
+                        name=item.name, path=item.path, num_items=item.num_items
+                    )
+                    for item in page.datasets
+                ],
+                datasets_dir=page.datasets_dir,
+                total=page.total,
+                next_cursor=page.next_cursor,
+            )
+
+    @override
+    async def ListTrainingJobs(
+        self, request: messages.ListTrainingJobsRequest, context: aio.ServicerContext
+    ) -> messages.ListTrainingJobsResponse:
+        """List jobs newest first with the HTTP timestamp and job ID tie-breaker."""
+        async with self._call("ListTrainingJobs", context):
+            page = await training.list_training_jobs(
+                limit=_page_limit(request, training.DEFAULT_JOBS_PAGE), cursor=_cursor(request)
+            )
+            return messages.ListTrainingJobsResponse(
+                jobs=[_training_snapshot(job) for job in page.jobs],
+                total=page.total,
+                next_cursor=page.next_cursor,
             )
 
     @override

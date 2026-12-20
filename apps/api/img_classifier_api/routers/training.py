@@ -21,7 +21,12 @@ from img_classifier_api.dataset_paths import confine, datasets_dir
 from img_classifier_api.idempotency import IDEMPOTENCY_RESPONSES, idempotency
 from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.job_store import JobStore
-from img_classifier_api.pagination import InvalidCursorError, decode_page_cursor, encode_cursor
+from img_classifier_api.pagination import (
+    MAX_PAGE_SIZE,
+    InvalidCursorError,
+    decode_page_cursor,
+    encode_cursor,
+)
 from img_classifier_api.schemas import MessageResponse, error_response
 from img_classifier_api.timestamps import UtcDatetime
 
@@ -191,7 +196,7 @@ training_jobs: JobStore[TrainingStatusResponse] = JobStore()
 # Open event streams, woken whenever a job's status changes.
 training_events: JobEventHub[TrainingStatusResponse] = JobEventHub()
 
-_MAX_JOBS_PAGE = 1000
+DEFAULT_JOBS_PAGE = 50
 _BAD_CURSOR = "cursor is not valid"
 _CURSOR_PARTS = 2  # creation time and job id
 
@@ -215,9 +220,12 @@ def _position_after(cursor: str | None, skip: int) -> tuple[datetime, str] | Non
     if parts is None:
         return None
     try:
-        return datetime.fromisoformat(parts[0]), parts[1]
+        created = datetime.fromisoformat(parts[0])
     except ValueError:
         raise HTTPException(400, _BAD_CURSOR) from None
+    if created.tzinfo is None:
+        raise HTTPException(400, _BAD_CURSOR)
+    return created, parts[1]
 
 
 _TERMINAL_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED})
@@ -405,7 +413,9 @@ async def get_training_status(job_id: str) -> TrainingStatusResponse:
     responses={400: error_response("The cursor is not valid, or is combined with skip")},
 )
 async def list_training_jobs(
-    limit: Annotated[int, Query(ge=1, le=_MAX_JOBS_PAGE, description="Jobs per page")] = 50,
+    limit: Annotated[
+        int, Query(ge=1, le=MAX_PAGE_SIZE, description="Jobs per page")
+    ] = DEFAULT_JOBS_PAGE,
     skip: Annotated[int, Query(ge=0, description="Jobs to skip")] = 0,
     cursor: Annotated[
         str | None,

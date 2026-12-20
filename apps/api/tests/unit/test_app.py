@@ -810,3 +810,24 @@ class TestPredictionResponse:
         json_str = response.model_dump_json()
         assert "bird" in json_str
         assert "0.87" in json_str
+
+
+@pytest.mark.parametrize("existing", [False, True], ids=["new", "replacement"])
+def test_invalid_metadata_leaves_registry_intact(tmp_path: Path, existing: bool) -> None:
+    """Validation errors must not publish an unlisted model or replace a working one."""
+    from pydantic import ValidationError
+
+    manager = ModelManager()
+    path = tmp_path / "sample.keras"
+    path.touch()
+    with patch("tensorflow.keras.models.load_model") as load:
+        load.side_effect = [
+            Mock(input_shape=(None, 32, 32, 1), output_shape=(None, 2)) for _ in range(2)
+        ]
+        if existing:
+            manager.load_model(path)
+        before = (manager.models.copy(), manager.model_info.copy(), manager.current_model_name)
+        path.with_suffix(".json").write_text('{"class_names": 1}', encoding="utf-8")
+        with pytest.raises(ValidationError):
+            manager.load_model(path)
+        assert (manager.models, manager.model_info, manager.current_model_name) == before

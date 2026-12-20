@@ -17,16 +17,17 @@ from classifier.v1.classifier_pb2 import (
     PredictResponse,
     WatchDownloadRequest,
 )
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from grpc import StatusCode, aio
-from oidc_tokens import USER_ROLE, Signer
+from oidc_tokens import CREATOR_ROLE, USER_ROLE, Signer
 from opentelemetry.trace import SpanKind, get_current_span
 
 from img_classifier_api import grpc_trial
 from img_classifier_api.compute_device import DeviceKind
 from img_classifier_api.grpc_trial import ClassifierService, bearer_token, grpc_address
-from img_classifier_api.routers import training
+from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, encode_cursor
+from img_classifier_api.routers import datasets, training
 from img_classifier_api.routers.datasets import (
     DownloadJobStatus,
     DownloadStatusResponse,
@@ -469,3 +470,299 @@ async def test_training_snapshots(monkeypatch: pytest.MonkeyPatch, terminal: str
             assert training.training_events.subscriber_count(job_id) == 0
     finally:
         training.training_jobs.remove(job_id)
+
+
+@pytest.mark.parametrize("timestamp", ["invalid", "2026-01-01T00:00:00"], ids=["invalid", "naive"])
+def test_training_cursor_requires_timezone(timestamp: str) -> None:
+    """Reject a timestamp that cannot be compared to stored UTC job times."""
+    with pytest.raises(HTTPException) as caught:
+        training._position_after(encode_cursor(timestamp, "job"), 0)
+    assert caught.value.status_code == 400
+
+
+async def test_model_cursor_crosses_transports(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Use the same cursor for HTTP and RPC and retain zero-valued accuracy."""
+    from img_classifier_api.schemas import ModelInfo
+
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(USER_ROLE))
+    app = FastAPI()
+    app.state.model_manager = Mock(
+        current_model_name="b",
+        model_info={
+            name: ModelInfo(
+                name=name,
+                path=f"/m/{name}",
+                num_classes=2,
+                class_names=["normal", "other"],
+                input_shape=[32, 32, 1],
+                accuracy=score,
+            )
+            for name, score in (("b", None), ("a", 0.0))
+        },
+    )
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    first = await service.ListModels(rpc.ListModelsRequest(limit=1), context)
+    assert first == rpc.ListModelsResponse(
+        models=[
+            rpc.ModelInfo(
+                name="a",
+                path="/m/a",
+                num_classes=2,
+                class_names=["normal", "other"],
+                input_shape=[32, 32, 1],
+                accuracy=0.0,
+            )
+        ],
+        total=2,
+        current_model="b",
+        next_cursor=encode_cursor("a"),
+    )
+    last = await service.ListModels(rpc.ListModelsRequest(cursor=encode_cursor("a")), context)
+    assert [model.name for model in last.models] == ["b"]
+    assert not last.models[0].HasField("accuracy")
+    assert not last.HasField("next_cursor")
+
+
+@pytest.mark.parametrize("limit", [0, MAX_PAGE_SIZE + 1], ids=["zero", "above-maximum"])
+async def test_invalid_list_limit(monkeypatch: pytest.MonkeyPatch, limit: int) -> None:
+    """Reject unbounded reads before attempting to list the filesystem."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(USER_ROLE))
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    inventory = AsyncMock()
+    monkeypatch.setattr(grpc_trial, "list_datasets", inventory)
+    with pytest.raises(aio.AbortError):
+        await service.ListDatasets(rpc.ListDatasetsRequest(limit=limit), context)
+    inventory.assert_not_awaited()
+    context.abort.assert_awaited_once_with(
+        StatusCode.INVALID_ARGUMENT, "Invalid page limit or cursor"
+    )
+
+
+@pytest.mark.parametrize(
+    "cursor",
+    ["", "private-id", encode_cursor("2026-01-01", "job")],
+    ids=["empty", "malformed", "timezone-missing"],
+)
+async def test_invalid_training_page(monkeypatch: pytest.MonkeyPatch, cursor: str) -> None:
+    """An explicitly invalid cursor must never restart pagination or expose its value."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(USER_ROLE))
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    with pytest.raises(aio.AbortError):
+        await service.ListTrainingJobs(rpc.ListTrainingJobsRequest(cursor=cursor), context)
+    context.abort.assert_awaited_once_with(
+        StatusCode.INVALID_ARGUMENT, "Invalid page limit or cursor"
+    )
+
+
+@pytest.mark.parametrize("limit", [None, MAX_PAGE_SIZE], ids=["http-default", "maximum"])
+async def test_dataset_page_capacity(monkeypatch: pytest.MonkeyPatch, limit: int | None) -> None:
+    """Keep paths and full counts across a page boundary with a large inventory."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(USER_ROLE))
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    root = Path("/datasets")
+    count = MAX_PAGE_SIZE + 1
+    inventory = [
+        datasets.DatasetSummary(name=f"d{i:04}", path=f"/datasets/d{i:04}", num_items=i)
+        for i in reversed(range(count))
+    ]
+    monkeypatch.setattr(datasets, "_datasets_dir", Mock(return_value=root))
+    monkeypatch.setattr(datasets, "_list_datasets_sync", Mock(return_value=inventory))
+    page = await service.ListDatasets(rpc.ListDatasetsRequest(limit=limit), context)
+    size = DEFAULT_PAGE_SIZE if limit is None else limit
+    assert len(page.datasets) == size
+    assert page.total == count
+    assert page.datasets_dir == str(root)
+    assert page.next_cursor == encode_cursor(f"d{size - 1:04}")
+    last = await service.ListDatasets(
+        rpc.ListDatasetsRequest(limit=MAX_PAGE_SIZE, cursor=page.next_cursor), context
+    )
+    assert last.datasets[0] == rpc.DatasetSummary(
+        name=f"d{size:04}", path=f"/datasets/d{size:04}", num_items=size
+    )
+    assert last.total == count
+    assert len(last.datasets) == count - size
+    assert not last.HasField("next_cursor")
+
+
+async def test_equal_time_training_jobs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Use job ID to break timestamp ties, even when a prior job disappears."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(USER_ROLE))
+    service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
+    stamp = datetime(2026, 1, 1, tzinfo=UTC)
+    ids = tuple(f"job-{index:03}" for index in range(training.DEFAULT_JOBS_PAGE + 1))
+    store = training.JobStore[training.TrainingStatusResponse]()
+    monkeypatch.setattr(training, "training_jobs", store)
+    for job_id in ids:
+        store.add(
+            job_id,
+            training.TrainingStatusResponse(
+                job_id=job_id,
+                status=training.JobStatus.QUEUED,
+                progress=0,
+                current_epoch=None,
+                total_epochs=None,
+                current_metrics=None,
+                final_results=None,
+                error=None,
+                created_at=stamp,
+                started_at=None,
+                completed_at=None,
+            ),
+        )
+    page = await service.ListTrainingJobs(rpc.ListTrainingJobsRequest(), context)
+    assert [job.job_id for job in page.jobs] == list(reversed(ids[1:]))
+    assert page.total == len(ids)
+    assert page.next_cursor == encode_cursor(stamp.isoformat(), ids[1])
+    store.remove(ids[1])
+    after = await service.ListTrainingJobs(
+        rpc.ListTrainingJobsRequest(cursor=page.next_cursor), context
+    )
+    assert [job.job_id for job in after.jobs] == [ids[0]]
+    assert after.total == len(ids) - 1
+    assert not after.HasField("next_cursor")
+
+
+@pytest.mark.parametrize("operation", ["load", "activate", "unload"])
+async def test_model_writes_refuse_viewers(monkeypatch: pytest.MonkeyPatch, operation: str) -> None:
+    """Reject viewer tokens before checking model paths or reading the registry."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    manager = app.state.model_manager = Mock()
+    context = _context(signer.token(USER_ROLE))
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    with pytest.raises(aio.AbortError):
+        if operation == "load":
+            await service.LoadModel(rpc.LoadModelRequest(model_path="private.keras"), context)
+        elif operation == "activate":
+            await service.ActivateModel(rpc.ActivateModelRequest(model_name="private"), context)
+        else:
+            await service.UnloadModel(rpc.UnloadModelRequest(model_name="private"), context)
+    context.abort.assert_awaited_once_with(StatusCode.PERMISSION_DENIED, "Insufficient role")
+    assert not manager.mock_calls
+
+
+@pytest.mark.parametrize(
+    "name", [None, "chosen", "a" * 255], ids=["filename", "custom", "max-bytes"]
+)
+async def test_model_registry_operations(monkeypatch: pytest.MonkeyPatch, name: str | None) -> None:
+    """Use the same manager and preserve the caller's optional model alias."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(CREATOR_ROLE))
+    app = FastAPI()
+    manager = app.state.model_manager = Mock()
+    path = Path("/models/example.keras")
+    manager.discover_models.return_value = [path]
+    manager.load_model.return_value = loaded = name or path.stem
+    monkeypatch.setattr(
+        grpc_trial.models, "_get_allowed_model_dirs", Mock(return_value=[path.parent])
+    )
+    monkeypatch.setattr(Path, "resolve", lambda self: self)
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    files = await service.DiscoverModels(
+        rpc.DiscoverModelsRequest(), _context(signer.token(USER_ROLE))
+    )
+    assert files == rpc.DiscoverModelsResponse(model_files=[str(path)], count=1)
+    result = await service.LoadModel(
+        rpc.LoadModelRequest(model_path=str(path), model_name=name), context
+    )
+    assert result == rpc.LoadModelResponse(model_name=loaded, message="Model loaded successfully")
+    active = await service.ActivateModel(rpc.ActivateModelRequest(model_name=loaded), context)
+    assert active.message == f"Model '{loaded}' is now active"
+    removed = await service.UnloadModel(rpc.UnloadModelRequest(model_name=loaded), context)
+    assert removed.message == f"Model '{loaded}' unloaded successfully"
+    assert manager.mock_calls == [
+        call.discover_models(),
+        call.load_model(path, name),
+        call.set_current_model(loaded),
+        call.unload_model(loaded),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("operation", "name"),
+    [("load", ""), ("path", " "), ("activate", " "), ("unload", "")],
+)
+async def test_model_writes_reject_blank_values(
+    monkeypatch: pytest.MonkeyPatch, operation: str, name: str
+) -> None:
+    """Proto defaults and whitespace must never select a directory or an unnamed model."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(CREATOR_ROLE))
+    context.code.return_value = StatusCode.INVALID_ARGUMENT
+    app = FastAPI()
+    manager = app.state.model_manager = Mock()
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    with pytest.raises(aio.AbortError):
+        if operation == "load":
+            await service.LoadModel(
+                rpc.LoadModelRequest(model_path="/models/model.keras", model_name=name), context
+            )
+        elif operation == "path":
+            await service.LoadModel(rpc.LoadModelRequest(model_path=name), context)
+        elif operation == "activate":
+            await service.ActivateModel(rpc.ActivateModelRequest(model_name=name), context)
+        else:
+            await service.UnloadModel(rpc.UnloadModelRequest(model_name=name), context)
+    detail = (
+        "Invalid model path or name" if operation in {"load", "path"} else "Model name required"
+    )
+    context.abort.assert_awaited_once_with(StatusCode.INVALID_ARGUMENT, detail)
+    assert not manager.mock_calls
+
+
+@pytest.mark.parametrize("operation", ["activate", "unload"])
+async def test_missing_models_hide_registry_details(
+    monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    """Return a stable status without echoing the submitted name or lookup details."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(CREATOR_ROLE))
+    app = FastAPI()
+    manager = app.state.model_manager = Mock()
+    manager.set_current_model.side_effect = ValueError("private-name")
+    manager.unload_model.side_effect = ValueError("private-name")
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    with pytest.raises(aio.AbortError):
+        if operation == "activate":
+            await service.ActivateModel(
+                rpc.ActivateModelRequest(model_name="private-name"), context
+            )
+        else:
+            await service.UnloadModel(rpc.UnloadModelRequest(model_name="private-name"), context)
+    context.abort.assert_awaited_once_with(StatusCode.NOT_FOUND, "Resource not found")
+
+
+@pytest.mark.parametrize("alias", ["a" * 256, "猫" * 86], ids=["ascii-256", "unicode-258-bytes"])
+async def test_model_alias_must_fit_cursor(monkeypatch: pytest.MonkeyPatch, alias: str) -> None:
+    """Refuse an unpageable alias before the expensive model load."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    manager = app.state.model_manager = Mock()
+    manager.load_model.return_value = alias
+    monkeypatch.setattr(
+        grpc_trial.models, "_get_allowed_model_dirs", Mock(return_value=[Path("/models")])
+    )
+    monkeypatch.setattr(Path, "resolve", lambda self: self)
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    context = _context(signer.token(CREATOR_ROLE))
+    with pytest.raises(aio.AbortError):
+        await service.LoadModel(
+            rpc.LoadModelRequest(model_path="/models/model.keras", model_name=alias), context
+        )
+    context.abort.assert_awaited_once_with(StatusCode.INVALID_ARGUMENT, "Model name too long")
+    manager.load_model.assert_not_called()

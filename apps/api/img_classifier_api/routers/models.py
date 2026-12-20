@@ -5,11 +5,12 @@ import logging
 import os
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from img_classifier_api.pagination import (
     DEFAULT_PAGE_SIZE,
+    MAX_NAME_BYTES,
     InvalidCursorError,
     PageCursor,
     PageLimit,
@@ -74,7 +75,14 @@ async def list_models(
     Raises:
         HTTPException: 400 if the cursor is invalid or is combined with skip
     """
-    model_manager = request.app.state.model_manager
+    return model_page(request.app, limit, cursor, skip)
+
+
+def model_page(
+    app: FastAPI, limit: int, cursor: str | None, skip: int = 0
+) -> AvailableModelsResponse:
+    """Read a name-ordered page from the model manager shared by both transports."""
+    model_manager = app.state.model_manager
     models = list(model_manager.model_info.values())
     try:
         page, next_cursor = page_by_name(models, lambda model: model.name, limit, cursor, skip)
@@ -98,7 +106,12 @@ async def discover_models(request: Request) -> DiscoveredModelsResponse:
     Returns:
         DiscoveredModelsResponse: List of discovered model file paths
     """
-    model_manager = request.app.state.model_manager
+    return discover_model_files(request.app)
+
+
+def discover_model_files(app: FastAPI) -> DiscoveredModelsResponse:
+    """Scan the configured directories for both transports."""
+    model_manager = app.state.model_manager
     discovered = model_manager.discover_models()
     return DiscoveredModelsResponse(
         model_files=[str(path) for path in discovered],
@@ -134,7 +147,12 @@ async def load_model_endpoint(
     Raises:
         HTTPException: 403 if path not allowed, 404 if file not found, 500 on load error
     """
-    model_manager = request.app.state.model_manager
+    return await load_model_file(request.app, request_body)
+
+
+async def load_model_file(app: FastAPI, request_body: LoadModelRequest) -> LoadModelResponse:
+    """Confine the resolved path before loading a model into the shared registry."""
+    model_manager = app.state.model_manager
     try:
         safe_path = Path(request_body.model_path).resolve()
         allowed_dirs = _get_allowed_model_dirs()
@@ -145,6 +163,8 @@ async def load_model_endpoint(
                 [str(d) for d in allowed_dirs],
             )
             raise HTTPException(403, "Model path is not within an allowed directory")
+        if request_body.model_name and len(request_body.model_name.encode()) > MAX_NAME_BYTES:
+            raise HTTPException(422, "Model name too long")
         loaded_name = await asyncio.to_thread(
             model_manager.load_model, safe_path, request_body.model_name
         )
@@ -197,7 +217,12 @@ async def activate_model(model_name: str, request: Request) -> MessageResponse:
     Raises:
         HTTPException: 404 if model not found
     """
-    model_manager = request.app.state.model_manager
+    return activate_loaded_model(request.app, model_name)
+
+
+def activate_loaded_model(app: FastAPI, model_name: str) -> MessageResponse:
+    """Select a loaded model for subsequent predictions."""
+    model_manager = app.state.model_manager
     try:
         model_manager.set_current_model(model_name)
         return MessageResponse(message=f"Model '{model_name}' is now active")
@@ -226,7 +251,12 @@ async def unload_model(model_name: str, request: Request) -> MessageResponse:
     Raises:
         HTTPException: 404 if model not found
     """
-    model_manager = request.app.state.model_manager
+    return unload_registered_model(request.app, model_name)
+
+
+def unload_registered_model(app: FastAPI, model_name: str) -> MessageResponse:
+    """Remove a registry entry without deleting the underlying file."""
+    model_manager = app.state.model_manager
     try:
         model_manager.unload_model(model_name)
         return MessageResponse(message=f"Model '{model_name}' unloaded successfully")

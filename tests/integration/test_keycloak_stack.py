@@ -26,6 +26,7 @@ import httpx
 import pytest
 from classifier.v1 import classifier_pb2 as rpc
 from classifier.v1.classifier_pb2_grpc import ClassifierServiceStub
+from google.protobuf.json_format import ParseDict
 from PIL import Image
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
@@ -345,9 +346,19 @@ def test_tokens_still_work_while_keycloak_is_unreachable(stack: _Stack) -> None:
         stack.compose("pause", "keycloak")
         try:
             during = client.get(url, headers=headers)
+            found = stub.DiscoverModels(
+                rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
+            )
+            models = stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
             snapshot = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
         finally:
             stack.compose("unpause", "keycloak")
+        assert found == stub.DiscoverModels(
+            rpc.DiscoverModelsRequest(), metadata=_metadata(stack), timeout=_TIMEOUT
+        )
+        assert models == stub.ListModels(
+            rpc.ListModelsRequest(), metadata=_metadata(stack), timeout=_TIMEOUT
+        )
         renewed = stub.GetHealth(
             rpc.GetHealthRequest(), metadata=_metadata(stack), timeout=_TIMEOUT
         )
@@ -502,21 +513,53 @@ def test_grpc_image_errors(stack: _Stack, image: bytes, code: grpc.StatusCode) -
     assert caught.value.code() == code
 
 
-def test_grpc_concurrent_health(stack: _Stack) -> None:
+@pytest.mark.parametrize("operation", ["health", "models", "datasets", "jobs", "discover"])
+def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
     """Authenticated calls on a shared channel must meet the stack's load budget."""
     metadata = _metadata(stack)
     with _channel(stack) as channel, ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
+        # A lazy channel makes all initial callers wait on one TLS handshake.
+        grpc.channel_ready_future(channel).result(timeout=_P95_BUDGET_SECONDS)
         stub = ClassifierServiceStub(channel)
 
         def measure(_: int) -> float:
             """Require a successful RPC and measure its round trip."""
             start = time.monotonic()
-            response = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
-            assert response.status
+            if operation == "health":
+                response = stub.GetHealth(
+                    rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT
+                )
+                assert response.status
+            elif operation == "discover":
+                files = stub.DiscoverModels(
+                    rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
+                )
+                assert files.count == len(files.model_files) > 0
+            elif operation == "models":
+                models = stub.ListModels(
+                    rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT
+                )
+                assert models.current_model in {model.name for model in models.models}
+            elif operation == "datasets":
+                datasets = stub.ListDatasets(
+                    rpc.ListDatasetsRequest(), metadata=metadata, timeout=_TIMEOUT
+                )
+                assert datasets.datasets_dir
+            else:
+                jobs = stub.ListTrainingJobs(
+                    rpc.ListTrainingJobsRequest(), metadata=metadata, timeout=_TIMEOUT
+                )
+                assert jobs.total >= len(jobs.jobs)
             return time.monotonic() - start
 
-        seconds = sorted(pool.map(measure, range(_LOAD_REQUESTS)))
-    assert seconds[int(len(seconds) * 0.95)] < _P95_BUDGET_SECONDS
+        measured = tuple(pool.map(measure, range(_LOAD_REQUESTS)))
+        seconds = sorted(measured)
+    p95 = seconds[int(len(seconds) * 0.95)]
+    assert p95 < _P95_BUDGET_SECONDS, (
+        f"{operation} p95={p95:.3f}s, max={seconds[-1]:.3f}s, "
+        f"over-budget request indices="
+        f"{tuple(i for i, elapsed in enumerate(measured) if elapsed >= _P95_BUDGET_SECONDS)}"
+    )
 
 
 @pytest.mark.parametrize("operation", ["GetTrainingStatus", "GetDownloadStatus", "WatchTraining"])
@@ -630,6 +673,10 @@ async def test_job_snapshots_over_mtls(
                 rpc.GetTrainingStatusRequest(job_id=job_id), metadata=metadata, timeout=_TIMEOUT
             )
             assert cached.snapshot == queued
+            page = await stub.ListTrainingJobs(
+                rpc.ListTrainingJobsRequest(), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert queued in page.jobs
         finally:
             stack.compose("unpause", "keycloak")
         metadata = _metadata(stack)
@@ -681,3 +728,95 @@ async def test_job_snapshots_over_mtls(
         assert updates[-1].status == "cancelled"
         assert (await download_stream.read()).status == "completed"
         assert await download_stream.read() is grpc.aio.EOF
+
+
+@pytest.mark.parametrize("path", ["models", "datasets", "training/jobs"])
+def test_grpc_list_parity(stack: _Stack, path: str) -> None:
+    """Compare every HTTP list field, including optional metadata, with a real mTLS call."""
+    metadata = _metadata(stack)
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        url = stack.reach(f"https://localhost/api/v1/{path}")
+        expected = (
+            client.get(url, params={"limit": 1}, headers=dict(metadata)).raise_for_status().json()
+        )
+        if path == "models":
+            actual = stub.ListModels(
+                rpc.ListModelsRequest(limit=1), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert actual == ParseDict(expected, rpc.ListModelsResponse())
+        elif path == "datasets":
+            actual = stub.ListDatasets(
+                rpc.ListDatasetsRequest(limit=1), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert actual == ParseDict(expected, rpc.ListDatasetsResponse())
+        else:
+            actual = stub.ListTrainingJobs(
+                rpc.ListTrainingJobsRequest(limit=1), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert actual == ParseDict(expected, rpc.ListTrainingJobsResponse())
+
+
+def test_model_lifecycle_across_transports(stack: _Stack) -> None:
+    """Discover a real model and check an isolated alias through both listeners."""
+    metadata = _metadata(stack)
+    alias = f"trial-{uuid.uuid4().hex}"
+    url = stack.reach("https://localhost/api/v1/models")
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+
+        def inventory() -> rpc.ListModelsResponse:
+            """Read the authoritative HTTP registry without exposing bearer credentials."""
+            response = client.get(url, headers=dict(metadata)).raise_for_status()
+            return ParseDict(response.json(), rpc.ListModelsResponse())
+
+        original = inventory()
+        assert original.HasField("current_model")
+        files = stub.DiscoverModels(
+            rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
+        )
+        reference = client.get(f"{url}/discover", headers=dict(metadata)).raise_for_status()
+        assert files == ParseDict(reference.json(), rpc.DiscoverModelsResponse())
+        assert files.count > 0
+        loaded = stub.LoadModel(
+            rpc.LoadModelRequest(model_path=files.model_files[0], model_name=alias),
+            metadata=metadata,
+            timeout=_TIMEOUT,
+        )
+        try:
+            assert loaded.model_name == alias
+            assert inventory().total == original.total + 1
+            stub.ActivateModel(
+                rpc.ActivateModelRequest(model_name=alias), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert inventory().current_model == alias
+        finally:
+            stub.UnloadModel(
+                rpc.UnloadModelRequest(model_name=alias), metadata=metadata, timeout=_TIMEOUT
+            )
+        assert inventory() == original
+        assert (
+            stub.DiscoverModels(rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
+            == files
+        )
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        pytest.param("/tmp/private.keras", grpc.StatusCode.PERMISSION_DENIED, id="outside"),
+        pytest.param(
+            "/app/apps/api/img_classifier_api/static/private.keras",
+            grpc.StatusCode.NOT_FOUND,
+            id="missing",
+        ),
+    ],
+)
+def test_model_load_confines_paths(stack: _Stack, path: str, expected: grpc.StatusCode) -> None:
+    """A real creator must still obey the configured model directories."""
+    with _channel(stack) as channel, pytest.raises(grpc.RpcError) as caught:
+        ClassifierServiceStub(channel).LoadModel(
+            rpc.LoadModelRequest(model_path=path), metadata=_metadata(stack), timeout=_TIMEOUT
+        )
+    assert caught.value.code() == expected
+    assert path not in caught.value.details()

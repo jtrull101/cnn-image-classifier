@@ -129,4 +129,27 @@ upload limit, event queue and OpenTelemetry providers.
 - [x] Add GetDownloadStatus, GetTrainingStatus and WatchTraining using shared snapshots.
 - [x] Check missing jobs, absent metrics, terminal states, cancellation and bounded queues.
 - [x] Verify generated clients, authenticated container calls, outage recovery and load.
-- [ ] Run the full suite and mutation gate before review.
+- [x] Run the full suite and mutation gate before review.
+
+## Paginated reads
+
+- [x] Share HTTP ordering, limits and opaque cursors for models, datasets and jobs.
+- [x] Preserve optional values, full totals and dataset paths on every page.
+- [x] Check authenticated parity, bad cursors, bounded capacity, load and issuer outage.
+- [x] Verify both generated clients, mutation coverage and the full suite.
+
+## Model management
+
+- [x] Share discovery, confined loading, activation and unloading with HTTP.
+- [x] Require creator credentials for all three writes before model access.
+- [x] Validate metadata before replacing a registry entry.
+- [x] Preserve legacy cursors and use compact UTF-8 hex when JSON exceeds 512 characters.
+      Both transports reject custom aliases over 255 UTF-8 bytes before loading so every
+      accepted alias fits a compact cursor (HTTP 422 or gRPC INVALID_ARGUMENT).
+- [x] Verify mTLS state changes across transports, denial and cleanup.
+- [x] Run contract, unit, integration, stress, chaos, load and mutation checks.
+- [x] Sign invalid-claim test tokens at execution so expiry cannot mask issuer failures.
+- [x] Isolate first-wave latency observed on health and dataset reads in CI.
+      All 36 stack cases passed locally with a 22.5 ms maximum for health.
+      Run 50540203001 showed only requests 0–19 stalled. Require channel readiness
+      within two seconds before 400 calls on 20 clients with the same strict p95 limit.
