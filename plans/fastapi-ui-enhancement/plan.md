@@ -229,3 +229,22 @@ Ten Node cases passed, including malformed continuations and 50 synthetic
 100-page reads within one second each, with exactly 5,000 requests.
 This measures client processing only. Stryker reported 101 kills, one
 timeout and zero survivors. The full check passed 2,198 tests at 96.73%.
+
+## Shared model inventory
+
+- [x] Reproduce missing second-page active models in prediction, model management and dashboard.
+- [x] Share comparison pagination, preserving the first active model and atomic
+  failure behavior. Keep the active-name-only header on a single request.
+- [x] Run Node cursor, negative, load and mutation tests and the full browser
+  suite including injected continuation outage and the 101-model boundary.
+
+At 858da844 the dashboard and management cards omitted the active model
+and the prediction selector was blank. All three page-two cases passed
+after sharing the loader. All 80 Chromium cases and three focused axe scans
+passed after fixing contrast on the active model card. The 11 Node tests
+include a 5,000-page synthetic load and malformed cursors. Stryker detected
+103 mutants (102 kills and one timeout). All 1,012 API unit tests passed
+with the repository pytest configuration.
+
+- [ ] Finish make check on an isolated runner. Local Docker socket timeouts
+  and a Ryuk conflict stopped the run at 51 passes, 3 failures and 6 errors.

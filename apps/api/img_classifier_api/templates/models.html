@@ -129,7 +129,7 @@
                                             </div>
                                             <div class="col-span-2 mt-1">
                                                 <span class="font-medium">Labels:</span>
-                                                <span class="text-xs text-base-content/50" x-text="model.class_names.join(', ')"></span>
+                                                <span class="text-xs text-base-content" x-text="model.class_names.join(', ')"></span>
                                             </div>
                                         </div>
                                     </div>
@@ -147,7 +147,7 @@
                                             </span>
                                         </button>
                                         <button
-                                            class="btn btn-error btn-outline btn-sm"
+                                            class="btn btn-outline border-error btn-sm"
                                             :disabled="unloading === model.name"
                                             @click="confirmUnload(model.name)"
                                         >
@@ -161,7 +161,7 @@
 
                                 <!-- Path -->
                                 <div class="mt-2 pt-2 border-t border-base-200">
-                                    <p class="text-xs text-base-content/40 truncate" x-text="model.path || '(path unknown)'"></p>
+                                    <p class="text-xs text-base-content truncate" x-text="model.path || '(path unknown)'"></p>
                                 </div>
                             </div>
                         </template>
@@ -327,8 +327,8 @@ function modelManagerPage() {
         async fetchModels() {
             this.loading = true;
             try {
-                const data = await window.utils.api.get("/api/v1/models");
-                this.models = data.models || [];
+                const data = await window.utils.api.modelInventory();
+                this.models = data.models;
                 this.currentModel = data.current_model;
                 Alpine.store("app").setActiveModel(data.current_model);
             } catch (e) {

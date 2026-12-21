@@ -1,5 +1,6 @@
 /** Verify upload previews and the prediction chart directly from the templates. */
 import { resolveObjectURL } from "node:buffer";
+import inventory from "./build/inventory.mjs";
 import comparison from "./build/comparison.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -235,7 +236,7 @@ for (const [scenario, terminal] of [
     const state = { ...comparison, availableModels: [], selectedModels: [] };
     const urls = [];
     const cursors = ["a+/=", "second", terminal];
-    globalThis.window = { utils: { api: {
+    globalThis.window = { utils: { api: { ...inventory,
       /** Return one model per page, with a bounded request count even under mutation. */
       async get(url) {
         urls.push(url);
@@ -259,7 +260,7 @@ test("sustained comparison paging makes one request per page", async () => {
   const reads = 50;
   const budgetMs = 1000;
   let requests = 0;
-  globalThis.window = { utils: { api: {
+  globalThis.window = { utils: { api: { ...inventory,
     /** Serve deterministic cursor chains without network latency. */
     async get(url) {
       requests++;
@@ -283,4 +284,16 @@ test("sustained comparison paging makes one request per page", async () => {
   }
   assert.equal(requests, pages * reads);
   assert.ok(Math.max(...durations) < budgetMs);
+});
+
+test("inventory keeps the first active name when a later page differs", async () => {
+  const pages = [
+    { current_model: "last", models: [{ name: "first" }], next_cursor: "next" },
+    { current_model: "first", models: [{ name: "last" }] },
+  ];
+  const api = { ...inventory, get: async () => pages.shift() };
+  assert.deepEqual(await api.modelInventory(), {
+    current_model: "last",
+    models: [{ name: "first" }, { name: "last" }],
+  });
 });

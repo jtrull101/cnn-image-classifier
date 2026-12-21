@@ -341,19 +341,8 @@ function comparePage() {
         /** Publish the whole inventory together so All never selects an incomplete page. */
         async loadModels() {
             this.inventoryState = "loading";
-            const models = [];
-            const seen = new Set();
-            const endpoint = "/api/v1/models";
-            let url = endpoint;
             try {
-                for (;;) {
-                    const { models: page, next_cursor: cursor } = await window.utils.api.get(url);
-                    models.push(...page);
-                    if (cursor == null) break;
-                    if (!cursor.trim() || seen.has(cursor)) throw new Error();
-                    seen.add(cursor);
-                    url = endpoint + "?cursor=" + encodeURIComponent(cursor);
-                }
+                const { models } = await window.utils.api.modelInventory();
                 this.availableModels = models;
                 this.selectedModels = models.map(model => model.name);
                 this.inventoryState = "ready";

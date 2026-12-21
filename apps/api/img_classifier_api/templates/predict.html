@@ -355,8 +355,8 @@ function predictPage() {
 
         async loadModels() {
             try {
-                const data = await window.utils.api.get("/api/v1/models");
-                this.models = data.models || [];
+                const data = await window.utils.api.modelInventory();
+                this.models = data.models;
                 // Auto-select the active model
                 if (!this.selectedModel && data.current_model) {
                     this.selectedModel = data.current_model;

@@ -149,6 +149,23 @@ const storage = {
 
 // API helpers
 const api = {
+    /** Return the first active name and publish models only after the last page. */
+    async modelInventory() {
+        const endpoint = "/api/v1/models";
+        const first = await this.get(endpoint);
+        const models = [...first.models];
+        const seen = new Set();
+        let cursor = first.next_cursor;
+        while (cursor != null) {
+            if (!cursor.trim() || seen.has(cursor)) throw new Error();
+            seen.add(cursor);
+            const page = await this.get(endpoint + "?cursor=" + encodeURIComponent(cursor));
+            models.push(...page.models);
+            cursor = page.next_cursor;
+        }
+        return { models, current_model: first.current_model };
+    },
+
     async get(url) {
         try {
             const response = await fetch(url);

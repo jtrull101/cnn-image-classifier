@@ -1,5 +1,5 @@
 {
-  "mutate": ["build/chart.mjs", "build/comparison.mjs"],
+  "mutate": ["build/chart.mjs", "build/comparison.mjs", "build/inventory.mjs"],
   "testRunner": "command",
   "commandRunner": { "command": "node --test chart.test.mjs" },
   "coverageAnalysis": "off",
