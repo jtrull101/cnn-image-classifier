@@ -1,6 +1,7 @@
 /** Verify upload previews and the prediction chart directly from the templates. */
 import { resolveObjectURL } from "node:buffer";
 import downloads from "./build/downloads.mjs";
+import training from "./build/training.mjs";
 import inventory from "./build/inventory.mjs";
 import comparison from "./build/comparison.mjs";
 import assert from "node:assert/strict";
@@ -413,3 +414,95 @@ test("concurrent downloads release subscriptions after sustained progress", () =
   assert.equal(first.closed, 1);
   assert.equal(second.closed, 1);
 });
+
+/** Exercise the training page against the same isolated stream recorder as downloads. */
+function trainingState() {
+  const { opened, allJobs } = downloadState();
+  return Object.assign(Object.create(training), {
+    opened, jobs: allJobs, currentJob: null, stream: null, interruptedJob: null, submitting: false,
+  });
+}
+
+for (const terminal of ["completed", "failed", "cancelled"]) {
+  test(`training resumes the selected job through ${terminal}`, () => {
+    const state = trainingState();
+    assert.equal(state.isTraining, false);
+    state.submitting = true;
+    assert.equal(state.isTraining, true);
+    state.submitting = false;
+    state.selectJob("a/b");
+    const [first] = state.opened;
+    assert.equal(first.url, "/api/v1/training/jobs/a%2Fb/events");
+    assert.equal(state.isTraining, true);
+    first.send("queued");
+    assert.equal(state.currentJob.status, "queued");
+    first.send("running");
+    assert.equal(state.currentJob.status, "running");
+    assert.equal(state.jobs[0].status, "running");
+    assert.deepEqual(state.jobs[1], { job_id: "other" });
+    first.onerror();
+    assert.equal(first.closed, 1);
+    assert.equal(state.stream, null);
+    assert.equal(state.interruptedJob, "a/b");
+    assert.equal(state.isTraining, true);
+    state.selectJob(state.interruptedJob);
+    assert.equal(state.currentJob.status, "running");
+    assert.equal(state.interruptedJob, null);
+    first.send("failed");
+    first.onerror();
+    assert.equal(first.closed, 1);
+    assert.equal(state.currentJob.status, "running");
+    assert.equal(state.stream, state.opened[1]);
+    state.stream.send(terminal);
+    assert.equal(state.opened[1].closed, 1);
+    assert.equal(state.jobs[0].status, terminal);
+    assert.equal(state.currentJob.status, terminal);
+    assert.equal(state.stream, null);
+    assert.equal(state.isTraining, false);
+    state.destroy();
+  });
+}
+
+for (const data of ["{", "null", '{"job_id":"other","status":"failed"}', '{"job_id":"a/b","status":"unknown"}']) {
+  test(`retain the previous training snapshot after ${data}`, () => {
+    const state = trainingState();
+    state.selectJob("a/b");
+    state.stream.send("running");
+    state.stream.onmessage({ data });
+    assert.equal(state.interruptedJob, "a/b");
+    assert.equal(state.stream, null);
+    assert.equal(state.currentJob.status, "running");
+    assert.equal(state.opened[0].closed, 1);
+  });
+}
+
+test("training releases each replaced subscription under sustained updates", () => {
+  const state = trainingState();
+  const updates = 5000;
+  const budgetMs = 1000;
+  const start = performance.now();
+  for (let sequence = 0; sequence < updates; sequence++) {
+    const job_id = sequence % 2 ? "a/b" : "other";
+    state.selectJob(job_id);
+    assert.equal(state.currentJob, null);
+    state.stream.send("running", { job_id, sequence });
+    assert.equal(state.currentJob.sequence, sequence);
+  }
+  assert.ok(performance.now() - start < budgetMs);
+  state.destroy();
+  assert.equal(state.stream, null);
+  assert.ok(state.opened.every(stream => stream.closed === 1));
+});
+
+for (const status of ["completed", "failed", "cancelled"]) {
+  test(`stale recent jobs preserve ${status} and accept unrelated changes`, () => {
+    const state = trainingState();
+    const latest = { job_id: "a/b", status };
+    const previous = { job_id: "previous", status };
+    const newer = { job_id: "other", status: "running" };
+    state.mergeJobs([previous, { job_id: "other", status: "queued" }]);
+    state.currentJob = latest;
+    state.mergeJobs([{ job_id: "a/b", status: "queued" }, { job_id: "previous" }, newer]);
+    assert.deepEqual(state.jobs, [latest, previous, newer]);
+  });
+}

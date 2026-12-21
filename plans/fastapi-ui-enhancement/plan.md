@@ -295,3 +295,25 @@ the queued job's text/event-stream response. One POST and one subscription
 were observed, with no status reads or reconnect prompt after failure.
 All 85 Chromium tests and make check passed. This test-only change does
 not alter the pending mutation decision.
+
+## Training event subscriptions
+
+- [x] Reproduce missing terminal delivery after lost progress on the training page.
+- [x] Subscribe on selection and submission, close old streams and surface
+  disconnections with an explicit resume action.
+- [x] Test terminal states, invalid frames, stale events, rapid switches,
+  sustained updates, injected disconnects, Chromium, axe and mutation.
+
+At 0286aa4b the browser never offered stream recovery. The first stream
+implementation let a stale list response replace each terminal state with
+queued. All three intercepted Chromium cases now resume the original job,
+preserve its terminal state and avoid status reads. The full browser suite
+passed 88 tests, and nine targeted axe scans passed after fixing contrast.
+All 32 Node tests passed, including 5,000 rapid switches and malformed and
+stale events. All 68 training mutants were killed. The combined Stryker
+gate still failed on the earlier download mutant (248 kills, one inventory
+timeout and one survivor).
+
+- [ ] Verify the full check on a healthy Docker runner. Docker socket read
+  timeouts and Ryuk conflicts stopped the suite at 51 passes, three failures
+  and six errors. No timeouts or thresholds were changed.
