@@ -27,7 +27,7 @@ repeat the inventory before cutover. Cover every new call added during the trial
 - [x] Match the Java prediction settings with history disabled in both clients.
 - [x] Measure the generated Java HTTP client in repeated isolated runs and record
   classifier CPU, memory and device alongside latency and throughput.
-- [ ] Agree on parity fixtures and numeric latency, throughput, resource and error budgets
+- [x] Agree on parity fixtures and numeric latency, throughput, resource and error budgets
   from a repeatable HTTP baseline. Use synthetic images and isolated workspaces.
 - [x] Define versioned `classifier.v1` Protobuf services with explicit request, response
   and error contracts. Pin Buf, protoc and plugins. Generate Python and Java bindings.
@@ -53,7 +53,7 @@ repeat the inventory before cutover. Cover every new call added during the trial
   Include service health checks and audit new call sites. No automatic HTTP fallback.
 - [x] Compare the two runs, document results and rehearse explicit rollback by
   switching the whole client back before accepting new work. Never dual-submit jobs.
-- [ ] Record the adoption decision and any remaining gaps.
+- [x] Record the adoption decision and any remaining gaps.
 
 ## Acceptance tests
 
@@ -543,7 +543,7 @@ and application mutation do not apply to the workflow step ordering change.
 
 - [x] Verify page reads only enumerate selected datasets, preserving ordering,
   total, cursor and item counts. Check invalid cursors before item enumeration.
-- [ ] Run paging unit tests, full integration checks and mutation testing.
+- [x] Run paging unit tests, full integration checks and mutation testing.
   Repeat the paired load trial after updating the classifier pin. Existing
   stress and outage cases exercise the unchanged transport boundaries.
 
@@ -555,3 +555,18 @@ Docker socket timeouts and a Ryuk name conflict (68 passed, 3 failed,
 6 errors). Full mutation, live integration, load, stress and recovery
 verification remain open. Keep the HealthScanAI pin unchanged pending
 isolated checks. No latency improvement is claimed from scan counts alone.
+
+### Verification at 0980377a
+
+The unchanged full check passed 2,295 tests with 96.90% coverage.
+The mutation gate detected all 1,890 API and 295 model mutants,
+including 24 and 14 timeouts respectively. All 33 new inventory
+mutants were killed. The HealthScanAI 293acfd local trial passed
+five parity, six load including overload, and sixteen chaos cases.
+
+Keep HTTP as default. The agreed gates require zero errors, no p95 or
+throughput regression per paired operation, and CPU and peak memory
+each at most 110% of HTTP. All 5,600 calls passed absolute limits.
+Dataset lookup improved in every pair. Prediction and comparison missed
+both relative gates in pair two. Dataset listing missed p95 in pair three.
+The trial used a temporary pin and restored b92112f9 afterwards.
