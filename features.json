@@ -285,6 +285,7 @@
       "tests/integration/test_keycloak_stack.py::test_training_concurrent_replays",
       "apps/api/tests/unit/test_grpc_trial.py",
       "apps/api/tests/unit/test_grpc_trial.py::test_download_stream_releases_subscription",
+      "apps/api/tests/unit/test_grpc_trial.py::test_rejected_calls",
       "tests/unit/test_compose_sso.py::test_api_receives_the_configured_upload_limit",
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"

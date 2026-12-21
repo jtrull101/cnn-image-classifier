@@ -36,21 +36,24 @@ repeat the inventory before cutover. Cover every new call added during the trial
 - [x] Implement the Python server using the same model, job and dataset state and
   authorization logic as FastAPI. Avoid a second model allocation or HTTP proxy.
   Prove detailed health, single prediction and one server stream first.
-- [ ] Cover remaining operations, cursor semantics, upload limits, idempotent job
+- [x] Cover remaining operations, cursor semantics, upload limits, idempotent job
   starts, cancellation and typed gRPC failures. Preserve error privacy. Bound message
-  sizes and stream image chunks where payloads exceed unary limits.
-- [ ] Require mTLS and validate Keycloak service tokens in metadata. Preserve user
+  sizes and reject images above the configured upload ceiling.
+- [ ] Stream image chunks if a supported payload exceeds the unary limit.
+  The current listener reserves space for the envelope above the upload ceiling.
+  No chunked upload RPC has been implemented.
+- [x] Require mTLS and validate Keycloak service tokens in metadata. Preserve user
   and creator privileges. Set deadlines on every call, propagate trace context and
   record latency, status and active streams without logging credentials or images.
-- [ ] In HealthScanAI replace generated HTTP calls and the SSE relay with generated
+- [x] In HealthScanAI replace generated HTTP calls and the SSE relay with generated
   Java stubs behind a single transport setting. Keep its browser WebSocket relay.
   Handle backpressure, disconnects and terminal events without polling.
 - [x] Exercise all 19 operations with only the classifier gRPC listener reachable.
   Assert zero REST, SSE and WebSocket attempts from the backend to the classifier.
   Include service health checks and audit new call sites. No automatic HTTP fallback.
-- [ ] Compare the two runs, document results and rehearse explicit rollback by
+- [x] Compare the two runs, document results and rehearse explicit rollback by
   switching the whole client back before accepting new work. Never dual-submit jobs.
-  Record the adoption decision and any remaining gaps.
+- [ ] Record the adoption decision and any remaining gaps.
 
 ## Acceptance tests
 
@@ -401,3 +404,29 @@ fixtures separately cover dataset inspection and training.
 All three cases passed against e8e826f3. Both transports refused a loopback
 URL before successfully downloading the public ZIP in the same session.
 The test uses the existing public-host and TLS checks without credentials.
+
+## Rejected call telemetry
+
+- [x] Inspect exported spans and metrics for deadline, authentication, permission and lookup failures.
+- [x] Verify one duration, zero outstanding calls and exact public attributes on each rejection.
+
+Unit and negative coverage use in-memory exporters. Existing successful calls
+provide positive coverage. The full suite covers integration. This test-only
+change adds no runtime capacity, dependency or mutation target.
+
+All five rejection cases passed. The full classifier check passed 2,282 tests
+with 96.79% coverage.
+
+## Cross-repository verification
+
+HealthScanAI `a58036a` pins classifier `e8e826f3` for both transports.
+The five live parity cases passed with synthetic inputs, including the
+19-operation trial, HTTP rollback, certificate rotation and both handoffs.
+The 15 chaos cases passed. The gRPC relay bounds subscriptions and can
+reconnect once on the original deadline. In the training handoff test,
+a separate HTTP listener explicitly followed the original job after
+gRPC shutdown. It received the terminal snapshot and the inventory
+contained just that job. Automatic migration was not tested.
+
+These results apply to local commits. HTTP remains the default pending
+the adoption decision, performance budgets and the 11 open Java mutations.

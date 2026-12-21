@@ -30,6 +30,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import SpanKind, get_current_span
+from opentelemetry.trace import StatusCode as SpanStatus
 
 from img_classifier_api import grpc_trial
 from img_classifier_api.comparison import compare_models
@@ -260,14 +261,58 @@ async def test_rejected_calls(
     if failure == "missing":
         context.invocation_metadata.return_value = None
     health = AsyncMock()
-    service = ClassifierService(FastAPI(), health, Telemetry(MagicMock(), Mock()))
-    with pytest.raises(aio.AbortError):
-        if failure == "missing-job":
-            await anext(service.WatchDownload(WatchDownloadRequest(job_id="absent"), context))
-        else:
-            await service.GetHealth(GetHealthRequest(), context)
+    reader = InMemoryMetricReader()
+    spans = InMemorySpanExporter()
+    tracer = TracerProvider()
+    tracer.add_span_processor(SimpleSpanProcessor(spans))
+    telemetry = Telemetry(tracer, MeterProvider(metric_readers=(reader,)))
+    service = ClassifierService(FastAPI(), health, telemetry)
+    try:
+        with pytest.raises(aio.AbortError):
+            if failure == "missing-job":
+                await anext(service.WatchDownload(WatchDownloadRequest(job_id="absent"), context))
+            else:
+                await service.GetHealth(GetHealthRequest(), context)
+        method = "WatchDownload" if failure == "missing-job" else "GetHealth"
+        _assert_rejection_telemetry(reader, spans, method, status)
+    finally:
+        telemetry.shutdown()
     context.abort.assert_awaited_once_with(status, detail)
     health.assert_not_awaited()
+
+
+def _assert_rejection_telemetry(
+    reader: InMemoryMetricReader, spans: InMemorySpanExporter, method: str, status: StatusCode
+) -> None:
+    """Allow only public RPC labels and require balanced accounting on rejection."""
+    name = "classifier.v1.ClassifierService"
+    labels = {"rpc.system": "grpc", "rpc.method": method, "rpc.service": name}
+    (span,) = spans.get_finished_spans()
+    assert span.name == f"{name}/{method}"
+    assert span.kind == SpanKind.SERVER
+    assert span.status.status_code == SpanStatus.ERROR
+    assert span.status.description is None
+    assert not span.events
+    assert span.attributes == {**labels, "rpc.grpc.status_code": status.value[0]}
+    data = reader.get_metrics_data()
+    assert data is not None
+    metrics = {
+        metric.name: metric.data
+        for resource in data.resource_metrics
+        for scope in resource.scope_metrics
+        for metric in scope.metrics
+    }
+    active = metrics["classifier.grpc.active"]
+    assert isinstance(active, Sum)
+    (current,) = active.data_points
+    assert current.attributes == labels
+    assert current.value == 0
+    duration = metrics["rpc.server.call.duration"]
+    assert isinstance(duration, Histogram)
+    (sample,) = duration.data_points
+    assert sample.attributes == {**labels, "rpc.status": status.name}
+    assert sample.count == 1
+    assert sample.sum >= 0
 
 
 async def test_health_trace_and_metrics(monkeypatch: pytest.MonkeyPatch) -> None:
