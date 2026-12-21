@@ -208,8 +208,11 @@
                                              'badge-neutral': job.status === 'queued'
                                           }"
                                           x-text="job.status"></span>
-                                    <span x-show="job.status === 'running' || job.status === 'queued'"
-                                          class="spinner-sm"></span>
+                                    <span x-show="streams.has(job.job_id)" class="spinner-sm"></span>
+                                    <template x-if="!streams.has(job.job_id) && activeJobs.some(item => item.job_id === job.job_id)">
+                                        <button type="button" class="btn btn-sm btn-outline"
+                                                @click="watchJob(job.job_id)">Resume updates</button>
+                                    </template>
                                 </div>
                             </div>
                         </div>
@@ -387,7 +390,7 @@ function datasetManagerPage() {
         confirmDeleteName: null,
         allJobs: [],
         activeJobs: [],
-        pollInterval: null,
+        streams: new Map(),
         alert: { type: "info", message: "" },
 
         urlForm: { url: "", name: "", authorization: "", extract: true },
@@ -457,8 +460,8 @@ function datasetManagerPage() {
                 this.allJobs = [job, ...this.allJobs];
                 this.activeJobs = [job, ...this.activeJobs];
                 this.urlForm = { url: "", name: "", authorization: "", extract: true };
-                this.showAlert("Download queued! Polling for progress…", "info");
-                this.pollJob(job.job_id);
+                this.showAlert("Download queued!", "info");
+                this.watchJob(job.job_id);
             } catch (e) {
                 this.showAlert("Failed to queue download: " + (e.message || "Unknown error"), "error");
             } finally {
@@ -480,8 +483,8 @@ function datasetManagerPage() {
                 this.allJobs = [job, ...this.allJobs];
                 this.activeJobs = [job, ...this.activeJobs];
                 this.kaggleForm = { dataset: "", name: "", extract: true };
-                this.showAlert("Kaggle download queued! Polling for progress…", "info");
-                this.pollJob(job.job_id);
+                this.showAlert("Kaggle download queued!", "info");
+                this.watchJob(job.job_id);
             } catch (e) {
                 this.showAlert("Failed to queue Kaggle download: " + (e.message || "Unknown error"), "error");
             } finally {
@@ -489,29 +492,48 @@ function datasetManagerPage() {
             }
         },
 
-        async pollJob(jobId) {
-            const maxAttempts = 120;
-            let attempts = 0;
-            const poll = async () => {
-                if (attempts++ >= maxAttempts) return;
-                try {
-                    const status = await window.utils.api.get(`/api/v1/datasets/download/${jobId}`);
-                    this.allJobs = this.allJobs.map(j => j.job_id === jobId ? status : j);
-                    if (status.status === "completed") {
-                        this.activeJobs = this.activeJobs.filter(j => j.job_id !== jobId);
-                        this.showAlert(`Download completed: ${status.dataset_name || jobId}`, "success");
-                        await this.refreshDatasets();
-                        return;
-                    }
-                    if (status.status === "failed") {
-                        this.activeJobs = this.activeJobs.filter(j => j.job_id !== jobId);
-                        this.showAlert(`Download failed: ${status.error || "Unknown error"}`, "error");
-                        return;
-                    }
-                } catch (_) { /* swallow poll errors */ }
-                setTimeout(poll, 3000);
+        /** Follow the current snapshot and changes, retaining the job on disconnect. */
+        watchJob(jobId) {
+            if (this.streams.has(jobId)) return;
+            const stream = new EventSource(`/api/v1/datasets/download/${encodeURIComponent(jobId)}/events`);
+            this.streams.set(jobId, stream);
+
+            /** Ignore delayed callbacks from a superseded subscription. */
+            const close = () => {
+                if (this.streams.get(jobId) !== stream) return;
+                stream.close();
+                this.streams.delete(jobId);
             };
-            setTimeout(poll, 1500);
+            stream.onerror = close;
+            stream.onmessage = event => {
+                if (this.streams.get(jobId) !== stream) return;
+                let job;
+                try {
+                    job = JSON.parse(event.data);
+                } catch {
+                    return close();
+                }
+                if (job?.job_id !== jobId || !["queued", "running", "completed", "failed"].includes(job.status)) {
+                    return close();
+                }
+                this.allJobs = this.allJobs.map(item => item.job_id === jobId ? job : item);
+                if (job.status === "completed" || job.status === "failed") {
+                    close();
+                    this.activeJobs = this.activeJobs.filter(item => item.job_id !== jobId);
+                    if (job.status === "completed") {
+                        this.showAlert(`Download completed: ${job.dataset_name || jobId}`, "success");
+                        this.refreshDatasets();
+                    } else {
+                        this.showAlert(`Download failed: ${job.error || "Unknown error"}`, "error");
+                    }
+                }
+            };
+        },
+
+        /** Stop all streams when Alpine removes the dataset manager. */
+        destroy() {
+            for (const stream of this.streams.values()) stream.close();
+            this.streams.clear();
         },
     };
 }

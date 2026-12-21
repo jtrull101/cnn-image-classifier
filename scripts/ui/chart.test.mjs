@@ -1,5 +1,6 @@
 /** Verify upload previews and the prediction chart directly from the templates. */
 import { resolveObjectURL } from "node:buffer";
+import downloads from "./build/downloads.mjs";
 import inventory from "./build/inventory.mjs";
 import comparison from "./build/comparison.mjs";
 import assert from "node:assert/strict";
@@ -307,4 +308,108 @@ test("dataset inventory retains its root and all item counts", async () => {
   ]);
   const api = { ...inventory, get: async url => pages.get(url) };
   assert.deepEqual(await api.datasetInventory(), { datasets: [first, last], datasets_dir: "/data" });
+});
+
+/** Capture each subscription independently without network or timers. */
+function downloadState() {
+  const opened = [];
+  globalThis.EventSource = class Subscription {
+    /** Retain the exact endpoint and close count for each attempt. */
+    constructor(url) {
+      this.url = url;
+      this.closed = 0;
+      opened.push(this);
+    }
+
+    /** Count even redundant close calls. */
+    close() { this.closed++; }
+
+    /** Deliver a snapshot even after close to exercise stale callbacks. */
+    send(status, extra = {}) {
+      this.onmessage({ data: JSON.stringify({ job_id: "a/b", status, ...extra }) });
+    }
+  };
+  const jobs = [{ job_id: "a/b" }, { job_id: "other" }];
+  return {
+    ...downloads, streams: new Map(), opened, allJobs: jobs, activeJobs: jobs,
+    alerts: [], refreshes: 0,
+    /** Capture visible feedback. */
+    showAlert(...args) { this.alerts.push(args); },
+    /** Count successful inventory refreshes. */
+    refreshDatasets() { this.refreshes++; },
+  };
+}
+
+for (const [status, extra, alert, kind] of [
+  ["completed", {}, "Download completed: a/b", "success"],
+  ["completed", { dataset_name: "demo" }, "Download completed: demo", "success"],
+  ["failed", {}, "Download failed: Unknown error", "error"],
+  ["failed", { error: "Unavailable" }, "Download failed: Unavailable", "error"],
+]) {
+  test(`resume once and report ${alert}`, () => {
+    const state = downloadState();
+    state.watchJob("a/b");
+    state.watchJob("a/b");
+    assert.equal(state.opened.length, 1);
+    const [old] = state.opened;
+    assert.equal(old.url, "/api/v1/datasets/download/a%2Fb/events");
+    old.send("queued");
+    assert.equal(state.allJobs[0].status, "queued");
+    assert.equal(state.activeJobs.length, 2);
+    old.onerror();
+    assert.equal(old.closed, 1);
+    assert.equal(state.streams.size, 0);
+    state.watchJob("a/b");
+    const current = state.opened[1];
+    old.onerror();
+    old.send("completed");
+    assert.equal(old.closed, 1);
+    assert.equal(state.streams.get("a/b"), current);
+    assert.equal(state.allJobs[0].status, "queued");
+    current.send(status, extra);
+    assert.equal(state.allJobs[0].status, status);
+    assert.deepEqual(state.activeJobs, [{ job_id: "other" }]);
+    assert.deepEqual(state.allJobs[1], { job_id: "other" });
+    assert.equal(current.closed, 1);
+    assert.equal(state.streams.size, 0);
+    assert.deepEqual(state.alerts, [[alert, kind]]);
+    assert.equal(state.refreshes, status === "completed" ? 1 : 0);
+  });
+}
+
+for (const data of ["{", "null", '{"job_id":"other","status":"completed"}', '{"job_id":"a/b","status":"unexpected"}']) {
+  test(`disconnect invalid download event ${data}`, () => {
+    const state = downloadState();
+    state.watchJob("a/b");
+    const [stream] = state.opened;
+    stream.onmessage({ data });
+    assert.equal(stream.closed, 1);
+    assert.equal(state.streams.size, 0);
+    assert.equal(state.allJobs[0].status, undefined);
+    assert.equal(state.activeJobs.length, 2);
+    assert.deepEqual(state.alerts, []);
+  });
+}
+
+test("concurrent downloads release subscriptions after sustained progress", () => {
+  const state = downloadState();
+  state.watchJob("a/b");
+  state.watchJob("other");
+  const [first, second] = state.opened;
+  const count = 5000;
+  const budgetMs = 1000;
+  const start = performance.now();
+  for (let sequence = 0; sequence < count; sequence++) {
+    first.send("running", { sequence });
+    second.send("running", { job_id: "other", sequence });
+    assert.equal(state.allJobs[0].sequence, sequence);
+    assert.equal(state.allJobs[1].sequence, sequence);
+  }
+  assert.ok(performance.now() - start < budgetMs);
+  assert.deepEqual(state.alerts, []);
+  assert.equal(state.activeJobs.length, 2);
+  state.destroy();
+  assert.equal(state.streams.size, 0);
+  assert.equal(first.closed, 1);
+  assert.equal(second.closed, 1);
 });

@@ -264,3 +264,24 @@ covered cursor handling and sustained client paging. Stryker killed 109
 mutants with one timeout and no survivors. Rebuilding UI assets produced
 no differences. Local make check passed 2,200 tests at 96.85% coverage,
 including the container cases that previously timed out.
+
+## Dataset download events
+
+- [x] Reproduce stalled URL and Kaggle jobs when only the event stream delivers a terminal update.
+- [x] Subscribe once per job, close terminal streams, release subscriptions on
+  teardown and resume a disconnected job without another submission.
+- [ ] Cover success, failure, stale messages, invalid payloads, concurrent streams,
+  reconnect, sustained updates, browser accessibility, Stryker and make check.
+
+Both Chromium cases failed at fa776691. URL completion and Kaggle
+failure now resume the original job after an injected disconnect with
+exactly one submission and two event subscriptions. The browser used
+intercepted SSE responses. All 84 Chromium tests, four targeted axe
+scans and 21 Node tests passed, including 10,000 synthetic updates on
+two subscriptions, malformed and stale frames and teardown. The full
+check passed 2,202 tests at 96.89% coverage. Asset regeneration was clean.
+
+Stryker killed 180 mutants, timed out on one inventory mutant and left
+one download mutant alive. Removing the catch body leaves the job
+undefined, which the adjacent guard also rejects. Awaiting a decision
+on combining the two error paths. No mutation exceptions added.

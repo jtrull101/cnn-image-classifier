@@ -200,6 +200,7 @@ chart-test: ## Verify comparison and prediction previews and chart rendering
 	{ echo 'export default {'; sed -n '/^        setFile(file) {/,/^        },/p; /^        clearFile() {/,/^        },/p; /^        renderChart() {/,/^        },/p' apps/api/img_classifier_api/templates/predict.html; echo '};'; } > scripts/ui/build/chart.mjs
 	{ echo 'export default {'; sed -n '/^        async init() {/,/^        },/p; /^        async loadModels() {/,/^        },/p; /^        setFile(file) {/,/^        top3(/ { /^        top3(/!p; }' apps/api/img_classifier_api/templates/compare.html; echo '};'; } > scripts/ui/build/comparison.mjs
 	{ echo 'export default {'; sed -n '/^    async modelInventory() {/,/^    },/p; /^    async datasetInventory() {/,/^    },/p; /^    async inventory(endpoint, key) {/,/^    },/p' apps/api/img_classifier_api/static/js/utils.js; echo '};'; } > scripts/ui/build/inventory.mjs
+	{ echo 'export default {'; sed -n '/^        watchJob(jobId) {/,/^        },/p; /^        destroy() {/,/^        },/p' apps/api/img_classifier_api/templates/datasets.html; echo '};'; } > scripts/ui/build/downloads.mjs
 	node --test scripts/ui/chart.test.mjs
 
 chart-mutation: chart-test ## Mutation-test prediction previews and charts
