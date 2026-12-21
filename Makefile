@@ -193,7 +193,18 @@ install-hooks: ## Point Git at .githooks (format check, lint, staged secret scan
 	@$(INSTALL_HOOKS_CMD)
 
 # Run all pre-commit checks (format check, lint, typecheck, tests)
-mutation: ## Mutation-test the guarded API and models modules; fails if any mutant goes undetected
+# Use the exact inline Alpine method so tests cannot drift from the served page.
+.PHONY: chart-test chart-mutation
+chart-test: ## Verify initial and repeated prediction chart rendering
+	mkdir -p scripts/ui/build
+	{ echo 'export default {'; sed -n '/^        renderChart() {/,/^        },/p' apps/api/img_classifier_api/templates/predict.html; echo '};'; } > scripts/ui/build/chart.mjs
+	node --test scripts/ui/chart.test.mjs
+
+chart-mutation: chart-test ## Mutation-test prediction chart replacement
+	cd scripts/ui && npm ci --ignore-scripts && node_modules/.bin/stryker run stryker.chart.json
+
+mutation: ## Mutation-test chart rendering and guarded API and models modules
+	$(MAKE) chart-mutation
 	cd apps/api && uv run mutmut run
 	cd apps/api && uv run mutmut export-cicd-stats
 	uv run python scripts/check_mutation.py || { cd apps/api && uv run mutmut results; exit 1; }  # list the survivors, still failing
@@ -213,7 +224,7 @@ docs: ## Build the documentation site; broken links fail
 docs-serve: ## Serve the documentation site locally
 	uv run mkdocs serve
 
-check: security docs test-image ## Format, lint, type check, scan, build docs and test
+check: chart-test security docs test-image ## Format, lint, type check, scan, build docs and test
 	@if docker info >/dev/null 2>&1; then \
 		status=0; \
 		CLASSIFIER_CHECK_IMAGE=$(TEST_IMAGE) $(PRE_COMMIT_CMD) || status=$$?; \

@@ -164,7 +164,7 @@
             </div>
 
             <!-- Result Card -->
-            <div class="card" x-show="result" x-cloak>
+            <div class="card" x-show="result && !isProcessing && !error && resultModel === selectedModel" x-cloak>
                 <div class="card-header">
                     <h2 class="card-title">Result</h2>
                     <span class="text-xs text-base-content/80" x-text="resultModel && `Model: ${resultModel}`"></span>
@@ -217,18 +217,18 @@
                     <div class="chart-container" style="height:220px;">
                         <canvas id="prob-chart"></canvas>
                     </div>
-
-                    <!-- Classify another -->
-                    <div class="flex justify-end">
-                        <button
-                            type="button"
-                            class="btn transition-none btn-secondary btn-sm"
-                            @click="clearResult()"
-                        >
-                            Classify another image
-                        </button>
-                    </div>
                 </div>
+            </div>
+
+            <!-- Classify another -->
+            <div class="flex justify-end" x-show="result" x-cloak>
+                <button
+                    type="button"
+                    class="btn transition-none btn-secondary btn-sm"
+                    @click="clearResult()"
+                >
+                    Classify another image
+                </button>
             </div>
         </div>
 
@@ -330,9 +330,6 @@ function predictPage() {
 
         // Session history
         sessionHistory: [],
-
-        // Chart instance
-        _chart: null,
 
         async init() {
             await this.loadModels();
@@ -495,9 +492,10 @@ function predictPage() {
             const values = probs.map(([, p]) => parseFloat((p * 100).toFixed(2)));
             const topClass = this.result.class_name;
 
-            if (this._chart) this._chart.destroy();
+            // Chart.js owns the instance. Alpine proxies break canvas identity on teardown.
+            Chart.getChart(canvas)?.destroy();
 
-            this._chart = new Chart(canvas, {
+            new Chart(canvas, {
                 type: "bar",
                 data: {
                     labels,

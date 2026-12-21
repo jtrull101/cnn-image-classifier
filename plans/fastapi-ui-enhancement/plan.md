@@ -105,3 +105,35 @@ Drag and drop respects the same busy state.
 | Mutation | Removing the fieldset lock, drag guard or drop guard independently failed both cases. |
 | Accessibility | Axe-core 4.10.3 found no fieldset violations while pending or after either response following contrast fixes. |
 | Load and stress | Inapplicable. The markup does not increase server work or change capacity. |
+
+## Stale prediction results
+
+- [x] Reproduce the previous result remaining visible during retries and after failure.
+- [x] Show the current result and chart only for the selected model after success.
+- [x] Keep session history and reset controls available and verify recovery.
+
+Use Chromium with delayed success, injected 503 and model changes. Check
+the result panel, chart and history separately. Run the full checks and
+inject markup faults. This visibility change adds no server work or capacity
+requirements.
+
+- [x] Exercise chart replacement without an Alpine proxy and run Stryker in the mutation job.
+
+Both browser cases exposed the previous result during a new request.
+Hiding the stale chart exposed a canvas ownership error on redraw.
+Chart.js now looks up and destroys the registered chart directly.
+The reset action remains available independently of the current scores.
+
+| Coverage | Evidence |
+|---|---|
+| Unit | The extracted renderer passed creation, replacement, empty state and score checks in Node. |
+| Integration and positive | All 65 browser cases passed. The final retry rendered the new model and 75/25 scores. |
+| Negative and chaos | The delayed request, injected 503 and model change hid the previous result and preserved history. |
+| Mutation | Stryker 10.1.1 killed all 36 renderer mutants. Four browser fault injections caught missing display guards and canvas disposal. |
+| Stress and load | Inapplicable to the display change. Server traffic and capacity are unchanged. |
+
+The chart test runs under make check. The mutation job runs it through
+make mutation with pinned Node and the locked UI tools. Patched minimatch
+and qs pins resolved four npm audit findings. Regenerated UI assets matched.
+The full check hit Docker startup timeouts and Ryuk name conflicts on one
+run. The unchanged rerun passed 2,196 Python tests at 96.85% coverage.

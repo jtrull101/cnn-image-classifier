@@ -1,0 +1,8 @@
+{
+  "mutate": ["build/chart.mjs"],
+  "testRunner": "command",
+  "commandRunner": { "command": "node --test chart.test.mjs" },
+  "coverageAnalysis": "off",
+  "thresholds": { "break": 100 },
+  "reporters": ["clear-text", "progress"]
+}

@@ -286,6 +286,8 @@ def test_ws_live_badge_visible_when_connected(page: Page, live_server_url: str) 
 )
 def test_pending_prediction_inputs(page: Page, live_server_url: str, success: bool) -> None:
     """A second request must keep its original preview, session settings and model."""
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
     pending: list[Route] = []
     page.route("**/api/v1/models", lambda route: route.fulfill(json=MODELS_TWO_LOADED))
     page.route("**/api/v1/predict?*", lambda route: pending.append(route))
@@ -302,8 +304,14 @@ def test_pending_prediction_inputs(page: Page, live_server_url: str, success: bo
         classify.click()
     another = page.get_by_role("button", name="Classify another image")
     expect(another).to_be_visible()
+    result = page.get_by_role("heading", name="Result", exact=True)
+    chart = page.locator("#prob-chart")
+    expect(result).to_be_visible()
+    expect(chart).to_be_visible()
     with page.expect_request("**/api/v1/predict?*"):
         classify.click()
+    expect(result).to_be_hidden()
+    expect(chart).to_be_hidden()
     zone = page.locator(".upload-zone")
     source = zone.locator("img").get_attribute("src")
     zone.dispatch_event("dragover")
@@ -336,6 +344,13 @@ def test_pending_prediction_inputs(page: Page, live_server_url: str, success: bo
         route.fulfill(status=503, json={"detail": "Unavailable"})
         expect(page.get_by_role("alert").filter(has_text="Unavailable").first).to_be_visible()
     expect(classify).to_be_enabled()
+    if success:
+        expect(result).to_be_visible()
+        assert not errors
+        expect(chart).to_be_visible()
+    else:
+        expect(result).to_be_hidden()
+        expect(chart).to_be_hidden()
     previews = page.get_by_alt_text("first.png", exact=True)
     expect(previews).to_have_count(3 if success else 2)
     assert all(image.get_attribute("src") == source for image in previews.all())
@@ -343,3 +358,32 @@ def test_pending_prediction_inputs(page: Page, live_server_url: str, success: bo
         expect(control).to_be_enabled()
     cards.last.press("Enter")
     expect(model).to_have_value(MODELS_TWO_LOADED["models"][-1]["name"])
+    expect(result).to_be_hidden()
+    expect(chart).to_be_hidden()
+    with page.expect_request("**/api/v1/predict?*"):
+        classify.click()
+    expect(page.get_by_role("button", name="Classifying…")).to_be_disabled()
+    next_model = MODELS_TWO_LOADED["models"][-1]["name"]
+    page.evaluate(
+        """() => Chart.register({
+            id: 'verify-retry',
+            afterUpdate(chart) {
+                chart.canvas.dataset.topClass = chart.data.labels[0];
+            }
+        })"""
+    )
+    recovered = {
+        "model_name": next_model,
+        "class_name": "sample",
+        "confidence": 0.75,
+        "probabilities": {"other": 0.25, "sample": 0.75},
+    }
+    _, retry = pending
+    retry.fulfill(json=recovered)
+    expect(chart).to_have_attribute("data-top-class", recovered["class_name"])
+    assert chart.evaluate("canvas => Chart.getChart(canvas).data.datasets[0].data") == [75, 25]
+    expect(result).to_be_visible()
+    expect(chart).to_be_visible()
+    expect(page.get_by_text(f"Model: {next_model}", exact=True)).to_be_visible()
+    expect(previews).to_have_count(4 if success else 3)
+    assert not errors
