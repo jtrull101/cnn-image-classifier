@@ -101,10 +101,11 @@
     "tests": [
       "apps/api/tests/e2e/test_compare_page.py",
       "apps/api/tests/e2e/test_predict_page.py::test_pending_prediction_inputs",
+      "apps/api/tests/e2e/test_predict_page.py::test_preview_order",
       "make chart-test",
       "make chart-mutation"
     ],
-    "notes": "Comparison and prediction inputs stay aligned. Retries hide stale scores and replace charts. Batch, history and analytics pages remain pending."
+    "notes": "Comparison and prediction inputs stay aligned. Replacing an upload discards stale previews. Retries hide stale scores and replace charts. Batch, history and analytics pages remain pending."
   },
   {
     "id": "fix-api-training-model-path",

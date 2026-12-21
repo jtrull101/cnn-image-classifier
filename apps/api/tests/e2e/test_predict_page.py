@@ -10,7 +10,7 @@ from fixtures.api_responses import (
     PREDICTION_RESULT,
 )
 from fixtures.test_image import create_png_1x1
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import FilePayload, Page, Route, expect
 
 pytestmark = [pytest.mark.e2e, pytest.mark.serial]
 
@@ -387,3 +387,30 @@ def test_pending_prediction_inputs(page: Page, live_server_url: str, success: bo
     expect(page.get_by_text(f"Model: {next_model}", exact=True)).to_be_visible()
     expect(previews).to_have_count(4 if success else 3)
     assert not errors
+
+
+@pytest.mark.parametrize("first_ready", [True, False], ids=["displayed", "pending"])
+def test_preview_order(page: Page, live_server_url: str, first_ready: bool) -> None:
+    """A replacement must never show a previous image under its own filename."""
+    page.route("**/api/v1/models", lambda route: route.fulfill(json=MODELS_TWO_LOADED))
+    page.goto(f"{live_server_url}/predict")
+    page.evaluate("""() => {
+        window.previews = {};
+        window.utils.createImagePreview = file =>
+            new Promise(resolve => { window.previews[file.name] = resolve; });
+    }""")
+    upload = page.locator('input[type="file"]')
+    first: FilePayload = {"name": "first.png", "mimeType": "image/png", "buffer": create_png_1x1()}
+    upload.set_input_files(first)
+    if first_ready:
+        page.evaluate("window.previews['first.png']('/first.png')")
+        expect(page.get_by_alt_text("first.png")).to_have_attribute("src", "/first.png")
+    upload.set_input_files({**first, "name": "second.png"})
+    second = page.get_by_alt_text("second.png")
+    expect(second).to_have_count(0)
+    page.evaluate("window.previews['second.png']('/second.png')")
+    expect(second).to_have_attribute("src", "/second.png")
+    if not first_ready:
+        page.evaluate("window.previews['first.png']('/first.png')")
+        page.evaluate("() => Alpine.nextTick()")
+        expect(second).to_have_attribute("src", "/second.png")

@@ -137,3 +137,21 @@ make mutation with pinned Node and the locked UI tools. Patched minimatch
 and qs pins resolved four npm audit findings. Regenerated UI assets matched.
 The full check hit Docker startup timeouts and Ryuk name conflicts on one
 run. The unchanged rerun passed 2,196 Python tests at 96.85% coverage.
+
+## Prediction preview order
+
+- [x] Reproduce stale previews when a user replaces a pending or displayed file.
+- [x] Keep only the active file's preview and verify clearing invalidates pending work.
+
+Cover validation and out-of-order completion in Node and Chromium. Exercise
+successful replacements, invalid files and delayed callbacks. Run Stryker.
+No new server traffic or capacity change for load or stress testing.
+
+Both Chromium cases failed before the change. A displayed image retained
+its old URL under the next filename, and a delayed read overwrote a newer
+preview. Resetting the display and checking file identity fixed both.
+Node covered identical names, invalid replacements and clear during a read.
+Stryker killed 51 of 51 preview and chart mutants. Axe flagged the upload
+hint during replacement. Increasing contrast cleared all four fieldset scans.
+All 67 Chromium cases passed. The full check passed 2,196 Python tests
+with 96.77% coverage. Rebuilding the UI assets produced no changes.

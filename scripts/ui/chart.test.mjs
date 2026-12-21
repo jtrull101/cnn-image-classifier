@@ -79,3 +79,45 @@ test("only replace a chart with a canvas and fresh scores", () => {
     },
   });
 });
+
+test("only the selected file can supply a preview, even with identical names", async () => {
+  const reads = new Map();
+  globalThis.window = {
+    utils: {
+      isValidImageFile: file => file.type === "image/png",
+      isValidFileSize: file => file.size <= 10,
+      formatBytes: size => size + " bytes",
+      createImagePreview: file => new Promise(resolve => reads.set(file, resolve)),
+    },
+  };
+  const state = { ...renderer, previewUrl: "old", result: {}, error: "old" };
+  const first = { name: "shared.png", type: "image/png", size: 5 };
+  const second = { ...first };
+  state.setFile(first);
+  assert.equal(state.previewUrl, null);
+  assert.equal(state.fileName, first.name);
+  assert.equal(state.result, null);
+  assert.equal(state.error, null);
+  state.setFile(second);
+  assert.equal(state.file, second);
+  reads.get(second)("current");
+  await Promise.resolve();
+  reads.get(first)("stale");
+  await Promise.resolve();
+  assert.equal(state.previewUrl, "current");
+  for (const [file, message] of [
+    [{ ...first, type: "text/plain" }, "Invalid file type: shared.png. Please upload an image."],
+    [{ ...first, size: 11 }, "File too large: 11 bytes. Maximum is 10 MB."],
+  ]) {
+    state.setFile(file);
+    assert.equal(state.error, message);
+    assert.equal(state.file, second);
+    assert.equal(state.previewUrl, "current");
+    assert.equal(reads.size, 2);
+  }
+  state.setFile(first);
+  state.file = null;
+  reads.get(first)("cleared");
+  await Promise.resolve();
+  assert.equal(state.previewUrl, null);
+});
