@@ -191,3 +191,22 @@ identity on failure. Node verified that identical filenames stay distinct.
 All 69 Stryker mutants were killed and four fieldset axe scans passed.
 All 71 Chromium tests passed. The full check passed 2,198 tests at 96.77%
 coverage. Regenerating the UI assets produced no differences.
+
+## Comparison selection changes
+
+- [x] Reproduce stale scores and errors after changing checkboxes or bulk selection.
+- [x] Invalidate stale outcomes, retain the upload and verify a new submission.
+
+Cover state changes in Node, browser integration and positive retry after
+a success or injected 503. Exercise checkbox, All and None paths and run
+Stryker. No new traffic, concurrency or capacity limits for load or stress.
+
+At 992b751c both checkbox and None retained the previous winner. All
+kept a 503 alert after the selection changed. The first fix cleared a
+valid result on a redundant All. Comparing model membership preserved
+unchanged results. All three browser cases passed including resubmission.
+Nine axe scans of the inputs and empty state passed. An overlapping
+selection of equal length killed the surviving every-to-some mutant.
+Stryker killed all 79 mutants.
+All 74 Chromium tests passed. The full check passed 2,198 tests at 96.85%
+coverage. Regenerating the UI assets produced no differences.

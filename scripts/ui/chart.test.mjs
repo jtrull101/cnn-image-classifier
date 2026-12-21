@@ -187,3 +187,43 @@ test("read failures only reset the current selection", async () => {
   assert.equal(state.resultModel, null);
   assert.equal(fileInput.value, "");
 });
+
+test("selection changes clear the outcome and preserve the upload", async () => {
+  const upload = new File(["image"], "scan.png");
+  const previewUrl = "blob:scan";
+  const watchers = new Map();
+  const state = {
+    ...comparison,
+    selectedFile: upload,
+    previewUrl,
+    /** Simulate the initial model inventory arriving asynchronously. */
+    async loadModels() {
+      await Promise.resolve();
+      assert.equal(watchers.size, 0);
+      this.selectedModels = ["first", "second"];
+    },
+    /** Capture the Alpine subscription installed after initial selection. */
+    $watch(property, handler) {
+      watchers.set(property, handler);
+    },
+  };
+  await state.init();
+  assert.deepEqual(state.selectedModels, ["first", "second"]);
+  const changed = watchers.get("selectedModels");
+  const scores = { predictions: {} };
+  state.results = scores;
+  changed(["second", "first"], state.selectedModels);
+  assert.equal(state.results, scores);
+  for (const selection of [["first", "third"], ["second"], ["first"], [], ["first", "second"]]) {
+    state.results = { predictions: {} };
+    state.error = "Offline";
+    const previous = state.selectedModels;
+    state.selectedModels = selection;
+    changed(selection, previous);
+    assert.equal(state.results, null);
+    assert.equal(state.error, null);
+    assert.equal(state.selectedFile, upload);
+    assert.equal(state.previewUrl, previewUrl);
+    assert.equal(state.selectedModels, selection);
+  }
+});

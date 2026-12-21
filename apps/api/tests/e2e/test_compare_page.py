@@ -152,3 +152,52 @@ def test_comparison_preview_lifetime(page: Page, live_server_url: str, replace: 
     upload.set_input_files({"name": "first.png", "mimeType": "image/png", "buffer": image})
     expect(page.get_by_text("first.png", exact=True)).to_be_visible()
     preview.evaluate("image => image.decode()")
+
+
+@pytest.mark.parametrize(
+    ("action", "failed"),
+    [("checkbox", False), ("None", False), ("All", True)],
+    ids=["uncheck-winner", "clear-selection", "select-all-after-outage"],
+)
+def test_comparison_selection(page: Page, live_server_url: str, action: str, failed: bool) -> None:
+    """Changing the model set invalidates old results without losing the upload."""
+    models = MODELS_TWO_LOADED["models"]
+    names = [model["name"] for model in models]
+    page.route("**/api/v1/models", lambda route: route.fulfill(json=MODELS_TWO_LOADED))
+    predictions = {
+        name: {"class_name": "sample", "confidence": score, "probabilities": {}}
+        for name, score in zip(names, (0.9, 0.1), strict=True)
+    }
+    endpoint = "**/api/v1/predict/compare?*"
+    page.route(endpoint, lambda route: route.fulfill(json={"predictions": predictions}))
+    if failed:
+        page.route(
+            endpoint, lambda route: route.fulfill(status=503, json={"detail": "Offline"}), times=1
+        )
+    page.goto(f"{live_server_url}/compare")
+    page.locator('input[type="file"]').set_input_files(
+        {"name": "scan.png", "mimeType": "image/png", "buffer": create_png_1x1()}
+    )
+    checkbox = page.get_by_role("checkbox").first
+    if action == "All":
+        checkbox.uncheck()
+    compare = page.get_by_role("button", name="Compare", exact=True)
+    compare.click()
+    winner = page.get_by_text(f"{names[0]} → sample", exact=True)
+    error = page.get_by_text("Offline", exact=True)
+    expect(error if failed else winner).to_be_visible()
+    if action == "checkbox":
+        checkbox.uncheck()
+    else:
+        page.get_by_role("button", name=action, exact=True).click()
+    expect(error).to_be_hidden()
+    expect(winner).to_be_hidden()
+    expect(page.get_by_role("heading", name=names[0], exact=True)).to_have_count(0)
+    expect(page.get_by_alt_text("Preview")).to_be_visible()
+    if action != "All":
+        page.get_by_role("button", name="All", exact=True).click()
+    expect(winner).to_be_hidden()
+    compare.click()
+    expect(winner).to_be_visible()
+    page.get_by_role("button", name="All", exact=True).click()
+    expect(winner).to_be_visible()

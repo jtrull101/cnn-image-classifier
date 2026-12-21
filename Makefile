@@ -198,7 +198,7 @@ install-hooks: ## Point Git at .githooks (format check, lint, staged secret scan
 chart-test: ## Verify comparison and prediction previews and chart rendering
 	mkdir -p scripts/ui/build
 	{ echo 'export default {'; sed -n '/^        setFile(file) {/,/^        },/p; /^        clearFile() {/,/^        },/p; /^        renderChart() {/,/^        },/p' apps/api/img_classifier_api/templates/predict.html; echo '};'; } > scripts/ui/build/chart.mjs
-	{ echo 'export default {'; sed -n '/^        setFile(file) {/,/^        top3(/ { /^        top3(/!p; }' apps/api/img_classifier_api/templates/compare.html; echo '};'; } > scripts/ui/build/comparison.mjs
+	{ echo 'export default {'; sed -n '/^        async init() {/,/^        },/p; /^        setFile(file) {/,/^        top3(/ { /^        top3(/!p; }' apps/api/img_classifier_api/templates/compare.html; echo '};'; } > scripts/ui/build/comparison.mjs
 	node --test scripts/ui/chart.test.mjs
 
 chart-mutation: chart-test ## Mutation-test prediction previews and charts

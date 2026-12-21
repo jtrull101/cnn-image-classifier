@@ -320,8 +320,14 @@ function comparePage() {
             return best;
         },
 
+        /** A completed comparison belongs only to the selection submitted. */
         async init() {
             await this.loadModels();
+            this.$watch("selectedModels", (next, previous) => {
+                if (next.length === previous.length && next.every(name => previous.includes(name))) return;
+                this.results = null;
+                this.error = null;
+            });
         },
 
         async loadModels() {
