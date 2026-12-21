@@ -475,3 +475,20 @@ Both transports passed the two-client WebSocket test. After normal closure
 of one client, the survivor received completion. The returning client read
 the missed result by job ID and both received the next cancellation. This
 does not establish durable replay or recovery from abrupt browser network loss.
+
+## Five model names at the HealthScanAI limit
+
+- [x] Reproduce rejection of a full selection with multibyte names.
+- [x] Fit five 512-character names plus the generated filename and framing.
+- [x] Preserve rejection one byte over the envelope and above the image ceiling.
+
+Exercise unit boundaries, live positive and negative integration at capacity,
+and run mutation testing. The listener still uses bounded unary requests.
+No new dependency or fault mode. Check existing load and chaos coverage.
+
+The 4,096-byte guard rejected both exact-limit cases before inference.
+At 8,192 bytes all six cases passed. Five names of 512 three-byte characters
+require 7,680 bytes plus framing. The generated filename fits in the remaining
+space. The registry still limits new aliases to 255 UTF-8 bytes. A missing
+name returns a per-model error, including when repeated. The image ceiling
+is unchanged. The shared listener receive limit increases by 4 KiB for all RPCs.

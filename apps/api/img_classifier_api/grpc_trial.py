@@ -42,7 +42,8 @@ logger = logging.getLogger(__name__)
 _BEARER = re.compile(r"bearer (\S+)", re.IGNORECASE)
 _ADDRESS = "IMG_CLASSIFIER_GRPC_ADDRESS"
 _TLS_DIR = "IMG_CLASSIFIER_GRPC_TLS_DIR"
-_ENVELOPE_BYTES = 4096
+# Five 512-character selections can use 7,680 UTF-8 bytes before filename and framing.
+_ENVELOPE_BYTES = 8192
 _DRAIN_SECONDS = 5
 _SERVICE = "classifier.v1.ClassifierService"
 _FAILURES = {

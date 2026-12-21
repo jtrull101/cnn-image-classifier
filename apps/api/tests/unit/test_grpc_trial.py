@@ -439,7 +439,7 @@ async def test_listener_configuration_and_drain(monkeypatch: pytest.MonkeyPatch)
             raise RuntimeError("lifespan interrupted")
     server.stop.assert_awaited_once_with(5)
     create.assert_called_once_with(
-        options=(("grpc.max_receive_message_length", 4352), ("grpc.so_reuseport", 0))
+        options=(("grpc.max_receive_message_length", 8448), ("grpc.so_reuseport", 0))
     )
     credentials.assert_called_once_with(
         [(b"/tls/server.key", b"/tls/server.crt")],
@@ -922,6 +922,27 @@ async def test_compare_predictions(
     )
 
 
+async def test_compare_full_utf8_envelope(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A full envelope still yields one error for a repeated unknown model."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    predict = AsyncMock(side_effect=ValueError("unknown model"))
+    monkeypatch.setattr(grpc_trial, "predict_bytes", predict)
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    name = "界" * 512
+    request = rpc.ComparePredictionsRequest(
+        image=b"a", image_name="n" * 492, model_names=(name,) * 5
+    )
+    assert request.ByteSize() - len(request.image) == 8192
+    response = await service.ComparePredictions(request, _context(signer.token(USER_ROLE)))
+    predict.assert_awaited_once_with(app, b"a", name)
+    assert response == rpc.ComparePredictionsResponse(
+        image_name=request.image_name,
+        predictions={name: PredictResponse(class_name="ERROR", model_name=name)},
+    )
+
+
 @pytest.mark.parametrize(
     ("image", "filename", "names", "code", "detail"),
     [
@@ -935,7 +956,7 @@ async def test_compare_predictions(
         ),
         pytest.param(
             b"a",
-            "n" * 4091,
+            "n" * 8187,
             (),
             StatusCode.INVALID_ARGUMENT,
             "No models available for comparison",
@@ -946,17 +967,18 @@ async def test_compare_predictions(
         ),
         pytest.param(
             b"a",
-            "n" * 4092,
+            "n" * 8188,
             (),
             StatusCode.RESOURCE_EXHAUSTED,
             "Upload limit exceeded",
             id="envelope",
         ),
-        # Five 816-byte strings with three framing bytes each, plus two for the image.
+        # Five framed UTF-8 names take 7,695 bytes. The two bytes framing the
+        # image and three framing the filename leave 492 bytes at the boundary.
         pytest.param(
             b"a",
-            "",
-            ("é" * 408,) * 5,
+            "n" * 493,
+            ("界" * 512,) * 5,
             StatusCode.RESOURCE_EXHAUSTED,
             "Upload limit exceeded",
             id="duplicate-utf8-models-one-byte-over",

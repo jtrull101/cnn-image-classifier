@@ -301,7 +301,7 @@ removes its registry entry and leaves its file on disk.
 to compare all loaded models. The response maps each name to its scores. A model
 that fails returns `ERROR`, zero confidence and no probabilities. An empty registry
 with no names returns `INVALID_ARGUMENT`. The image upload limit applies, with up
-to 4,096 additional bytes for the remaining protobuf fields and framing. Both
+to 8,192 additional bytes for the remaining protobuf fields and framing. Both
 `Predict` and `ComparePredictions` leave prediction history unchanged.
 
 Set `IMG_CLASSIFIER_MAX_UPLOAD_BYTES` in the Compose environment to limit each
@@ -391,7 +391,7 @@ A channel reconnect alone reuses credentials loaded at startup.
 The selector covers all 17 unary operations and both streams. There is no
 automatic fallback. HTTP remains the default until rollout is approved.
 
-For gRPC comparisons, the serialized request has a 4,096-byte allowance
+For gRPC comparisons, the serialized request has a 8,192-byte allowance
 above the actual image length. This includes Protobuf tags and lengths,
 the generated image name and every UTF-8 model name, including duplicates.
 HealthScanAI limits comparisons to five names. That count alone cannot
