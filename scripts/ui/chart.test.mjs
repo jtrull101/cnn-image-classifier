@@ -297,3 +297,14 @@ test("inventory keeps the first active name when a later page differs", async ()
     models: [{ name: "first" }, { name: "last" }],
   });
 });
+
+test("dataset inventory retains its root and all item counts", async () => {
+  const first = { name: "a", num_items: 2 };
+  const last = { name: "z", num_items: 3 };
+  const pages = new Map([
+    ["/api/v1/datasets", { datasets: [first], datasets_dir: "/data", next_cursor: "a/+" }],
+    ["/api/v1/datasets?cursor=a%2F%2B", { datasets: [last], next_cursor: null }],
+  ]);
+  const api = { ...inventory, get: async url => pages.get(url) };
+  assert.deepEqual(await api.datasetInventory(), { datasets: [first, last], datasets_dir: "/data" });
+});

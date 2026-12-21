@@ -246,5 +246,21 @@ include a 5,000-page synthetic load and malformed cursors. Stryker detected
 103 mutants (102 kills and one timeout). All 1,012 API unit tests passed
 with the repository pytest configuration.
 
-- [ ] Finish make check on an isolated runner. Local Docker socket timeouts
+- [x] Finish make check locally after Docker recovered. Earlier socket timeouts
   and a Ryuk conflict stopped the run at 51 passes, 3 failures and 6 errors.
+
+## Dataset inventory
+
+- [x] Reproduce missing rows and incorrect totals with multiple dataset pages.
+- [x] Use the shared inventory loader and keep failures atomic on refresh.
+- [x] Test valid and malformed continuations, an interrupted refresh with
+  recovery, large inventories, sustained client paging, mutation and axe.
+
+At 20024cc3 Chromium showed 1 of 2 and 100 of 101 datasets. The shared
+loader now preserves the previous inventory and item total through a
+second-page 503. A successful refresh replaces both and clears the alert.
+All 82 browser tests and four focused axe scans passed. Twelve Node tests
+covered cursor handling and sustained client paging. Stryker killed 109
+mutants with one timeout and no survivors. Rebuilding UI assets produced
+no differences. Local make check passed 2,200 tests at 96.85% coverage,
+including the container cases that previously timed out.
