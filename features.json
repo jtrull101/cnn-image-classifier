@@ -96,10 +96,10 @@
   {
     "id": "fastapi-ui-enhancement",
     "title": "Full-featured web UI for the classifier API",
-    "status": "planned",
+    "status": "in_progress",
     "plan": "plans/fastapi-ui-enhancement/plan.md",
-    "tests": [],
-    "notes": "Tracker lists phases 1-2 completed, phase 0 in progress, 3-7 pending; not re-verified"
+    "tests": ["make docs", "tests/unit/test_docs_nav.py"],
+    "notes": "Feature 6.4 guide verified against all 35 published operations and an isolated HTTPS stack. Other UI phases remain open."
   },
   {
     "id": "fix-api-training-model-path",

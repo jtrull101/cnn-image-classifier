@@ -204,59 +204,16 @@ alz-mri-neural-network/
 
 ## Usage
 
-### Start the API
+### Use the web app and API
 
-```powershell
-## Usage
+From the repository root, run `make up-local` for a local stack with Keycloak.
+Follow [local sign-in](docs/SSO.md#run-it-alone-with-its-own-keycloak) to trust the
+local certificates and open `https://localhost`. Choose **Predict** to classify
+an image with a loaded model.
 
-### Start the API (New FastAPI)
-
-```bash
-# Start the modern FastAPI server
-cd apps/api
-python run_api.py
-
-# Or with uvicorn directly
-uvicorn img_classifier_api.app:app --reload
-```
-
-Navigate to:
-- **Web Interface**: http://localhost:8000
-- **API Documentation**: http://localhost:8000/docs
-- **Alternative Docs**: http://localhost:8000/redoc
-
-### API Endpoints
-
-**GET /** - Modern web interface with drag-and-drop upload
-
-**POST /api/v1/predict** - Classify an image
-```python
-import requests
-
-response = requests.post(
-    "http://localhost:8000/api/v1/predict", files={"file": open("image.jpg", "rb")}
-)
-result = response.json()
-print(f"Class: {result['class_name']}")
-print(f"Confidence: {result['confidence']:.2%}")
-print(f"Probabilities: {result['probabilities']}")
-```
-
-**GET /api/v1/models** - List available models
-```python
-import requests
-
-response = requests.get("http://localhost:8000/api/v1/models")
-models = response.json()
-print(f"Loaded models: {models['models']}")
-```
-
-### Features
-- **Multi-Model Support**: Load and switch between models
-- **Auto-Discovery**: Finds best available model automatically
-- **Modern UI**: Responsive interface with drag-and-drop
-- **API Docs**: Auto-generated Swagger/ReDoc documentation
-- **Generic**: Works with any image classification model
+The [browser and API guide](docs/UI.md) covers loading models, comparing
+predictions, using authenticated requests and tracking training jobs.
+See the [OpenAPI contract](apps/api/openapi.json) for request and response schemas.
 
 ### Training
 
