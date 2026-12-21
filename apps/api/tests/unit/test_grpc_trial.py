@@ -923,11 +923,12 @@ async def test_compare_predictions(
 
 
 @pytest.mark.parametrize(
-    ("image", "filename", "code", "detail"),
+    ("image", "filename", "names", "code", "detail"),
     [
         pytest.param(
             b"a",
             "",
+            (),
             StatusCode.INVALID_ARGUMENT,
             "No models available for comparison",
             id="empty-registry",
@@ -935,18 +936,40 @@ async def test_compare_predictions(
         pytest.param(
             b"a",
             "n" * 4091,
+            (),
             StatusCode.INVALID_ARGUMENT,
             "No models available for comparison",
             id="exact-envelope",
         ),
-        pytest.param(b"ab", "", StatusCode.RESOURCE_EXHAUSTED, "Upload limit exceeded", id="image"),
         pytest.param(
-            b"a", "n" * 4092, StatusCode.RESOURCE_EXHAUSTED, "Upload limit exceeded", id="envelope"
+            b"ab", "", (), StatusCode.RESOURCE_EXHAUSTED, "Upload limit exceeded", id="image"
+        ),
+        pytest.param(
+            b"a",
+            "n" * 4092,
+            (),
+            StatusCode.RESOURCE_EXHAUSTED,
+            "Upload limit exceeded",
+            id="envelope",
+        ),
+        # Five 816-byte strings with three framing bytes each, plus two for the image.
+        pytest.param(
+            b"a",
+            "",
+            ("é" * 408,) * 5,
+            StatusCode.RESOURCE_EXHAUSTED,
+            "Upload limit exceeded",
+            id="duplicate-utf8-models-one-byte-over",
         ),
     ],
 )
 async def test_compare_rejects_before_inference(
-    monkeypatch: pytest.MonkeyPatch, image: bytes, filename: str, code: StatusCode, detail: str
+    monkeypatch: pytest.MonkeyPatch,
+    image: bytes,
+    filename: str,
+    names: tuple[str, ...],
+    code: StatusCode,
+    detail: str,
 ) -> None:
     """Bound both the encoded image and the remaining request metadata."""
     signer = Signer.generate()
@@ -958,7 +981,8 @@ async def test_compare_rejects_before_inference(
     context = _context(signer.token(USER_ROLE))
     with pytest.raises(aio.AbortError):
         await service.ComparePredictions(
-            rpc.ComparePredictionsRequest(image=image, image_name=filename), context
+            rpc.ComparePredictionsRequest(image=image, image_name=filename, model_names=names),
+            context,
         )
     context.abort.assert_awaited_once_with(code, detail)
 

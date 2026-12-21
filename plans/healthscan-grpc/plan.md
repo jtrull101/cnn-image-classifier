@@ -450,3 +450,28 @@ No loading permissions changed.
 
 The authenticated HTTP and gRPC inventories matched with unique paths.
 The full check passed 2,285 tests with 96.83% coverage.
+
+## Comparison metadata and cutover evidence
+
+- [x] Verify five repeated UTF-8 names count toward the wire limit before deduplication.
+- [x] Reconcile the latest paired benchmark and client recovery evidence.
+
+Unit and negative coverage exercise one byte above the envelope. The existing
+exact-limit case covers acceptance. No runtime changes or new integration,
+load, stress, chaos or mutation targets.
+
+All five boundary cases passed. The duplicate-name case used 4,097 bytes
+outside a one-byte image. Chunking the image would leave this metadata
+unchanged. The browser comparison count limit alone cannot ensure parity.
+
+HealthScanAI at 197f873 records four paired runs at classifier 3c274934.
+All 5,600 calls across seven routes succeeded. Third-page dataset lookup
+p99 fell from 409.19 ms over HTTPS to 225.85 ms over gRPC. HTTPS had lower
+list p95 in three pairs. Prediction p95 changed direction between workloads.
+See the dataset pagination section of `plans/classifier-grpc/benchmark.md`
+in HealthScanAI. Keep HTTP as default pending agreed rollout criteria.
+
+Both transports passed the two-client WebSocket test. After normal closure
+of one client, the survivor received completion. The returning client read
+the missed result by job ID and both received the next cancellation. This
+does not establish durable replay or recovery from abrupt browser network loss.

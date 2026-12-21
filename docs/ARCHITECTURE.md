@@ -391,6 +391,13 @@ A channel reconnect alone reuses credentials loaded at startup.
 The selector covers all 17 unary operations and both streams. There is no
 automatic fallback. HTTP remains the default until rollout is approved.
 
+For gRPC comparisons, the serialized request has a 4,096-byte allowance
+above the actual image length. This includes Protobuf tags and lengths,
+the generated image name and every UTF-8 model name, including duplicates.
+HealthScanAI limits comparisons to five names. That count alone cannot
+guarantee the request fits. An oversized envelope returns
+`RESOURCE_EXHAUSTED` even for a small image.
+
 ### Build and verify bindings
 
 Edit `proto/classifier/v1/classifier.proto` and run `make grpc` on Linux amd64.
