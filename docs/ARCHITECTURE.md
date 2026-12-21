@@ -286,6 +286,12 @@ The job RPCs read the same in-process state as HTTP. `GetDownloadStatus` and
 start with that snapshot and close after a terminal event. Training cancellation
 is terminal. Unreported scores remain absent even when other metrics are zero.
 
+The classifier validates the bearer token when a watch opens. Expiry alone
+does not close an established watch. Set a bounded stream deadline to limit
+how long the subscription can remain active. Each reconnect requires a valid
+token. An expired token returns `UNAUTHENTICATED` before the first snapshot.
+After renewal, reopen the watch by job ID to read the current state.
+
 `ListModels`, `ListDatasets` and `ListTrainingJobs` accept an optional limit (1 to
 1,000) and the same opaque cursor as their HTTP counterparts. The default page
 holds 100 models or datasets, or 50 training jobs. Pass `next_cursor` back as

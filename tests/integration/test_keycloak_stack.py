@@ -16,10 +16,11 @@ import uuid
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from html import unescape
 from pathlib import Path
 from threading import Barrier
+from typing import Self
 from urllib.parse import urlsplit, urlunsplit
 
 import grpc
@@ -31,6 +32,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from google.protobuf.json_format import ParseDict
+from jwt import api_jwt
 from PIL import Image
 from tests.chaos import ScenarioBuilder, Trigger
 from websockets.asyncio.client import connect
@@ -780,6 +782,90 @@ def local_grpc_settings(stack: _Stack, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("IMG_CLASSIFIER_OIDC_CA_CERT", str(stack.work / "keycloak/ca.crt"))
     monkeypatch.setenv("IMG_CLASSIFIER_GRPC_ADDRESS", "127.0.0.1:0")
     monkeypatch.setenv("IMG_CLASSIFIER_GRPC_TLS_DIR", str(stack.work / "grpc"))
+
+
+class _ExpiredTokenClock(datetime):
+    """Advance only JWT claim validation past the test realm's five-minute lifetime."""
+
+    @classmethod
+    def now(cls, tz: tzinfo | None = None) -> Self:
+        """Keep RPC deadlines and certificate validity on the real clock."""
+        return super().now(tz) + timedelta(hours=1)
+
+
+@pytest.mark.usefixtures("local_grpc_settings")
+async def test_stream_token_expiry(stack: _Stack, running_jobs: str) -> None:
+    """Authenticate each watch at admission and require valid credentials on reconnect."""
+    from img_classifier_api.app import app, health_check, telemetry
+    from img_classifier_api.grpc_trial import grpc_listener
+    from img_classifier_api.routers import datasets, training
+
+    job_id = running_jobs
+    loop = asyncio.get_running_loop()
+    token = _metadata(stack)
+    train = rpc.WatchTrainingRequest(job_id=job_id)
+    download = rpc.WatchDownloadRequest(job_id=job_id)
+
+    async with (
+        grpc_listener(app, health_check, telemetry) as port,
+        grpc.aio.secure_channel(f"127.0.0.1:{port}", _credentials(stack)) as channel,
+    ):
+        stub = ClassifierServiceStub(channel)
+        jobs = stub.WatchTraining(train, metadata=token, timeout=_TIMEOUT)
+        files = stub.WatchDownload(download, metadata=token, timeout=_TIMEOUT)
+        assert (await jobs.read()).snapshot.status == "queued"
+        assert (await files.read()).status == "running"
+
+        async def expired() -> None:
+            """Reject new watches before any snapshot while the original calls finish."""
+            for watch in (
+                stub.WatchTraining(train, metadata=token, timeout=_TIMEOUT),
+                stub.WatchDownload(download, metadata=token, timeout=_TIMEOUT),
+            ):
+                with pytest.raises(grpc.aio.AioRpcError) as refused:
+                    await watch.read()
+                assert refused.value.code() == grpc.StatusCode.UNAUTHENTICATED
+                assert refused.value.details() == "Invalid credentials"
+            completed = datetime.now(UTC)
+            training.training_jobs.update(
+                job_id, status=training.JobStatus.CANCELLED, completed_at=completed
+            )
+            training.publish_training_status(job_id)
+            datasets.download_jobs.update(
+                job_id, status=datasets.DownloadJobStatus.COMPLETED, completed_at=completed
+            )
+            datasets.publish_download_status(job_id)
+            assert (await jobs.read()).snapshot.status == "cancelled"
+            assert (await files.read()).status == "completed"
+            assert await jobs.read() is grpc.aio.EOF
+            assert await files.read() is grpc.aio.EOF
+
+        async def recovered() -> None:
+            """Read each terminal snapshot exactly once after renewing credentials."""
+            renewed = await asyncio.to_thread(_metadata, stack)
+            if renewed == token:
+                pytest.fail("Keycloak did not issue a distinct access token")
+            resumed = stub.WatchTraining(train, metadata=renewed, timeout=_TIMEOUT)
+            restored = stub.WatchDownload(download, metadata=renewed, timeout=_TIMEOUT)
+            assert (await resumed.read()).snapshot.status == "cancelled"
+            assert (await restored.read()).status == "completed"
+            assert await resumed.read() is grpc.aio.EOF
+            assert await restored.read() is grpc.aio.EOF
+
+        # The shared scenario runs synchronous steps. Keep the listener's event loop free.
+        with pytest.MonkeyPatch.context() as clock:
+            scenario = (
+                ScenarioBuilder("bearer expires during active classifier watches")
+                .trigger(
+                    Trigger(
+                        lambda: clock.setattr(api_jwt, "datetime", _ExpiredTokenClock), clock.undo
+                    )
+                )
+                .during(lambda: asyncio.run_coroutine_threadsafe(expired(), loop).result(_TIMEOUT))
+                .after(lambda: asyncio.run_coroutine_threadsafe(recovered(), loop).result(_TIMEOUT))
+                .build()
+            )
+            await asyncio.to_thread(scenario.run)
 
 
 @pytest.mark.usefixtures("local_grpc_settings")

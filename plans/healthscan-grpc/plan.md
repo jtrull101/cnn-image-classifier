@@ -508,3 +508,21 @@ fault. Expired and future certificates produced UNAVAILABLE on fresh
 channels. This covers transport identity at handshake time. It does not
 test token expiry during a stream. The full check passed 2,289 tests with
 96.83% coverage. Only the integration fixture and tracking changed.
+
+## Bearer expiry during job streams
+
+- [x] Open both watches with a real Keycloak token and advance the JWT verifier clock.
+- [x] Verify expired reconnects fail, open calls finish and new credentials recover.
+
+Exercise the shared chaos framework on an isolated mTLS listener with
+real job stores. Integration covers positive delivery, negative reconnects
+and recovery. This characterizes authentication at admission. No production
+unit, capacity, load or mutation target changes.
+
+At 135e63d8 the live Keycloak and mTLS test advanced only the JWT
+validation clock by one hour. Both new RPCs rejected the original token
+before sending data. Already admitted watches delivered cancellation and
+download completion, then EOF. After restoring the clock, a distinct
+service token read each terminal snapshot once on the same channel.
+The full check passed 2,290 tests at 96.83% coverage. This test uses
+the Python client and leaves the production authentication policy intact.
