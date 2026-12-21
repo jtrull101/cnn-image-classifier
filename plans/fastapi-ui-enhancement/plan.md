@@ -210,3 +210,22 @@ selection of equal length killed the surviving every-to-some mutant.
 Stryker killed all 79 mutants.
 All 74 Chromium tests passed. The full check passed 2,198 tests at 96.85%
 coverage. Regenerating the UI assets produced no differences.
+
+## Comparison inventory pagination
+
+- [x] Reproduce a missing model on page two and a failed continuation in Chromium.
+- [x] Collect pages before selection. Reject blank or repeated tokens and allow retry.
+- [x] Test normal and invalid input in Node, large inventories and injected
+  failure in Chromium, accessibility, mutation and full checks. No new service
+  or capacity limit. Verify linear request counts for sustained pagination.
+
+At f31541e9 Chromium showed only the first model and no retry control.
+The new cases verify 101 choices, exact URL encoding, and recovery after
+an injected second-page 503 with no partial selection. All 77 Chromium
+tests passed. Four focused axe 4.14.1 scans passed after fixing the retry
+message contrast. Regenerating assets produced no changes.
+
+Ten Node cases passed, including malformed continuations and 50 synthetic
+100-page reads within one second each, with exactly 5,000 requests.
+This measures client processing only. Stryker reported 101 kills, one
+timeout and zero survivors. The full check passed 2,198 tests at 96.73%.

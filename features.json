@@ -102,6 +102,7 @@
       "apps/api/tests/e2e/test_compare_page.py",
       "apps/api/tests/e2e/test_compare_page.py::test_comparison_preview_lifetime",
       "apps/api/tests/e2e/test_compare_page.py::test_comparison_selection",
+      "apps/api/tests/e2e/test_compare_page.py::test_comparison_inventory",
       "apps/api/tests/e2e/test_predict_page.py::test_pending_prediction_inputs",
       "apps/api/tests/e2e/test_predict_page.py::test_preview_order",
       "apps/api/tests/e2e/test_predict_page.py::test_failed_preview",

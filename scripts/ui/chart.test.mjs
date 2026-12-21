@@ -227,3 +227,60 @@ test("selection changes clear the outcome and preserve the upload", async () => 
     assert.equal(state.selectedModels, selection);
   }
 });
+
+for (const [scenario, terminal] of [
+  ["end", null], ["absent", undefined], ["blank", " "], ["cycle", "a+/="],
+]) {
+  test(`comparison inventory: ${scenario}`, async () => {
+    const state = { ...comparison, availableModels: [], selectedModels: [] };
+    const urls = [];
+    const cursors = ["a+/=", "second", terminal];
+    globalThis.window = { utils: { api: {
+      /** Return one model per page, with a bounded request count even under mutation. */
+      async get(url) {
+        urls.push(url);
+        if (urls.length > cursors.length) throw new Error("unexpected request");
+        assert.equal(state.inventoryState, "loading");
+        assert.deepEqual(state.availableModels, []);
+        return { models: [{ name: String(urls.length) }], next_cursor: cursors[urls.length - 1] };
+      },
+    } } };
+    await state.loadModels();
+    assert.deepEqual(urls, ["/api/v1/models", "/api/v1/models?cursor=a%2B%2F%3D", "/api/v1/models?cursor=second"]);
+    const names = terminal == null ? ["1", "2", "3"] : [];
+    assert.equal(state.inventoryState, terminal == null ? "ready" : "failed");
+    assert.deepEqual(state.selectedModels, names);
+    assert.deepEqual(state.availableModels, names.map(name => ({ name })));
+  });
+}
+
+test("sustained comparison paging makes one request per page", async () => {
+  const pages = 100;
+  const reads = 50;
+  const budgetMs = 1000;
+  let requests = 0;
+  globalThis.window = { utils: { api: {
+    /** Serve deterministic cursor chains without network latency. */
+    async get(url) {
+      requests++;
+      if (requests > pages * reads) throw new Error("unexpected request");
+      const index = Number(new URL(url, "https://example.test").searchParams.get("cursor"));
+      return {
+        models: [{ name: String(index) }],
+        next_cursor: index + 1 < pages ? String(index + 1) : null,
+      };
+    },
+  } } };
+  const durations = [];
+  for (let read = 0; read < reads; read++) {
+    const state = { ...comparison };
+    const start = performance.now();
+    await state.loadModels();
+    durations.push(performance.now() - start);
+    assert.equal(state.inventoryState, "ready");
+    assert.equal(state.selectedModels.length, pages);
+    assert.equal(state.selectedModels.at(-1), String(pages - 1));
+  }
+  assert.equal(requests, pages * reads);
+  assert.ok(Math.max(...durations) < budgetMs);
+});

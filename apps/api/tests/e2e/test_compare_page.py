@@ -201,3 +201,41 @@ def test_comparison_selection(page: Page, live_server_url: str, action: str, fai
     expect(winner).to_be_visible()
     page.get_by_role("button", name="All", exact=True).click()
     expect(winner).to_be_visible()
+
+
+@pytest.mark.parametrize(
+    ("outage", "page_size"),
+    [(False, 1), (True, 1), (False, 100)],
+    ids=["two-pages", "page-two-retry", "past-default-limit"],
+)
+def test_comparison_inventory(
+    page: Page, live_server_url: str, outage: bool, page_size: int
+) -> None:
+    """Select all pages together and restart from the beginning after a failed page."""
+    first, last = MODELS_TWO_LOADED["models"]
+    models = [dict(first, name=f"model-{i}") for i in range(page_size)]
+    requests: list[str] = []
+
+    def serve(route: Route) -> None:
+        """Fail only the first continuation in the outage case."""
+        query = route.request.url.partition("?")[2]
+        requests.append(query)
+        if not query:
+            route.fulfill(json={"models": models, "next_cursor": "a+/="})
+        elif outage and requests.count(query) == 1:
+            route.fulfill(status=503)
+        else:
+            route.fulfill(json={"models": [last], "next_cursor": None})
+
+    page.route("**/api/v1/models*", serve)
+    page.goto(f"{live_server_url}/compare")
+    choices = page.get_by_role("checkbox")
+    if outage:
+        retry = page.get_by_role("button", name="Retry loading models")
+        expect(retry).to_be_visible()
+        expect(choices).to_have_count(0)
+        retry.click()
+    expect(choices).to_have_count(page_size + 1)
+    expect(choices.last).to_be_checked()
+    # The global active-model indicator independently requests the first page.
+    assert requests == [""] + ["", "cursor=a%2B%2F%3D"] * (2 if outage else 1)
