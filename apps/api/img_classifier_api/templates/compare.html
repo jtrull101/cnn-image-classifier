@@ -67,7 +67,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                                 </svg>
                                 <p class="text-sm font-semibold text-base-content">Click or drag & drop</p>
-                                <p class="text-xs text-base-content/50 mt-1">PNG, JPG up to 10 MB</p>
+                                <p class="text-xs text-base-content/80 mt-1">PNG, JPG up to 10 MB</p>
                             </div>
                         </template>
                         <template x-if="previewUrl">
@@ -345,17 +345,22 @@ function comparePage() {
             if (file && file.type.startsWith("image/")) this.setFile(file);
         },
 
+        /** Create the next preview before releasing the current one. */
         setFile(file) {
-            this.selectedFile = file;
-            this.previewUrl = URL.createObjectURL(file);
-            this.results = null;
-            this.error = null;
+            this.replacePreview(file, URL.createObjectURL(file));
         },
 
+        /** Allow the same file to trigger a new selection after clearing. */
         clearFile() {
-            this.selectedFile = null;
+            this.$refs.fileInput.value = "";
+            this.replacePreview(null, null);
+        },
+
+        /** Release the previous blob and discard results tied to it. */
+        replacePreview(file, url) {
             if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
-            this.previewUrl = null;
+            this.selectedFile = file;
+            this.previewUrl = url;
             this.results = null;
             this.error = null;
         },

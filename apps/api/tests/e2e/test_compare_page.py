@@ -119,3 +119,36 @@ def test_pending_comparison_inputs(page: Page, live_server_url: str, success: bo
     clear.click()
     expect(preview).not_to_be_visible()
     expect(compare).to_be_disabled()
+
+
+@pytest.mark.parametrize("replace", [False, True], ids=["clear", "replace"])
+def test_comparison_preview_lifetime(page: Page, live_server_url: str, replace: bool) -> None:
+    """Discarded previews must stop resolving and cleared files must be selectable again."""
+    page.route("**/api/v1/models", lambda route: route.fulfill(json=MODELS_TWO_LOADED))
+    page.goto(f"{live_server_url}/compare")
+    upload = page.locator('input[type="file"]')
+    preview = page.get_by_alt_text("Preview")
+    clear = page.get_by_role("button", name="Clear", exact=True)
+    image = create_png_1x1()
+    upload.set_input_files({"name": "first.png", "mimeType": "image/png", "buffer": image})
+    source = preview.get_attribute("src")
+    assert source
+    if replace:
+        upload.set_input_files({"name": "second.png", "mimeType": "image/png", "buffer": image})
+        expect(preview).not_to_have_attribute("src", source)
+        expect(page.get_by_text("second.png", exact=True)).to_be_visible()
+    else:
+        clear.click()
+        expect(preview).to_have_count(0)
+        expect(upload).to_have_value("")
+    assert page.evaluate(
+        """async source => {
+        const discarded = new Image();
+        discarded.src = source;
+        return discarded.decode().then(() => false, () => true);
+    }""",
+        source,
+    )
+    upload.set_input_files({"name": "first.png", "mimeType": "image/png", "buffer": image})
+    expect(page.get_by_text("first.png", exact=True)).to_be_visible()
+    preview.evaluate("image => image.decode()")

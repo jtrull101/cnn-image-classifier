@@ -1,4 +1,6 @@
-/** Verify the lifecycle and data of the template's Chart.js renderer. */
+/** Verify upload previews and the prediction chart directly from the templates. */
+import { resolveObjectURL } from "node:buffer";
+import comparison from "./build/comparison.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import renderer from "./build/chart.mjs";
@@ -120,4 +122,37 @@ test("only the selected file can supply a preview, even with identical names", a
   reads.get(first)("cleared");
   await Promise.resolve();
   assert.equal(state.previewUrl, null);
+});
+
+test("only the current comparison blob remains readable", async context => {
+  const revoke = context.mock.method(URL, "revokeObjectURL");
+  const fileInput = { value: "scan.png" };
+  const state = { ...comparison, $refs: { fileInput }, previewUrl: null };
+  const replacements = 100;
+  for (let index = 0; index < replacements; index++) {
+    const previous = state.previewUrl;
+    const file = new File([String(index)], "scan.png");
+    state.results = {};
+    state.error = "previous";
+    state.setFile(file);
+    assert.equal(state.selectedFile, file);
+    assert.equal(state.results, null);
+    assert.equal(state.error, null);
+    assert.equal(revoke.mock.callCount(), index);
+    if (previous) assert.equal(resolveObjectURL(previous), undefined);
+    assert.equal(await resolveObjectURL(state.previewUrl).text(), String(index));
+  }
+  const last = state.previewUrl;
+  const selected = state.selectedFile;
+  assert.throws(() => state.setFile({}), TypeError);
+  assert.equal(state.selectedFile, selected);
+  assert.equal(state.previewUrl, last);
+  assert.ok(resolveObjectURL(last));
+  state.clearFile();
+  assert.equal(fileInput.value, "");
+  assert.equal(state.selectedFile, null);
+  assert.equal(state.previewUrl, null);
+  assert.equal(resolveObjectURL(last), undefined);
+  state.clearFile();
+  assert.equal(revoke.mock.callCount(), replacements);
 });

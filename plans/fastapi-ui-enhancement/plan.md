@@ -155,3 +155,22 @@ Stryker killed 51 of 51 preview and chart mutants. Axe flagged the upload
 hint during replacement. Increasing contrast cleared all four fieldset scans.
 All 67 Chromium cases passed. The full check passed 2,196 Python tests
 with 96.77% coverage. Rebuilding the UI assets produced no changes.
+
+## Comparison preview lifetime
+
+- [x] Reproduce retained blob URLs on replacement and retained file selection after Clear.
+- [x] Release obsolete previews and allow immediate reselection of the same upload.
+
+Check state and repeated changes in Node with real blob URLs, browser
+integration and recovery after clear in Chromium, and Stryker mutations.
+Inject URL creation failure to verify the current preview survives.
+No service requests or sustained server load changes.
+
+Both new browser cases failed on 97b7a6a6. Chromium decoded a replaced
+blob and retained the file input after Clear. Both now pass. Node verified
+100 consecutive replacements, two clears and a failed allocation without
+losing the active image. Stryker killed all 61 mutants including ten in
+comparison preview handling. Axe found low contrast in the empty upload
+hint after Clear. All five upload-zone scans passed after increasing contrast.
+All 69 Chromium tests passed. The full check passed 2,198 tests at 96.73%
+coverage. Rebuilding the committed assets produced no differences.
