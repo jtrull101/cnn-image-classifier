@@ -16,7 +16,7 @@ import uuid
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from html import unescape
 from pathlib import Path
 from threading import Barrier
@@ -27,6 +27,9 @@ import httpx
 import pytest
 from classifier.v1 import classifier_pb2 as rpc
 from classifier.v1.classifier_pb2_grpc import ClassifierServiceStub
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from google.protobuf.json_format import ParseDict
 from PIL import Image
 from tests.chaos import ScenarioBuilder, Trigger
@@ -131,6 +134,8 @@ def _grpc_certificates(work: Path) -> None:
             "/CN=healthscan",
             "-addext",
             "extendedKeyUsage=clientAuth",
+            "-addext",
+            "basicConstraints=critical,CA:TRUE",
             "-out",
             str(tls / "client-ca.crt"),
             "-keyout",
@@ -500,6 +505,74 @@ def test_grpc_authentication(
             rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT
         )
     assert caught.value.code() == expected
+
+
+@pytest.mark.parametrize("offset", [-1, 1], ids=["expired", "not-yet-valid"])
+def test_grpc_client_validity(stack: _Stack, offset: int) -> None:
+    """Isolate client certificate validity from trust, key identity and token lifetime."""
+    metadata = _metadata(stack)
+    issuer = x509.load_pem_x509_certificate((stack.work / "grpc/client-ca.crt").read_bytes())
+    authority = serialization.load_pem_private_key((stack.work / "client.key").read_bytes(), None)
+    assert isinstance(authority, rsa.RSAPrivateKey)
+    key = ec.generate_private_key(ec.SECP256R1())
+    now = datetime.now(UTC)
+    window = timedelta(hours=1)
+
+    def credentials(center: datetime) -> grpc.ChannelCredentials:
+        """Sign the same client public key for a distinct validity window."""
+        leaf = (
+            x509.CertificateBuilder()
+            .subject_name(x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "trial")]))
+            .issuer_name(issuer.subject)
+            .public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(center - window)
+            .not_valid_after(center + window)
+            .add_extension(x509.ExtendedKeyUsage([x509.ExtendedKeyUsageOID.CLIENT_AUTH]), False)
+            .sign(authority, hashes.SHA256())
+        )
+        return grpc.ssl_channel_credentials(
+            root_certificates=(stack.work / "keycloak/ca.crt").read_bytes(),
+            private_key=key.private_bytes(
+                serialization.Encoding.PEM,
+                serialization.PrivateFormat.PKCS8,
+                serialization.NoEncryption(),
+            ),
+            certificate_chain=leaf.public_bytes(serialization.Encoding.PEM),
+        )
+
+    valid = credentials(now)
+    invalid = credentials(now + timedelta(days=offset))
+    active = valid
+
+    def install(identity: grpc.ChannelCredentials) -> None:
+        """Change the identity presented by the next connection."""
+        nonlocal active
+        active = identity
+
+    def healthy() -> None:
+        """Open a new channel so TLS must authenticate the current leaf."""
+        with grpc.secure_channel(stack.addresses["grpc"], active) as channel:
+            health = ClassifierServiceStub(channel).GetHealth(
+                rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert health.status == "healthy"
+
+    def rejected() -> None:
+        """A bad client identity must fail at transport level before the RPC runs."""
+        with pytest.raises(grpc.RpcError) as failure:
+            healthy()
+        assert failure.value.code() == grpc.StatusCode.UNAVAILABLE
+
+    healthy()
+    (
+        ScenarioBuilder("client certificate outside validity window")
+        .trigger(Trigger(lambda: install(invalid), lambda: install(valid)))
+        .during(rejected)
+        .after(healthy)
+        .build()
+        .run()
+    )
 
 
 def test_grpc_unknown_download(stack: _Stack) -> None:

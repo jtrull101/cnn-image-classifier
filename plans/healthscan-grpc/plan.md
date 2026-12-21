@@ -492,3 +492,19 @@ require 7,680 bytes plus framing. The generated filename fits in the remaining
 space. The registry still limits new aliases to 255 UTF-8 bytes. A missing
 name returns a per-model error, including when repeated. The image ceiling
 is unchanged. The shared listener receive limit increases by 4 KiB for all RPCs.
+
+## Client identity validity windows
+
+- [x] Exercise expired and future client leaves signed by the trusted test issuer.
+- [x] Prove fresh handshakes recover with a valid leaf and the same bearer token.
+
+Use the shared chaos framework with the live Keycloak stack for integration,
+positive controls, negative rejection and credential recovery. No application
+unit, mutation, load or capacity changes. Avoid waiting for real expiry.
+
+Both validity scenarios passed against the live classifier. The same key,
+issuer and bearer token produced healthy responses before and after each
+fault. Expired and future certificates produced UNAVAILABLE on fresh
+channels. This covers transport identity at handshake time. It does not
+test token expiry during a stream. The full check passed 2,289 tests with
+96.83% coverage. Only the integration fixture and tracking changed.

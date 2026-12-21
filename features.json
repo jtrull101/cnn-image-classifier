@@ -283,6 +283,7 @@
       "apps/api/tests/unit/test_dataset_confinement.py",
       "apps/api/tests/unit/test_upload_limit.py",
       "tests/integration/test_keycloak_stack.py::test_training_concurrent_replays",
+      "tests/integration/test_keycloak_stack.py::test_grpc_client_validity",
       "apps/api/tests/unit/test_grpc_trial.py",
       "apps/api/tests/unit/test_grpc_trial.py::test_download_stream_releases_subscription",
       "apps/api/tests/unit/test_grpc_trial.py::test_rejected_calls",
