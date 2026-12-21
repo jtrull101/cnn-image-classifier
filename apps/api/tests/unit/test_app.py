@@ -46,6 +46,25 @@ class TestModelManager:
         assert manager.current_model_name is None
         assert len(manager.default_model_dirs) == 3
 
+    @pytest.mark.parametrize(
+        "repeats", [1, 2, 1024], ids=["distinct", "repeated-default", "many-repeats"]
+    )
+    def test_discover_models_preserves_priority(self, repeats: int) -> None:
+        """Scan each directory once while preserving same-named files under distinct roots."""
+        first, second = Path("/z"), Path("/a")
+        manager = ModelManager()
+        manager.default_model_dirs = [first, second] * repeats
+        with (
+            patch.object(Path, "exists", return_value=True) as exists,
+            patch.object(Path, "glob", autospec=True) as glob,
+        ):
+            glob.side_effect = lambda root, pattern: (
+                [root / "model.keras"] if pattern == "*.keras" else []
+            )
+            assert manager.discover_models() == [first / "model.keras", second / "model.keras"]
+        assert exists.call_count == 2
+        assert glob.call_count == 4
+
     def test_discover_models_no_models(self, manager, tmp_path):
         """Test discover_models when no models exist."""
         # Override default directories with non-existent paths

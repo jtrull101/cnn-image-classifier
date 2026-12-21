@@ -847,6 +847,7 @@ def test_model_lifecycle_across_transports(stack: _Stack) -> None:
         reference = client.get(f"{url}/discover", headers=dict(metadata)).raise_for_status()
         assert files == ParseDict(reference.json(), rpc.DiscoverModelsResponse())
         assert files.count > 0
+        assert files.count == len(files.model_files) == len(set(files.model_files))
         loaded = stub.LoadModel(
             rpc.LoadModelRequest(model_path=files.model_files[0], model_name=alias),
             metadata=metadata,

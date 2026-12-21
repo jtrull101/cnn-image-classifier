@@ -50,6 +50,7 @@ from img_classifier_api.grpc_trial import grpc_listener
 from img_classifier_api.idempotency import IdempotencyStore
 from img_classifier_api.idempotency import install as install_idempotency
 from img_classifier_api.logging_setup import TraceMiddleware, configure_logging
+from img_classifier_api.model_paths import discover_files
 from img_classifier_api.problem import install as install_problem_errors
 from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo, error_response
@@ -117,12 +118,7 @@ class ModelManager:
 
     def discover_models(self) -> list[Path]:
         """Discover available model files."""
-        found = []
-        for model_dir in self.default_model_dirs:
-            if model_dir.exists():
-                found.extend(model_dir.glob("*.keras"))
-                found.extend(model_dir.glob("*.h5"))
-        return found
+        return discover_files(self.default_model_dirs)
 
     def load_model(self, model_path: Path, model_name: str | None = None) -> str:
         """Load a model from disk."""

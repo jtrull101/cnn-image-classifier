@@ -430,3 +430,23 @@ contained just that job. Automatic migration was not tested.
 
 These results apply to local commits. HTTP remains the default pending
 the adoption decision, performance budgets and the 11 open Java mutations.
+
+## Repeated model search directories
+
+- [x] Reproduce duplicate model paths when a configured directory repeats a default.
+- [x] Scan each distinct directory once in priority order and retain same-named files in other directories.
+- [x] Require matching unique HTTP and gRPC inventories in the authenticated stack.
+
+Unit cases cover repeated roots, order and a large repeated input. Integration
+uses the real classifier container. Mutation must detect a repeated scan and
+loss of ordering. No external dependency or service capacity change is involved.
+
+Both repeated-directory cases failed before the fix. With 1,024 repetitions
+of two roots the original inventory included 2,046 extra entries. All seven
+discovery cases passed after the fix. An injected alphabetical sort failed
+all three order checks. All ten discovery mutants were killed. The full
+mutation gate passed with 2,114 killed and 38 timed out outside discovery.
+No loading permissions changed.
+
+The authenticated HTTP and gRPC inventories matched with unique paths.
+The full check passed 2,285 tests with 96.83% coverage.

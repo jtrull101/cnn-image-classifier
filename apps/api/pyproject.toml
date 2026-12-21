@@ -89,6 +89,7 @@ only_mutate = [
     "img_classifier_api/idempotency.py",
     "img_classifier_api/job_events.py",
     "img_classifier_api/logging_setup.py",
+    "img_classifier_api/model_paths.py",
     "img_classifier_api/openbao.py",
     "img_classifier_api/pagination.py",
     "img_classifier_api/safe_download.py",
@@ -100,6 +101,7 @@ only_mutate = [
 ]
 pytest_add_cli_args_test_selection = [
     "tests/unit/test_grpc_trial.py",
+    "tests/unit/test_app.py::TestModelManager",
     "tests/unit/test_auth.py",
     "tests/unit/test_compute_device.py",
     "tests/integration/test_real_tensorflow_devices.py",
