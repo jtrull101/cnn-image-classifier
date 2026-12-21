@@ -85,6 +85,7 @@ only_mutate = [
     "img_classifier_api/auth.py",
     "img_classifier_api/comparison.py",
     "img_classifier_api/compute_device.py",
+    "img_classifier_api/dataset_inventory.py",
     "img_classifier_api/dataset_paths.py",
     "img_classifier_api/idempotency.py",
     "img_classifier_api/job_events.py",

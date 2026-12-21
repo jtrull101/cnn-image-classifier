@@ -3,9 +3,10 @@
 import asyncio
 import hashlib
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterator
 from contextlib import aclosing
 from datetime import UTC, datetime
+from itertools import repeat
 from pathlib import Path
 from unittest.mock import ANY, AsyncMock, MagicMock, Mock, call
 
@@ -681,12 +682,18 @@ async def test_dataset_page_capacity(monkeypatch: pytest.MonkeyPatch, limit: int
     service = ClassifierService(FastAPI(), AsyncMock(), Telemetry(MagicMock(), Mock()))
     root = Path("/datasets")
     count = MAX_PAGE_SIZE + 1
-    inventory = [
-        datasets.DatasetSummary(name=f"d{i:04}", path=f"/datasets/d{i:04}", num_items=i)
-        for i in reversed(range(count))
-    ]
+    inventory = [root / f"d{i:04}" for i in reversed(range(count))]
+
+    def children(path: Path) -> Iterator[Path]:
+        """Represent each dataset with the item count encoded in its name."""
+        if path == root:
+            return iter(inventory)
+        return repeat(path, int(path.name[1:]))
+
     monkeypatch.setattr(datasets, "_datasets_dir", Mock(return_value=root))
-    monkeypatch.setattr(datasets, "_list_datasets_sync", Mock(return_value=inventory))
+    monkeypatch.setattr(Path, "exists", lambda path: path == root)
+    monkeypatch.setattr(Path, "is_dir", lambda path: path.parent == root)
+    monkeypatch.setattr(Path, "iterdir", children)
     page = await service.ListDatasets(rpc.ListDatasetsRequest(limit=limit), context)
     size = DEFAULT_PAGE_SIZE if limit is None else limit
     assert len(page.datasets) == size

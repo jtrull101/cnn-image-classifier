@@ -24,6 +24,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from img_classifier_api.dataset_inventory import ListDatasetsResponse, dataset_page
 from img_classifier_api.dataset_paths import confine, deletion_target
 from img_classifier_api.dataset_paths import datasets_dir as _datasets_dir
 from img_classifier_api.idempotency import IDEMPOTENCY_RESPONSES, idempotency
@@ -40,7 +41,6 @@ from img_classifier_api.pagination import (
     PageCursor,
     PageLimit,
     PageSkip,
-    page_by_name,
 )
 from img_classifier_api.problem import ProblemError
 from img_classifier_api.safe_download import DownloadRefused, download, parse_download_url
@@ -112,45 +112,6 @@ def _dataset_name_from_url(url: str, override: str | None) -> str:
         if filename.lower().endswith(ext):
             return filename[: -len(ext)]
     return filename
-
-
-def _list_datasets_sync(datasets_dir: Path) -> list["DatasetSummary"]:
-    """Enumerate datasets directory (blocking I/O, run in a thread)."""
-    summaries: list[DatasetSummary] = []
-    if datasets_dir.exists():
-        for entry in sorted(datasets_dir.iterdir()):
-            if entry.is_dir():
-                num_items = sum(1 for _ in entry.iterdir())
-                summaries.append(
-                    DatasetSummary(name=entry.name, path=str(entry), num_items=num_items)
-                )
-    return summaries
-
-
-# ---------------------------------------------------------------------------
-# Pydantic schemas
-# ---------------------------------------------------------------------------
-
-
-class DatasetSummary(BaseModel):
-    """Summary of a single local dataset."""
-
-    name: str
-    path: str
-    num_items: int = Field(
-        ..., description="Number of top-level items (files + dirs) in the dataset"
-    )
-
-
-class ListDatasetsResponse(BaseModel):
-    """Response listing available local datasets."""
-
-    datasets: list[DatasetSummary]
-    datasets_dir: str
-    total: int = Field(..., description="Number of datasets in all pages")
-    next_cursor: str | None = Field(
-        None, description="Pass as `cursor` to get the next page; null on the last page"
-    )
 
 
 class DownloadUrlRequest(BaseModel):
@@ -234,17 +195,10 @@ async def list_datasets(
 ) -> ListDatasetsResponse:
     """List datasets in the local datasets directory by name, a page at a time."""
     datasets_dir = _datasets_dir()
-    summaries = await asyncio.to_thread(_list_datasets_sync, datasets_dir)
     try:
-        page, next_cursor = page_by_name(summaries, lambda s: s.name, limit, cursor, skip)
+        return await asyncio.to_thread(dataset_page, datasets_dir, limit, cursor, skip)
     except InvalidCursorError as error:
         raise HTTPException(400, str(error)) from None
-    return ListDatasetsResponse(
-        datasets=list(page),
-        datasets_dir=str(datasets_dir),
-        total=len(summaries),
-        next_cursor=next_cursor,
-    )
 
 
 @router.post(

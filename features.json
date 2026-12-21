@@ -278,6 +278,7 @@
     "status": "in_progress",
     "plan": "plans/healthscan-grpc/plan.md",
     "tests": [
+      "apps/api/tests/unit/test_list_paging.py::test_only_selected_dataset_contents_are_read",
       "tests/unit/test_workflows.py::test_full_suite_installs_gitleaks_before_hook_tests",
       "make grpc",
       "make grpc-check",

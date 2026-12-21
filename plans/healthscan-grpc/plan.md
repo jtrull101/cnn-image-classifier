@@ -538,3 +538,20 @@ make check then passed 2,292 tests at 96.95% coverage. Stress, load, chaos
 and application mutation do not apply to the workflow step ordering change.
 
 - [ ] Verify the corrected manual workflow on GitHub.
+
+## Dataset inventory cost
+
+- [x] Verify page reads only enumerate selected datasets, preserving ordering,
+  total, cursor and item counts. Check invalid cursors before item enumeration.
+- [ ] Run paging unit tests, full integration checks and mutation testing.
+  Repeat the paired load trial after updating the classifier pin. Existing
+  stress and outage cases exercise the unchanged transport boundaries.
+
+Both scan-count regressions failed before the change. The middle page
+now opens two of five datasets and an invalid cursor opens none.
+All 158 focused tests passed. Targeted mutmut killed all 33 inventory
+mutants after adding a missing-root case. Full make check stopped on
+Docker socket timeouts and a Ryuk name conflict (68 passed, 3 failed,
+6 errors). Full mutation, live integration, load, stress and recovery
+verification remain open. Keep the HealthScanAI pin unchanged pending
+isolated checks. No latency improvement is claimed from scan counts alone.

@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from img_classifier_api.app import app
+from img_classifier_api.dataset_inventory import ListDatasetsResponse, dataset_page
 from img_classifier_api.schemas import ModelInfo
 
 pytestmark = pytest.mark.unit
@@ -138,3 +139,41 @@ def test_the_spec_documents_cursor_limit_and_skip_on_both_lists() -> None:
         names = {p["name"] for p in paths[path]["get"]["parameters"]}
         assert names == {"limit", "skip", "cursor"}
         assert "400" in paths[path]["get"]["responses"]
+
+
+@pytest.mark.parametrize(
+    ("query", "status", "expected"),
+    [("limit=2&skip=1", 200, ["bravo", "charlie"]), ("cursor=!", 400, [])],
+    ids=["middle-page", "invalid-cursor"],
+)
+def test_only_selected_dataset_contents_are_read(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, query: str, status: int, expected: list[str]
+) -> None:
+    """A page must not enumerate unrelated datasets, even on malformed input."""
+    root = tmp_path / "datasets"
+    (root / "ignored.txt").touch()
+    (root / "bravo" / "sample").touch()
+    opened: list[str] = []
+    original = Path.iterdir
+
+    def record(directory: Path) -> Iterator[Path]:
+        """Record only direct dataset scans."""
+        if directory.parent == root:
+            opened.append(directory.name)
+        return original(directory)
+
+    monkeypatch.setattr(Path, "iterdir", record)
+    response = TestClient(app).get(f"/api/v1/datasets?{query}")
+    assert response.status_code == status
+    assert opened == expected
+    if expected:
+        assert response.json()["total"] == len(_NAMES)
+        assert [row["num_items"] for row in response.json()["datasets"]] == [1, 0]
+
+
+def test_missing_dataset_root_is_empty(tmp_path: Path) -> None:
+    """Fresh installations have no dataset directory until their first download."""
+    root = tmp_path / "absent"
+    assert dataset_page(root, len(_NAMES), None, 0) == ListDatasetsResponse(
+        datasets=[], datasets_dir=str(root), total=0, next_cursor=None
+    )
