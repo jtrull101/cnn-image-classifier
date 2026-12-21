@@ -96,10 +96,10 @@
   {
     "id": "fastapi-ui-enhancement",
     "title": "Full-featured web UI for the classifier API",
-    "status": "planned",
+    "status": "in_progress",
     "plan": "plans/fastapi-ui-enhancement/plan.md",
     "tests": ["apps/api/tests/e2e/test_compare_page.py"],
-    "notes": "Failure banners tested in Chromium. Batch, history and analytics pages remain pending."
+    "notes": "Comparison failure banners and pending input isolation verified in Chromium. Batch, history and analytics pages remain pending."
   },
   {
     "id": "fix-api-training-model-path",

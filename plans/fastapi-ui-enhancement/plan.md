@@ -53,3 +53,31 @@ Docker operations timed out while a separate system prune was running.
 After the prune exited, the unchanged rerun passed all 2,190 tests with
 96.77% coverage. Both test containers and the original image tag were gone
 before the rerun. The rerun removed its own image successfully.
+
+## Keep comparison inputs aligned with the pending request
+
+- [x] Reproduce a replacement image appearing during an earlier comparison.
+- [x] Lock file and model inputs until success or failure. Keep the preview aligned.
+- [x] Verify release after both outcomes and test dropping a second file.
+
+Use controlled Chromium responses to exercise pending, successful and failed
+requests without sleeps. Check the rendered controls and inject markup faults.
+No new service dependency or change to request volume, load or capacity.
+
+Both pending-request tests reproduced the preview change before the fix.
+The comparison fieldset now disables the file picker, Clear, model selectors
+and submit button. Drag and drop cannot bypass the disabled controls.
+Axe found low contrast while the buttons faded back in. Removing the
+transition passed an immediate axe-core 4.10.3 fieldset scan during the
+request and after both responses.
+
+| Coverage | Result |
+|---|---|
+| Unit | Existing router tests passed. The change is declarative markup. |
+| Integration and positive | All 63 Chromium cases passed, including HTTP success with stale models. |
+| Negative and chaos | Both cases preserved the preview. An injected 503 released all controls. |
+| Mutation | Removing the fieldset lock, drop guard or drag guard failed both cases independently. |
+| Load and stress | Inapplicable to the markup change. Request capacity and server work are unchanged. |
+
+The full check passed 2,190 tests with 96.77% coverage. The remaining
+UI phases are still open.

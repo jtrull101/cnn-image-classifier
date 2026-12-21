@@ -3,7 +3,7 @@
 import pytest
 from fixtures.api_responses import MODELS_TWO_LOADED
 from fixtures.test_image import create_png_1x1
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 pytestmark = pytest.mark.e2e
 
@@ -61,3 +61,61 @@ def test_comparison_winner(
         expect(banner).to_be_visible()
         expect(page.get_by_text(f"{names[winner]} → sample")).to_be_visible()
         expect(failure).not_to_be_visible()
+
+
+@pytest.mark.parametrize(
+    "success", [pytest.param(True, id="success"), pytest.param(False, id="503")]
+)
+def test_pending_comparison_inputs(page: Page, live_server_url: str, success: bool) -> None:
+    """Keep a delayed response tied to the file and models submitted with it."""
+    pending: list[Route] = []
+    page.route("**/api/v1/models", lambda route: route.fulfill(json=MODELS_TWO_LOADED))
+    page.route("**/api/v1/predict/compare?*", lambda route: pending.append(route))
+    page.goto(f"{live_server_url}/compare")
+    upload = page.locator('input[type="file"]')
+    upload.set_input_files(
+        {"name": "first.png", "mimeType": "image/png", "buffer": create_png_1x1()}
+    )
+    preview = page.get_by_alt_text("Preview")
+    source = preview.get_attribute("src")
+    clear = page.get_by_role("button", name="Clear", exact=True)
+    compare = page.get_by_role("button", name="Compare", exact=True)
+    with page.expect_request("**/api/v1/predict/compare?*"):
+        compare.click()
+    zone = page.locator(".upload-zone")
+    zone.dispatch_event("dragover")
+    assert "border-primary" not in zone.evaluate("element => Array.from(element.classList)")
+    zone.evaluate(
+        """zone => {
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(new File(["replacement"], "second.png", {type: "image/png"}));
+            zone.dispatchEvent(new DragEvent("drop", {dataTransfer, bubbles: true}));
+        }"""
+    )
+    assert preview.get_attribute("src") == source
+    expect(page.get_by_role("checkbox")).to_have_count(len(MODELS_TWO_LOADED["models"]))
+    controls = (
+        upload,
+        clear,
+        page.get_by_role("button", name="All", exact=True),
+        page.get_by_role("button", name="None", exact=True),
+        *page.get_by_role("checkbox").all(),
+    )
+    for control in controls:
+        expect(control).to_be_disabled()
+    (route,) = pending
+    if success:
+        route.continue_()
+        expect(page.get_by_text("No model could classify this image.")).to_be_visible()
+    else:
+        route.fulfill(status=503, json={"detail": "Service unavailable"})
+        expect(page.get_by_text("Service unavailable", exact=True)).to_be_visible()
+    for control in controls:
+        expect(control).to_be_enabled()
+    expect(compare).to_be_enabled()
+    zone.dispatch_event("dragover")
+    assert "border-primary" in zone.evaluate("element => Array.from(element.classList)")
+    zone.dispatch_event("dragleave")
+    clear.click()
+    expect(preview).not_to_be_visible()
+    expect(compare).to_be_disabled()

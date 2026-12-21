@@ -38,7 +38,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
         <!-- Left column: upload + model selection -->
-        <div class="space-y-6">
+        <fieldset class="space-y-6" :disabled="comparing" aria-label="Comparison inputs">
 
             <!-- Image Upload Card -->
             <div class="card">
@@ -50,9 +50,9 @@
                         class="upload-zone"
                         :class="{ 'border-primary': isDragging }"
                         @click="$refs.fileInput.click()"
-                        @dragover.prevent="isDragging = true"
+                        @dragover.prevent="isDragging = !comparing"
                         @dragleave.prevent="isDragging = false"
-                        @drop.prevent="handleDrop($event)"
+                        @drop.prevent="!comparing && handleDrop($event)"
                     >
                         <input
                             type="file"
@@ -76,7 +76,7 @@
                                 <p class="text-xs text-center text-base-content/60 truncate" x-text="selectedFile?.name"></p>
                                 <button
                                     type="button"
-                                    class="btn btn-secondary btn-sm w-full"
+                                    class="btn transition-none btn-secondary btn-sm w-full"
                                     @click.stop="clearFile()"
                                 >
                                     Clear
@@ -115,18 +115,18 @@
                     </template>
 
                     <div class="flex gap-2 pt-2 border-t border-base-300">
-                        <button class="btn btn-secondary btn-sm flex-1"
+                        <button class="btn transition-none btn-secondary btn-sm flex-1"
                                 @click="selectedModels = availableModels.map(m => m.name)">
                             All
                         </button>
-                        <button class="btn btn-secondary btn-sm flex-1"
+                        <button class="btn transition-none btn-secondary btn-sm flex-1"
                                 @click="selectedModels = []">
                             None
                         </button>
                     </div>
 
                     <button
-                        class="btn btn-primary w-full mt-2"
+                        class="btn transition-none btn-primary w-full mt-2"
                         :disabled="!selectedFile || selectedModels.length === 0 || comparing"
                         @click="runComparison()"
                     >
@@ -138,7 +138,7 @@
                     </button>
                 </div>
             </div>
-        </div>
+        </fieldset>
 
         <!-- Right 2/3: results -->
         <div class="lg:col-span-2">
