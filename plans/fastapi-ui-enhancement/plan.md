@@ -174,3 +174,20 @@ comparison preview handling. Axe found low contrast in the empty upload
 hint after Clear. All five upload-zone scans passed after increasing contrast.
 All 69 Chromium tests passed. The full check passed 2,198 tests at 96.73%
 coverage. Rebuilding the committed assets produced no differences.
+
+## Prediction read failure recovery
+
+- [x] Reproduce file input retention and unhandled read failures in Chromium.
+- [x] Clear failed selections, preserve later selections and verify same-file retry.
+
+Cover current and superseded failures with deterministic FileReader faults,
+Node state tests, browser integration, positive retry and negative privacy
+checks, axe and Stryker. No throughput or capacity change for load or stress.
+
+At 00c56a99 Clear kept the file path, a failed read left the alert empty
+and a superseded read produced an unhandled ProgressEvent. All three
+Chromium regressions passed after resetting the input and checking file
+identity on failure. Node verified that identical filenames stay distinct.
+All 69 Stryker mutants were killed and four fieldset axe scans passed.
+All 71 Chromium tests passed. The full check passed 2,198 tests at 96.77%
+coverage. Regenerating the UI assets produced no differences.

@@ -156,3 +156,34 @@ test("only the current comparison blob remains readable", async context => {
   state.clearFile();
   assert.equal(revoke.mock.callCount(), replacements);
 });
+
+test("read failures only reset the current selection", async () => {
+  const reads = new Map();
+  globalThis.window = {
+    utils: {
+      isValidImageFile: () => true,
+      isValidFileSize: () => true,
+      createImagePreview: file => new Promise((resolve, reject) => reads.set(file, reject)),
+    },
+  };
+  const first = { name: "private.png" };
+  const second = { ...first };
+  const fileInput = { value: second.name, dataset: { readError: "Read failed" } };
+  const state = { ...renderer, $refs: { fileInput }, resultModel: "old", progress: 45 };
+  state.setFile(first);
+  state.setFile(second);
+  reads.get(first)(new Error("private"));
+  await Promise.resolve();
+  assert.equal(state.file, second);
+  assert.equal(fileInput.value, second.name);
+  assert.equal(state.error, null);
+  reads.get(second)(new Error("private"));
+  await Promise.resolve();
+  assert.equal(state.error, "Read failed");
+  assert.equal(state.file, null);
+  assert.equal(state.fileName, "");
+  assert.equal(state.previewUrl, null);
+  assert.equal(state.progress, 0);
+  assert.equal(state.resultModel, null);
+  assert.equal(fileInput.value, "");
+});

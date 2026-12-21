@@ -42,6 +42,7 @@
                         <input
                             type="file"
                             x-ref="fileInput"
+                            data-read-error="Could not read the image. Select it again or choose another file."
                             accept="image/*"
                             class="hidden"
                             @change="handleFileSelect($event)"
@@ -376,6 +377,7 @@ function predictPage() {
             if (file) this.setFile(file);
         },
 
+        /** Apply preview success or failure only to the current selection. */
         setFile(file) {
             if (!window.utils.isValidImageFile(file)) {
                 this.error = `Invalid file type: ${file.name}. Please upload an image.`;
@@ -392,10 +394,16 @@ function predictPage() {
             this.previewUrl = null;
             window.utils.createImagePreview(file).then(url => {
                 if (this.file === file) this.previewUrl = url;
+            }, () => {
+                if (this.file !== file) return;
+                this.clearFile();
+                this.error = this.$refs.fileInput.dataset.readError;
             });
         },
 
+        /** Reset the picker so selecting the same file triggers a new read. */
         clearFile() {
+            this.$refs.fileInput.value = "";
             this.file = null;
             this.fileName = "";
             this.previewUrl = null;

@@ -102,6 +102,7 @@ def test_clear_button_resets_preview(page: Page, live_server_url: str, tmp_path)
     page.locator("button:has-text('Clear')").click()
     expect(page.locator(".upload-zone img")).to_be_hidden(timeout=4_000)
     expect(page.get_by_text("Click to upload or drag & drop")).to_be_visible()
+    expect(page.locator('input[type="file"]')).to_have_value("")
 
 
 # ---------------------------------------------------------------------------
@@ -414,3 +415,42 @@ def test_preview_order(page: Page, live_server_url: str, first_ready: bool) -> N
         page.evaluate("window.previews['first.png']('/first.png')")
         page.evaluate("() => Alpine.nextTick()")
         expect(second).to_have_attribute("src", "/second.png")
+
+
+@pytest.mark.parametrize("replace", [False, True], ids=["retry", "superseded"])
+def test_failed_preview(page: Page, live_server_url: str, replace: bool) -> None:
+    """A failed read only clears its own selection and permits immediate retry."""
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("**/api/v1/models", lambda route: route.fulfill(json=MODELS_TWO_LOADED))
+    page.goto(f"{live_server_url}/predict")
+    page.evaluate("""() => {
+        const read = FileReader.prototype.readAsDataURL;
+        FileReader.prototype.readAsDataURL = function () {
+            FileReader.prototype.readAsDataURL = read;
+            window.failRead = () => this.dispatchEvent(new ProgressEvent("error"));
+        };
+    }""")
+    upload = page.locator('input[type="file"]')
+    image: FilePayload = {
+        "name": "private.png",
+        "mimeType": "image/png",
+        "buffer": create_png_1x1(),
+    }
+    upload.set_input_files(image)
+    if replace:
+        upload.set_input_files({**image, "name": "next.png"})
+        expect(page.get_by_alt_text("next.png")).to_be_visible()
+    page.evaluate("window.failRead()")
+    page.evaluate("() => Alpine.nextTick()")
+    banner = page.locator('[x-show="error"]')
+    if not replace:
+        expect(banner).to_have_text(
+            "Could not read the image. Select it again or choose another file."
+        )
+        expect(upload).to_have_value("")
+        expect(page.get_by_role("button", name="Classify Image")).to_have_count(0)
+        upload.set_input_files(image)
+    expect(page.get_by_alt_text("next.png" if replace else "private.png")).to_be_visible()
+    expect(banner).to_be_hidden()
+    assert not errors
