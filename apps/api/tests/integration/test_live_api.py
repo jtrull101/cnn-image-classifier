@@ -8,11 +8,16 @@ Run these tests with Docker available:
     uv run pytest apps/api/tests/integration/test_live_api.py -v --timeout=300
 """
 
+import csv
+import io
 import json
 import subprocess
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
+from testcontainers.core.container import DockerContainer
 from websockets.sync.client import connect
 
 # The image build (up to 600 s) and the container's startup (up to 150 s) are declared in the
@@ -243,7 +248,18 @@ class TestSecurity:
 # ---------------------------------------------------------------------------
 
 
+_HISTORY_PAGE_SIZE = 100
+_EXPORT_REQUESTS, _EXPORT_CLIENTS, _EXPORT_P95_SECONDS = 400, 20, 2.0
+
+
 class TestHistory:
+    def test_history_migration_on_empty_and_previous_schema(self, built_image: str) -> None:
+        """Verify both migration paths using the SQLite and Alembic versions shipped to users."""
+        probe = ["python", "tests/integration/history_migration.py"]
+        with DockerContainer(built_image).with_command(probe) as container:
+            result = container.get_wrapped_container().wait(timeout=_IMAGE_BUILD_AND_START_SECONDS)
+            assert result["StatusCode"] == 0, container.get_logs()
+
     def test_history_endpoint_returns_200(self, client: httpx.Client) -> None:
         resp = client.get("/api/v1/history")
         assert resp.status_code == 200
@@ -261,6 +277,45 @@ class TestHistory:
         data = history_resp.json()
         # Response has either a `total` field or a non-empty predictions list.
         assert data.get("total", len(data.get("predictions", []))) >= 1
+
+    def test_exports_match_history_pages_under_load(self, client: httpx.Client) -> None:
+        """Compare concurrent CSV and JSON downloads with a complete two-page traversal."""
+        model = uuid.uuid4().hex
+        records = [
+            {
+                "image_name": f"sample-{i}.png",
+                "model_name": model,
+                "predicted_class": "cat",
+                "confidence": 1.0,
+                "probabilities": {"cat": 1.0},
+            }
+            for i in range(_HISTORY_PAGE_SIZE + 1)
+        ]
+        saved = client.post("/api/v1/history/sync", json={"predictions": records})
+        assert saved.raise_for_status().json()["synced"] == len(records)
+        params = {"model_name": model, "limit": str(_HISTORY_PAGE_SIZE)}
+        first = client.get("/api/v1/history", params=params).raise_for_status().json()
+        assert len(first["predictions"]) == _HISTORY_PAGE_SIZE
+        assert first["next_cursor"]
+        second = client.get("/api/v1/history", params={**params, "cursor": first["next_cursor"]})
+        last = second.raise_for_status().json()
+        assert last["next_cursor"] is None
+        expected = [row["id"] for row in first["predictions"] + last["predictions"]]
+        assert len(expected) == len(set(expected)) == len(records)
+
+        def measure(index: int) -> float:
+            """Include every response in the latency sample and require exact ordering."""
+            kind = "csv" if index % 2 else "json"
+            response = client.get(
+                "/api/v1/history/export", params={"model_name": model, "export_format": kind}
+            ).raise_for_status()
+            rows = response.json() if kind == "json" else csv.DictReader(io.StringIO(response.text))
+            assert [int(row["id"]) for row in rows] == expected
+            return response.elapsed.total_seconds()
+
+        with ThreadPoolExecutor(_EXPORT_CLIENTS) as pool:
+            seconds = sorted(pool.map(measure, range(_EXPORT_REQUESTS)))
+        assert seconds[int(len(seconds) * 0.95)] < _EXPORT_P95_SECONDS
 
     def test_history_export_returns_json(self, client: httpx.Client) -> None:
         resp = client.get("/api/v1/history/export?export_format=json")

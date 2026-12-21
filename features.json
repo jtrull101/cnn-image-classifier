@@ -295,6 +295,19 @@
     "notes": ""
   },
   {
+    "id": "history-export",
+    "title": "Match filtered CSV and JSON exports to history page order",
+    "status": "done",
+    "plan": "plans/history-export/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_crud_predictions.py",
+      "apps/api/tests/unit/test_cursor_pagination.py",
+      "make mutation",
+      "apps/api/tests/integration/test_live_api.py::TestHistory"
+    ],
+    "notes": "Feature 5.3 prerequisite. Resolve equal timestamps by descending prediction ID."
+  },
+  {
     "id": "idempotency-keys",
     "title": "Idempotency keys on job-starting POSTs",
     "status": "done",
