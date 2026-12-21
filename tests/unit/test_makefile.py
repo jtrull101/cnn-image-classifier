@@ -262,3 +262,25 @@ def test_container_failure_handling(tmp_path: Path, fault: str, expected: tuple[
     )
     assert (result.returncode == 0) == (fault == "none")
     assert tuple(steps.read_text(encoding="utf-8").splitlines()) == expected
+
+
+@pytest.mark.parametrize(
+    ("target", "expected_tag"),
+    [
+        (["image-without-models"], "img-classifier-api:without-models"),
+        (["image-without-models", "EMPTY_IMAGE=example:isolated"], "example:isolated"),
+    ],
+    ids=["standalone-build", "private-fixture-tag"],
+)
+def test_weight_free_build(target: list[str], expected_tag: str) -> None:
+    """Build from the production Dockerfile with the explicit model opt-out."""
+    commands = subprocess.run(
+        ["make", "--no-print-directory", "-n", *target],
+        cwd=_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert commands.strip() == (
+        f"docker build -f apps/api/Dockerfile --build-arg BUNDLE_MODELS=false -t {expected_tag} ."
+    )

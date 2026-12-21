@@ -278,6 +278,14 @@ accuracy, loss = trainer.run(plot=True)
 
 ## Development
 
+### API image without bundled weights
+
+Run `make image-without-models` to build `img-classifier-api:without-models`.
+The image starts with an empty registry. Mount your model directory read-only
+at `/models` and set `IMG_CLASSIFIER_MODEL_DIR=/models` to supply weights at
+runtime. The regular image still includes the bundled model. Both builds use
+the same source context, so keep private weights outside the checkout.
+
 ### Commands
 
 ```powershell

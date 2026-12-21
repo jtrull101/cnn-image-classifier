@@ -42,10 +42,15 @@ echo ""
 
 # Run tests
 echo "[4/4] Running tests..."
-if uv run python -m pytest -c pyproject.toml --rootdir . -v --maxfail=3 --cov=packages --cov=apps --cov-report=term-missing; then
-    echo "[OK] Tests passed"
-else
-    echo "[ERROR] Tests failed"
+# Image builds can stall unrelated Docker fixtures. Keep parallel workers inside each phase.
+pytest_command=(uv run python -m pytest -c pyproject.toml --rootdir . -v --maxfail=3
+    --cov=packages --cov=apps --cov-report=term-missing)
+if ! "${pytest_command[@]}" -m "not image"; then
+    echo "[ERROR] Non-image tests failed"
+    ((ERROR_COUNT++))
+fi
+if ! "${pytest_command[@]}" -m image --cov-append; then
+    echo "[ERROR] Image tests failed"
     ((ERROR_COUNT++))
 fi
 echo ""

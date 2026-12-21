@@ -1,4 +1,4 @@
-.PHONY: help install sync clean test test-container test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format format-check typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks security licenses check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs docs docs-serve sdk sdk-check sdk-build api-breaking
+.PHONY: help install sync clean test test-container test-image image-without-models test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format format-check typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks security licenses check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs docs docs-serve sdk sdk-check sdk-build api-breaking
 
 INSTALL_UV_CMD := bash scripts/install_uv.sh
 INSTALL_HOOKS_CMD := bash scripts/install_hooks.sh
@@ -56,6 +56,10 @@ else
 		echo "Docker not available: the container tests will be skipped"; \
 	fi
 endif
+
+EMPTY_IMAGE ?= img-classifier-api:without-models
+image-without-models: ## Build the API without bundled Keras or HDF5 model files
+	docker build -f $(API_DOCKERFILE) --build-arg BUNDLE_MODELS=false -t $(EMPTY_IMAGE) .
 
 # A combined check already runs the image suite and owns the private tag.
 test-container: test-image ## Run the API image and authenticated stack tests with Docker

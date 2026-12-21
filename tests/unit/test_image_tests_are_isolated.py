@@ -5,6 +5,8 @@ after 60 s (nginx and OpenBao containers, in the same job, on a runner with one 
 """
 
 import ast
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -116,3 +118,45 @@ def test_the_docker_job_runs_the_image_tests_alone() -> None:
     image_run = next(c for c in commands if "-m image" in c)
 
     assert "-n0" in image_run
+
+
+@pytest.mark.parametrize("failure", ["none", "image", "not image"])
+def test_local_check_isolates_image_tests(tmp_path: Path, failure: str) -> None:
+    """Separate Docker-heavy phases, combine their coverage and report either failure."""
+    runner = tmp_path / "uv"
+    runner.write_text(
+        """#!/bin/sh
+if [ "$2" = python ]; then
+    echo "$@" >> "$COMMANDS"
+    while [ "$1" != "-m" ] || [ "$2" = pytest ]; do
+        if [ "$#" = 0 ]; then exit 2; fi
+        shift
+    done
+    test "$2" != "$FAILURE"
+fi
+""",
+        encoding="utf-8",
+    )
+    runner.chmod(0o755)
+    commands = tmp_path / "commands"
+    result = subprocess.run(
+        ["bash", "scripts/run-pre-commit.sh"],
+        cwd=_ROOT,
+        env={
+            **os.environ,
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "COMMANDS": str(commands),
+            "FAILURE": failure,
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (result.returncode == 0) == (failure == "none")
+    regular, image = commands.read_text(encoding="utf-8").splitlines()
+    assert "-m not image" in regular
+    assert "--cov-append" not in regular
+    assert "-m image" in image
+    assert "--cov-append" in image
+    for invocation in (regular, image):
+        assert "--cov=packages --cov=apps" in invocation

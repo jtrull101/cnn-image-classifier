@@ -100,10 +100,11 @@
     "plan": "plans/fastapi-ui-enhancement/plan.md",
     "tests": [
       "make test-container",
+      "make image-without-models",
       "tests/unit/test_makefile.py",
       "apps/api/tests/integration/test_live_api.py::test_prediction_without_models"
     ],
-    "notes": "Feature 7.1 covers Docker startup and an empty registry. The regular image retains its bundled model."
+    "notes": "Feature 7.1 tests startup with and without bundled weights, including empty-registry prediction errors."
   },
   {
     "id": "fix-api-training-model-path",

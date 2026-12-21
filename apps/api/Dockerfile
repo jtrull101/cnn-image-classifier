@@ -1,4 +1,4 @@
-# Three stages. The builder installs the locked dependencies, including the CUDA libraries that
+# The builder installs the locked dependencies, including the CUDA libraries that
 # let TensorFlow use an NVIDIA GPU. The library stage gathers the system libraries OpenCV needs.
 # UBI Micro supplies the patched C runtime. Remove its shell and bring the Python interpreter,
 # native extensions and CA bundle from the same Debian stage.
@@ -83,7 +83,16 @@ RUN mkdir -p /deps/usr/lib/x86_64-linux-gnu \
 # ownership on first use. Models, datasets and training output default to ~/.local/share.
 RUN mkdir -p /skel/app/apps/api/data /skel/home/app/.local/share/img_classifier
 
-# Stage 3: runtime
+# Stage 3: prepare application files without changing the dependency layers.
+FROM builder AS application
+ARG BUNDLE_MODELS=true
+RUN case "$BUNDLE_MODELS" in \
+        true) ;; \
+        false) find apps/api packages \( -iname '*.keras' -o -iname '*.h5' -o -iname '*.hdf5' \) -type f -delete ;; \
+        *) echo "BUNDLE_MODELS must be true or false" >&2; exit 1 ;; \
+    esac
+
+# Stage 4: runtime
 FROM registry.access.redhat.com/ubi10/ubi-micro:10.3-1797495513@sha256:1521ee33ad17174d49e378027232eaf0ca114288e4db3a1d9e6a1a73febfd805
 
 RUN rm /usr/bin/sh /usr/bin/bash /usr/bin/bashbug /usr/bin/bashbug-64
@@ -100,8 +109,8 @@ COPY --from=libs /usr/local/bin/python3.13 /usr/local/bin/python
 
 # The virtual environment's own interpreter is not used: its packages go straight on the path.
 COPY --from=builder /app/.venv/lib/python3.13/site-packages /app/site-packages
-COPY --from=builder /app/packages /app/packages
-COPY --from=builder /app/apps/api /app/apps/api
+COPY --from=application /app/packages /app/packages
+COPY --from=application /app/apps/api /app/apps/api
 
 # Only these directories belong to the app user (UID 10001); named volumes copy that ownership on
 # first use. They come last so the copies above do not reset it.

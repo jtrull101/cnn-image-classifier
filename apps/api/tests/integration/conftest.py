@@ -11,6 +11,7 @@ import io
 import os
 import subprocess
 import threading
+import uuid
 from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
@@ -270,21 +271,51 @@ def start_api(
     return start
 
 
+# h5py ships plain HDF5 data fixtures. Inspect dependency files for model metadata too.
+_CHECK_MODEL_FILES = """
+from pathlib import Path
+import h5py
+
+for path in Path("/app").rglob("*"):
+    suffix = path.suffix.lower()
+    if suffix == ".keras":
+        raise SystemExit(f"Bundled model: {path}")
+    if suffix in (".h5", ".hdf5"):
+        with h5py.File(path, "r") as data:
+            if ("site-packages" not in path.parts or "model_config" in data.attrs
+                    or "layer_names" in data.attrs or "model_weights" in data):
+                raise SystemExit(f"Bundled HDF5 model: {path}")
+"""
+
+
 @pytest.fixture
-def empty_model_api(built_image: str, tmp_path: Path) -> Generator[httpx.Client]:
-    """Start with an empty model directory without disturbing the shared prediction server."""
-    model_dir = "/app/apps/api/img_classifier_api/static"
-    empty = tmp_path / "models"
-    empty.mkdir()
-    empty.chmod(0o755)  # The container runs as UID 10001.
+def weight_free_image(built_image: str) -> Generator[str]:
+    """Share the regular build's cached dependencies and own only the new tag."""
+    tag = f"{built_image}-empty-{uuid.uuid4().hex}"
+    subprocess.run(
+        ["make", "image-without-models", f"EMPTY_IMAGE={tag}"],
+        cwd=_REPO_ROOT,
+        check=True,
+        timeout=_IMAGE_BUILD_SECONDS,
+    )
+    try:
+        yield tag
+    finally:
+        subprocess.run(["docker", "image", "rm", tag], check=True, timeout=30)
+
+
+@pytest.fixture
+def empty_model_api(weight_free_image: str) -> Generator[httpx.Client]:
+    """Start the weight-free image with its own unmodified filesystem."""
     container = (
-        DockerContainer(built_image)
+        DockerContainer(weight_free_image)
         .with_env("IMG_CLASSIFIER_AUTH_DISABLED", "true")
-        .with_volume_mapping(empty, model_dir, "ro")
         .with_exposed_ports(_CONTAINER_PORT)
     )
     with container:
         _wait_for_startup(container)
+        probe = container.exec(["python", "-c", _CHECK_MODEL_FILES])
+        assert probe.exit_code == 0, probe.output
         host = container.get_container_host_ip()
         port = container.get_exposed_port(_CONTAINER_PORT)
         with httpx.Client(base_url=f"http://{host}:{port}", timeout=_HEALTH_REQUEST_TIMEOUT) as api:
