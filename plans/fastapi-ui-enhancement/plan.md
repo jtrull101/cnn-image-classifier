@@ -81,3 +81,27 @@ request and after both responses.
 
 The full check passed 2,190 tests with 96.77% coverage. The remaining
 UI phases are still open.
+
+## Single-image request isolation
+
+- [x] Reproduce a preview or history mismatch when replacing an image during classification.
+- [x] Lock all image, model and history inputs until the request settles.
+- [x] Check accepted and failed requests, session history and restored controls.
+
+Use Chromium to hold and release requests, including a 503 after a valid prediction.
+Check accessibility and inject markup faults. Existing unit and integration coverage
+run through make check. No server capacity or sustained load changes.
+
+Both browser cases reproduced the replacement preview before the fix.
+A disabled fieldset locks the controls during prediction, including the
+previous result's reset button and keyboard-accessible model cards.
+Drag and drop respects the same busy state.
+
+| Coverage | Result |
+|---|---|
+| Unit and integration | Full check passed 2,190 tests at 96.73% coverage. |
+| Positive | All 65 Chromium cases passed. Both history thumbnails matched the submitted image after success. |
+| Negative and chaos | An injected 503 kept the first history entry intact and restored the controls. |
+| Mutation | Removing the fieldset lock, drag guard or drop guard independently failed both cases. |
+| Accessibility | Axe-core 4.10.3 found no fieldset violations while pending or after either response following contrast fixes. |
+| Load and stress | Inapplicable. The markup does not increase server work or change capacity. |

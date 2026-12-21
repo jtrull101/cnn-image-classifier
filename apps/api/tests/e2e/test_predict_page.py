@@ -6,10 +6,11 @@ import pytest
 from fixtures.api_responses import (
     MODELS_EMPTY,
     MODELS_ONE_LOADED,
+    MODELS_TWO_LOADED,
     PREDICTION_RESULT,
 )
 from fixtures.test_image import create_png_1x1
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 pytestmark = [pytest.mark.e2e, pytest.mark.serial]
 
@@ -278,3 +279,67 @@ def test_ws_live_badge_visible_when_connected(page: Page, live_server_url: str) 
     # The badge is rendered with x-show="wsConnected" which mirrors WS state
     badge = page.locator("span.badge:has-text('Live')")
     expect(badge).to_be_visible(timeout=12_000)
+
+
+@pytest.mark.parametrize(
+    "success", [pytest.param(True, id="success"), pytest.param(False, id="503")]
+)
+def test_pending_prediction_inputs(page: Page, live_server_url: str, success: bool) -> None:
+    """A second request must keep its original preview, session settings and model."""
+    pending: list[Route] = []
+    page.route("**/api/v1/models", lambda route: route.fulfill(json=MODELS_TWO_LOADED))
+    page.route("**/api/v1/predict?*", lambda route: pending.append(route))
+    page.route("**/api/v1/predict?*", lambda route: route.fulfill(json=PREDICTION_RESULT), times=1)
+    page.goto(f"{live_server_url}/predict")
+    upload = page.locator('input[type="file"]')
+    upload.set_input_files(
+        {"name": "first.png", "mimeType": "image/png", "buffer": create_png_1x1()}
+    )
+    model = page.get_by_label("Model", exact=True)
+    model.select_option(value=MODELS_TWO_LOADED["current_model"])
+    classify = page.get_by_role("button", name="Classify Image", exact=True)
+    with page.expect_request("**/api/v1/predict?*"):
+        classify.click()
+    another = page.get_by_role("button", name="Classify another image")
+    expect(another).to_be_visible()
+    with page.expect_request("**/api/v1/predict?*"):
+        classify.click()
+    zone = page.locator(".upload-zone")
+    source = zone.locator("img").get_attribute("src")
+    zone.dispatch_event("dragover")
+    assert "border-primary" not in zone.evaluate("element => Array.from(element.classList)")
+    zone.evaluate(
+        """zone => {
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(new File(["replacement"], "second.png", {type: "image/png"}));
+            zone.dispatchEvent(new DragEvent("drop", {dataTransfer, bubbles: true}));
+        }"""
+    )
+    expect(zone.locator("img")).to_have_attribute("alt", "first.png")
+    cards = page.locator(".model-card")
+    expect(cards).to_have_count(len(MODELS_TWO_LOADED["models"]))
+    controls = (
+        upload,
+        another,
+        model,
+        page.get_by_role("button", name="Clear", exact=True),
+        page.get_by_role("checkbox", name="Save to history"),
+        page.get_by_label("Session tag"),
+        *cards.all(),
+    )
+    for control in controls:
+        expect(control).to_be_disabled()
+    (route,) = pending
+    if success:
+        route.fulfill(json=PREDICTION_RESULT)
+    else:
+        route.fulfill(status=503, json={"detail": "Unavailable"})
+        expect(page.get_by_role("alert").filter(has_text="Unavailable").first).to_be_visible()
+    expect(classify).to_be_enabled()
+    previews = page.get_by_alt_text("first.png", exact=True)
+    expect(previews).to_have_count(3 if success else 2)
+    assert all(image.get_attribute("src") == source for image in previews.all())
+    for control in controls:
+        expect(control).to_be_enabled()
+    cards.last.press("Enter")
+    expect(model).to_have_value(MODELS_TWO_LOADED["models"][-1]["name"])

@@ -98,8 +98,11 @@
     "title": "Full-featured web UI for the classifier API",
     "status": "in_progress",
     "plan": "plans/fastapi-ui-enhancement/plan.md",
-    "tests": ["apps/api/tests/e2e/test_compare_page.py"],
-    "notes": "Comparison failure banners and pending input isolation verified in Chromium. Batch, history and analytics pages remain pending."
+    "tests": [
+      "apps/api/tests/e2e/test_compare_page.py",
+      "apps/api/tests/e2e/test_predict_page.py::test_pending_prediction_inputs"
+    ],
+    "notes": "Comparison and prediction inputs stay aligned with pending requests in Chromium. Batch, history and analytics pages remain pending."
   },
   {
     "id": "fix-api-training-model-path",

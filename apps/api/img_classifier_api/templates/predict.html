@@ -17,7 +17,7 @@
         <p class="text-base-content/60">Upload an image and classify it with any loaded model</p>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <fieldset class="grid grid-cols-1 lg:grid-cols-3 gap-8" :disabled="isProcessing" aria-label="Image classification">
 
         <!-- Left: Upload + Options -->
         <div class="lg:col-span-2 space-y-6">
@@ -35,9 +35,9 @@
                         class="upload-zone relative"
                         :class="{ 'border-primary': isDragging }"
                         @click="!previewUrl && $refs.fileInput.click()"
-                        @dragover.prevent="isDragging = true"
+                        @dragover.prevent="isDragging = !isProcessing"
                         @dragleave.prevent="isDragging = false"
-                        @drop.prevent="handleDrop($event)"
+                        @drop.prevent="!isProcessing && handleDrop($event)"
                     >
                         <input
                             type="file"
@@ -72,14 +72,14 @@
                                 <div class="flex justify-center gap-3">
                                     <button
                                         type="button"
-                                        class="btn btn-secondary btn-sm"
+                                        class="btn transition-none btn-secondary btn-sm"
                                         @click.stop="clearFile()"
                                     >
                                         Clear
                                     </button>
                                     <button
                                         type="button"
-                                        class="btn btn-primary btn-sm"
+                                        class="btn transition-none btn-primary btn-sm"
                                         @click.stop="runPrediction()"
                                         :disabled="isProcessing || !selectedModel"
                                     >
@@ -98,7 +98,7 @@
                     <div
                         x-show="error"
                         role="alert"
-                        class="alert alert-error text-sm"
+                        class="alert alert-error text-white text-sm"
                         x-text="error"
                     ></div>
 
@@ -117,11 +117,11 @@
                     <div class="flex flex-wrap gap-6 items-center pt-2 border-t border-base-300">
                         <!-- Model selector -->
                         <div class="flex-1 min-w-[200px]">
-                            <label class="block text-sm font-medium text-base-content mb-1">Model</label>
+                            <label for="prediction-model" class="block text-sm font-medium text-base-content mb-1">Model</label>
                             <select
                                 class="w-full px-3 py-2 border border-base-300 rounded-lg text-sm
                                        focus:outline-none focus:ring-2 focus:ring-primary"
-                                x-model="selectedModel"
+                                id="prediction-model" x-model="selectedModel"
                             >
                                 <option value="">— select a model —</option>
                                 <template x-for="m in models" :key="m.name">
@@ -136,7 +136,7 @@
                         <!-- Save to history toggle -->
                         <div class="flex items-center gap-2">
                             <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" class="sr-only peer" x-model="saveToHistory">
+                                <input type="checkbox" class="sr-only peer" id="prediction-history" x-model="saveToHistory">
                                 <div class="w-11 h-6 bg-base-300 peer-focus:outline-none peer-focus:ring-2
                                             peer-focus:ring-primary/30 rounded-full peer
                                             peer-checked:after:translate-x-full peer-checked:after:border-white
@@ -145,18 +145,18 @@
                                             after:h-5 after:w-5 after:transition-all
                                             peer-checked:bg-primary"></div>
                             </label>
-                            <span class="text-sm text-base-content">Save to history</span>
+                            <label for="prediction-history" class="text-sm text-base-content">Save to history</label>
                         </div>
 
                         <!-- User session -->
                         <div>
-                            <label class="block text-sm font-medium text-base-content mb-1">Session tag</label>
+                            <label for="prediction-session" class="block text-sm font-medium text-base-content mb-1">Session tag</label>
                             <input
                                 type="text"
                                 class="w-36 px-3 py-2 border border-base-300 rounded-lg text-sm
                                        focus:outline-none focus:ring-2 focus:ring-primary"
                                 placeholder="optional"
-                                x-model="userSession"
+                                id="prediction-session" x-model="userSession"
                             >
                         </div>
                     </div>
@@ -167,7 +167,7 @@
             <div class="card" x-show="result" x-cloak>
                 <div class="card-header">
                     <h2 class="card-title">Result</h2>
-                    <span class="text-xs text-base-content/40" x-text="resultModel && `Model: ${resultModel}`"></span>
+                    <span class="text-xs text-base-content/80" x-text="resultModel && `Model: ${resultModel}`"></span>
                 </div>
                 <div class="card-body space-y-6">
 
@@ -222,7 +222,7 @@
                     <div class="flex justify-end">
                         <button
                             type="button"
-                            class="btn btn-secondary btn-sm"
+                            class="btn transition-none btn-secondary btn-sm"
                             @click="clearResult()"
                         >
                             Classify another image
@@ -239,29 +239,30 @@
             <div class="card">
                 <div class="card-header">
                     <h2 class="card-title">Loaded Models</h2>
-                    <a href="/models-ui" class="text-primary hover:text-primary/80 text-xs font-medium">Manage →</a>
+                    <a href="/models-ui" class="text-base-content underline text-xs font-medium">Manage →</a>
                 </div>
                 <div class="card-body">
                     <template x-if="models.length === 0">
-                        <p class="text-sm text-base-content/40 text-center py-4">No models loaded</p>
+                        <p class="text-sm text-base-content/80 text-center py-4">No models loaded</p>
                     </template>
                     <div class="space-y-3">
                         <template x-for="m in models" :key="m.name">
-                            <div
-                                class="model-card cursor-pointer"
+                            <button type="button"
+                                :aria-pressed="m.name === selectedModel"
+                                class="model-card cursor-pointer w-full text-left"
                                 :class="{ 'model-card-active': m.name === selectedModel }"
                                 @click="selectedModel = m.name"
                             >
-                                <div class="flex items-center justify-between">
-                                    <div>
-                                        <p class="font-semibold text-sm text-base-content" x-text="m.name"></p>
-                                        <p class="text-xs text-base-content/60"
+                                <span class="flex items-center justify-between">
+                                    <span>
+                                        <span class="block font-semibold text-sm text-base-content" x-text="m.name"></span>
+                                        <span class="block text-xs text-base-content/60"
                                            x-text="`${m.num_classes} classes` + (m.accuracy ? ` · ${(m.accuracy*100).toFixed(1)}% acc` : '')">
-                                        </p>
-                                    </div>
+                                        </span>
+                                    </span>
                                     <span x-show="m.name === selectedModel" class="badge badge-success text-xs">Selected</span>
-                                </div>
-                            </div>
+                                </span>
+                            </button>
                         </template>
                     </div>
                 </div>
@@ -286,7 +287,7 @@
                             </div>
                             <div class="flex-1 min-w-0">
                                 <p class="text-xs font-medium text-base-content truncate" x-text="h.className"></p>
-                                <p class="text-xs text-base-content/40"
+                                <p class="text-xs text-base-content/80"
                                    x-text="`${(h.confidence * 100).toFixed(1)}% · ${h.modelName}`"></p>
                             </div>
                         </div>
@@ -294,7 +295,7 @@
                 </div>
             </div>
         </div>
-    </div>
+    </fieldset>
 </div>
 
 <script>
