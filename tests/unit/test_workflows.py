@@ -142,3 +142,17 @@ def test_uv_dependencies_are_cached_once_per_job(steps: list[dict[str, object]])
     setup = next(step for step in steps if "astral-sh/setup-uv" in step.get("uses", ""))
 
     assert setup["with"]["enable-cache"] is False
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job"),
+    [("ci-pipeline.yml", "full-test"), ("pr-checks.yml", "quality-gates")],
+)
+def test_full_suite_installs_gitleaks_before_hook_tests(workflow: str, job: str) -> None:
+    """Both full suites exercise the installed pre-commit hook with real Gitleaks."""
+    pipeline = yaml.safe_load((_WORKFLOWS[0].parent / workflow).read_text("utf-8"))
+    steps = pipeline["jobs"][job]["steps"]
+    suite = next(
+        i for i, step in enumerate(steps) if step.get("name") == "Run full test suite with coverage"
+    )
+    assert any(step.get("run") == "bash scripts/install_gitleaks.sh" for step in steps[:suite])

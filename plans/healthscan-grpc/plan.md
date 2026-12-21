@@ -526,3 +526,15 @@ download completion, then EOF. After restoring the clock, a distinct
 service token read each terminal snapshot once on the same channel.
 The full check passed 2,290 tests at 96.83% coverage. This test uses
 the Python client and leaves the production authentication policy intact.
+
+## Manual CI verification
+
+- [x] Check both full-suite workflows install the pinned Gitleaks binary
+  before running the clean and rejected commit integration cases.
+
+Run 50874309738 failed both real hook tests without Gitleaks. The workflow
+test failed for manual CI and passed for PR checks before the fix. Local
+make check then passed 2,292 tests at 96.95% coverage. Stress, load, chaos
+and application mutation do not apply to the workflow step ordering change.
+
+- [ ] Verify the corrected manual workflow on GitHub.
