@@ -285,3 +285,13 @@ Stryker killed 180 mutants, timed out on one inventory mutant and left
 one download mutant alive. Removing the catch body leaves the job
 undefined, which the adjacent guard also rejects. Awaiting a decision
 on combining the two error paths. No mutation exceptions added.
+
+- [x] Verify a live FastAPI terminal snapshot in Chromium without intercepting
+  the queue request or the event stream. Use a reserved documentation address
+  so the classifier rejects the download before any outbound connection.
+
+Chromium received the actual FastAPI refusal for a reserved address via
+the queued job's text/event-stream response. One POST and one subscription
+were observed, with no status reads or reconnect prompt after failure.
+All 85 Chromium tests and make check passed. This test-only change does
+not alter the pending mutation decision.

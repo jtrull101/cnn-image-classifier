@@ -106,6 +106,7 @@
       "apps/api/tests/e2e/test_model_inventory.py",
       "apps/api/tests/e2e/test_dataset_inventory.py",
       "apps/api/tests/e2e/test_download_events.py",
+      "apps/api/tests/e2e/test_download_events.py::test_live_download_events",
       "apps/api/tests/e2e/test_predict_page.py::test_pending_prediction_inputs",
       "apps/api/tests/e2e/test_predict_page.py::test_preview_order",
       "apps/api/tests/e2e/test_predict_page.py::test_failed_preview",

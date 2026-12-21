@@ -53,3 +53,28 @@ def test_download_events(
     expect(page.locator('[x-text="activeJobs.length"]')).to_have_text("0")
     expect(resume).to_have_count(0)
     assert requests == [source, "events", "events"]
+
+
+def test_live_download_events(page: Page, live_server_url: str) -> None:
+    """A real server refusal reaches the browser through the submitted job's event stream."""
+    base = f"{live_server_url}/api/v1/datasets/download/"
+    submit = f"{base}url"
+    requests: list[str] = []
+    page.on(
+        "request",
+        lambda request: requests.append(request.url) if request.url.startswith(base) else None,
+    )
+    page.goto(f"{live_server_url}/datasets-ui")
+    page.locator('[x-model="urlForm.url"]').fill("https://192.0.2.1/sample.zip")
+    with page.expect_response(submit) as receipt, page.expect_response(f"{base}*/events") as stream:
+        page.get_by_role("button", name="Queue Download", exact=True).click()
+
+    assert receipt.value.ok
+    job_id = receipt.value.json()["job_id"]
+    assert stream.value.ok
+    assert stream.value.headers["content-type"].split(";")[0] == "text/event-stream"
+    expect(page.locator('[x-text="job.status"]')).to_have_text("failed")
+    expect(page.get_by_text("'192.0.2.1' is not a public host", exact=True)).to_be_visible()
+    expect(page.locator('[x-text="activeJobs.length"]')).to_have_text("0")
+    expect(page.get_by_role("button", name="Resume updates")).to_have_count(0)
+    assert requests == [submit, f"{base}{job_id}/events"]
