@@ -70,6 +70,7 @@ _TARGETS_RUNNING_CONTAINER_TESTS = [
     "test",
     "test-api",
     "test-coverage",
+    "test-container",
     "test-integration",
     "test-parallel",
     "test-slow",
@@ -207,3 +208,57 @@ def test_check_shares_its_own_image_until_every_worker_finishes(goals: tuple[str
         assert f"docker image rm {image}" in commands
         images.add(image)
     assert len(images) == 2
+
+
+def test_container_target_requires_docker_and_uses_private_image() -> None:
+    """Run the marked image suite with a fresh build and release only its own tag."""
+    tags = set()
+    for _ in range(2):
+        commands = subprocess.run(
+            ["make", "-n", "test-container"], cwd=_ROOT, check=True, capture_output=True, text=True
+        ).stdout
+        build = re.search(r"docker build .* -t (\S+) \.", commands)
+        assert build
+        tag = build.group(1)
+        assert "docker info" in commands[: build.start()]
+        assert f"CLASSIFIER_CHECK_IMAGE={tag} uv run python -m pytest" in commands
+        assert "-m image" in commands
+        assert f"docker image rm {tag}" in commands
+        tags.add(tag)
+    assert len(tags) == 2
+
+
+@pytest.mark.parametrize(
+    ("fault", "expected"),
+    [
+        ("none", ("info", "build", "pytest", "remove")),
+        ("info", ("info",)),
+        ("build", ("info", "build")),
+        ("pytest", ("info", "build", "pytest", "remove")),
+        ("remove", ("info", "build", "pytest", "remove")),
+    ],
+)
+def test_container_failure_handling(tmp_path: Path, fault: str, expected: tuple[str, ...]) -> None:
+    """Fail at the broken step and release the private tag even when pytest fails."""
+    steps = tmp_path / "steps"
+    for tool, command in (
+        ("docker", 'step="$1"; if [ "$1" = image ]; then step=remove; fi'),
+        ("uv", "step=pytest"),
+    ):
+        executable = tmp_path / tool
+        executable.write_text(
+            f'#!/bin/sh\n{command}\necho "$step" >> "$STEPS"\ntest "$step" != "$FAULT"\n',
+            encoding="utf-8",
+        )
+        executable.chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+        "STEPS": str(steps),
+        "FAULT": fault,
+    }
+    result = subprocess.run(
+        ["make", "test-container"], cwd=_ROOT, env=env, check=False, capture_output=True, text=True
+    )
+    assert (result.returncode == 0) == (fault == "none")
+    assert tuple(steps.read_text(encoding="utf-8").splitlines()) == expected

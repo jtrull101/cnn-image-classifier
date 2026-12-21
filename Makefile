@@ -1,4 +1,4 @@
-.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format format-check typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks security licenses check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs docs docs-serve sdk sdk-check sdk-build api-breaking
+.PHONY: help install sync clean test test-container test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format format-check typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks security licenses check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs docs docs-serve sdk sdk-check sdk-build api-breaking
 
 INSTALL_UV_CMD := bash scripts/install_uv.sh
 INSTALL_HOOKS_CMD := bash scripts/install_hooks.sh
@@ -7,7 +7,7 @@ PRE_COMMIT_CMD := bash scripts/run-pre-commit.sh
 CLEAN_CMD := bash scripts/clean.sh
 API_DOCKERFILE := apps/api/Dockerfile
 # Make evaluates shared prerequisites only once, even for "make test-image check".
-ifneq ($(filter check,$(MAKECMDGOALS)),)
+ifneq ($(filter check test-container,$(MAKECMDGOALS)),)
 override CHECK_ID := $(shell python3 -c 'import uuid; print(uuid.uuid4().hex)')
 ifeq ($(CHECK_ID),)
 $(error Could not allocate a unique test image)
@@ -46,11 +46,24 @@ ifneq ($(filter check,$(MAKECMDGOALS)),)
 test-image: security docs
 endif
 test-image: ## Build the Docker image the container tests run
+ifneq ($(filter test-container,$(MAKECMDGOALS)),)
+	@docker info >/dev/null
+	docker build -f $(API_DOCKERFILE) -t $(TEST_IMAGE) .
+else
 	@if docker info >/dev/null 2>&1; then \
 		docker build -f $(API_DOCKERFILE) -t $(TEST_IMAGE) .; \
 	else \
 		echo "Docker not available: the container tests will be skipped"; \
 	fi
+endif
+
+# A combined check already runs the image suite and owns the private tag.
+test-container: test-image ## Run the API image and authenticated stack tests with Docker
+ifeq ($(filter check,$(MAKECMDGOALS)),)
+	@status=0; \
+		CLASSIFIER_CHECK_IMAGE=$(TEST_IMAGE) uv run python -m pytest -c pyproject.toml --rootdir . -m image || status=$$?; \
+		docker image rm $(TEST_IMAGE) && exit $$status
+endif
 
 # Test all packages
 test: test-image ## Run the test suite

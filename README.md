@@ -286,6 +286,7 @@ make install        # Install UV (if needed) and sync deps
 make sync           # Sync deps (including dev)
 make build          # Build all packages/apps
 make test           # Run all tests with coverage
+make test-container # API image and authenticated stack tests (requires Docker)
 make test-coverage  # Full coverage reports
 make lint           # Ruff lint
 make format         # Ruff format

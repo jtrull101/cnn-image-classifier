@@ -270,6 +270,27 @@ def start_api(
     return start
 
 
+@pytest.fixture
+def empty_model_api(built_image: str, tmp_path: Path) -> Generator[httpx.Client]:
+    """Start with an empty model directory without disturbing the shared prediction server."""
+    model_dir = "/app/apps/api/img_classifier_api/static"
+    empty = tmp_path / "models"
+    empty.mkdir()
+    empty.chmod(0o755)  # The container runs as UID 10001.
+    container = (
+        DockerContainer(built_image)
+        .with_env("IMG_CLASSIFIER_AUTH_DISABLED", "true")
+        .with_volume_mapping(empty, model_dir, "ro")
+        .with_exposed_ports(_CONTAINER_PORT)
+    )
+    with container:
+        _wait_for_startup(container)
+        host = container.get_container_host_ip()
+        port = container.get_exposed_port(_CONTAINER_PORT)
+        with httpx.Client(base_url=f"http://{host}:{port}", timeout=_HEALTH_REQUEST_TIMEOUT) as api:
+            yield api
+
+
 @pytest.fixture(scope="session")
 def api_server(
     built_image: str,

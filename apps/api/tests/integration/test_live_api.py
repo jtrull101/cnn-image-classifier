@@ -288,3 +288,20 @@ class TestWebSocket:
 
         assert (welcome["type"], welcome["client_id"]) == ("connected", "live-test")
         assert reply == {"type": "pong", "timestamp": 1}
+
+
+def test_prediction_without_models(empty_model_api: httpx.Client, test_jpeg: bytes) -> None:
+    """An empty registry rejects valid predictions but stays healthy for model management."""
+    health = empty_model_api.get("/health").raise_for_status().json()
+    assert health["models_loaded"] == 0
+    assert health["current_model"] is None
+    models = empty_model_api.get("/api/v1/models").raise_for_status().json()
+    assert models["models"] == []
+    assert models["total"] == 0
+    response = empty_model_api.post(
+        "/api/v1/predict", files={"file": ("empty-registry.jpg", test_jpeg, "image/jpeg")}
+    )
+    assert response.status_code == httpx.codes.NOT_FOUND
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json()["detail"] == "No model loaded"
+    assert empty_model_api.get("/health").status_code == httpx.codes.OK
