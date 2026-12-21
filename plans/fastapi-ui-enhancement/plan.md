@@ -92,3 +92,20 @@ passed 2,126 non-image tests and 81 image tests with 96.77% combined coverage.
 The 2,207 distinct passing IDs match the independent collection count.
 A single passing run does not establish that unrelated Docker contention
 cannot recur.
+
+## Authenticated empty-registry parity
+
+- [x] Keep the gRPC and container test branches compatible without dropping either regression suite.
+- [x] Verify the empty model list, absent selection and prediction failure on both transports.
+- [x] Prove a real service token and client certificate still permit reads after the rejection.
+
+Start an isolated Keycloak stack with the weight-free image. The existing
+direct Testcontainers check remains independent. Exercise integration,
+positive and negative outcomes. This adds no production mutation target,
+dependency, stress or load behavior. The image suite still exercises
+issuer faults and concurrent callers.
+
+The cached image build passed `make check` with 2,126 non-image tests and
+82 image tests at 96.89% combined coverage. The first run passed all 82
+image cases but Docker timed out starting Ryuk for OpenBao and nginx
+after a cold build. Cold-build contention remains open.

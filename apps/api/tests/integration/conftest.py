@@ -11,7 +11,6 @@ import io
 import os
 import subprocess
 import threading
-import uuid
 from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
@@ -289,23 +288,7 @@ for path in Path("/app").rglob("*"):
 
 
 @pytest.fixture
-def weight_free_image(built_image: str) -> Generator[str]:
-    """Share the regular build's cached dependencies and own only the new tag."""
-    tag = f"{built_image}-empty-{uuid.uuid4().hex}"
-    subprocess.run(
-        ["make", "image-without-models", f"EMPTY_IMAGE={tag}"],
-        cwd=_REPO_ROOT,
-        check=True,
-        timeout=_IMAGE_BUILD_SECONDS,
-    )
-    try:
-        yield tag
-    finally:
-        subprocess.run(["docker", "image", "rm", tag], check=True, timeout=30)
-
-
-@pytest.fixture
-def empty_model_api(weight_free_image: str) -> Generator[httpx.Client]:
+def empty_model_api(built_image: str, weight_free_image: str) -> Generator[httpx.Client]:
     """Start the weight-free image with its own unmodified filesystem."""
     container = (
         DockerContainer(weight_free_image)

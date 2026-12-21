@@ -1,6 +1,10 @@
 """Test-specific conftest.py for the tests directory."""
 
 import pytest
+from apps.api.tests.classifier_images import weight_free_image
+
+
+__all__ = ["weight_free_image"]
 
 
 @pytest.fixture(scope="session")

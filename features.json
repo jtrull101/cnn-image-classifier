@@ -102,9 +102,10 @@
       "make test-container",
       "make image-without-models",
       "tests/unit/test_makefile.py",
-      "apps/api/tests/integration/test_live_api.py::test_prediction_without_models"
+      "apps/api/tests/integration/test_live_api.py::test_prediction_without_models",
+      "tests/integration/test_keycloak_stack.py::test_empty_registry_parity"
     ],
-    "notes": "Feature 7.1 tests startup with and without bundled weights, including empty-registry prediction errors."
+    "notes": "Feature 7.1 tests startup with and without bundled weights, including authenticated HTTP and gRPC empty-registry errors. Cold-build Docker timeouts remain open."
   },
   {
     "id": "fix-api-training-model-path",

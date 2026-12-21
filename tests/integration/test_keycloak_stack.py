@@ -139,6 +139,11 @@ def _grpc_certificates(work: Path) -> None:
 @pytest.fixture(scope="module")
 def stack(tmp_path_factory: pytest.TempPathFactory) -> Generator[_Stack]:
     """Start Keycloak, oauth2-proxy, nginx and the API, and remove them afterwards."""
+    yield from _run_stack(tmp_path_factory, os.environ.get("CLASSIFIER_CHECK_IMAGE"))
+
+
+def _run_stack(tmp_path_factory: pytest.TempPathFactory, image: str | None) -> Generator[_Stack]:
+    """Use a separate project, signing realm and data volumes for each API image."""
     work = tmp_path_factory.mktemp("stack")
     # Containers run as other users and must be able to read the throwaway certificates.
     work.chmod(0o755)
@@ -147,6 +152,8 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Generator[_Stack]:
         "IMG_CLASSIFIER_TLS_CERTS_DIR": str(work / "tls"),
         "IMG_CLASSIFIER_KEYCLOAK_CERTS_DIR": str(work / "keycloak"),
     }
+    if image:
+        env["CLASSIFIER_CHECK_IMAGE"] = image
     env_file = work / "local.env"
     for script, args in (("generate-certs.sh", []), ("generate-local-env.sh", [str(env_file)])):
         subprocess.run(
@@ -185,6 +192,49 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Generator[_Stack]:
         )
     finally:
         run("down", "--volumes", "--timeout", "5")
+
+
+@pytest.fixture(scope="module")
+def empty_stack(
+    tmp_path_factory: pytest.TempPathFactory, weight_free_image: str
+) -> Generator[_Stack]:
+    """Run a weight-free classifier without mutating the regular stack's model registry."""
+    yield from _run_stack(tmp_path_factory, weight_free_image)
+
+
+def test_empty_registry_parity(empty_stack: _Stack) -> None:
+    """An authenticated caller can list models and check health after a rejected prediction."""
+    metadata = _metadata(empty_stack)
+    image = io.BytesIO()
+    Image.new("RGB", (64, 64), "navy").save(image, "JPEG")
+    with empty_stack.client() as client, _channel(empty_stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        response = client.post(
+            empty_stack.reach("https://localhost/api/v1/predict"),
+            headers=dict(metadata),
+            files={"file": ("sample.jpg", image.getvalue(), "image/jpeg")},
+        )
+        assert response.status_code == _NOT_FOUND
+        assert response.json()["detail"] == "No model loaded"
+        with pytest.raises(grpc.RpcError) as caught:
+            stub.Predict(
+                rpc.PredictRequest(image=image.getvalue()), metadata=metadata, timeout=_TIMEOUT
+            )
+        assert caught.value.code() == grpc.StatusCode.NOT_FOUND
+        assert caught.value.details() == "Resource not found"
+        models = stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
+        reference = client.get(
+            empty_stack.reach("https://localhost/api/v1/models"), headers=dict(metadata)
+        ).raise_for_status()
+        assert models == ParseDict(reference.json(), rpc.ListModelsResponse())
+        assert not models.models
+        assert models.total == 0
+        assert not models.HasField("current_model")
+        assert not models.HasField("next_cursor")
+        health = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
+        assert health.status == "healthy"
+        assert health.models_loaded == 0
+        assert not health.HasField("current_model")
 
 
 def _follow(stack: _Stack, client: httpx.Client, response: httpx.Response) -> httpx.Response:
