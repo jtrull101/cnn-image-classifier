@@ -533,12 +533,12 @@
   {
     "id": "renovate-automerge",
     "title": "Renovate raises every update under the shared policy",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/renovate-automerge/plan.md",
     "tests": [
       "tests/unit/test_renovate_config.py::test_the_shared_policy_comes_from_a_public_repository"
     ],
-    "notes": "Preset moved to the public renovate-config; waiting for Renovate to run again (issue 114)"
+    "notes": "Preset lives in the public renovate-config"
   },
   {
     "id": "repo-cleanup",
