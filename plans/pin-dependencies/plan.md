@@ -4,6 +4,13 @@ Audit of every place a dependency is declared. Already exact: Python packages (`
 `hatchling`), base and service images (tag and digest), `uv`, GitHub Actions (commit SHA), the
 scanner tools in `scripts/security.sh`.
 
+- [x] Keep FastAPI 0.165.0 in PR #193. Version 0.168.1 adds a binary format to
+  all three prediction upload schemas. `make api-breaking` rejected the v1 changes.
+  Regenerating on 0.165.0 restored the exact main spec.
+- [x] Verify both scheduled group IDs and worker placement with pytest-xdist 3.9.
+- [x] Resolve PR #193 with SDK and exporter 1.45.3. FastAPI instrumentation 0.66b3
+  requires semantic conventions 0.66b3, while SDK 1.46.1 requires 0.67b1.
+  `uv lock --check` passes. Pillow CVE-2026-137940 still blocks `make check`.
 - [x] CI runs on `ubuntu-24.04`, not `ubuntu-latest`.
 - [x] CI installs exact Python patch versions (3.12.16, 3.13.18); the matrix keeps its job names via
   `minor`, because they are required checks.

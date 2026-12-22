@@ -16,25 +16,25 @@ dependencies = [
     "img-classifier-utils",
     "fastapi==0.165.0",
     "httpx==0.29.0",
-    "uvicorn[standard]==0.55.0",
-    "python-multipart==0.0.31",
+    "uvicorn[standard]==0.57.0",
+    "python-multipart==0.0.34",
     "jinja2==3.1.6",
     "aiofiles==25.1.0",
     "tensorflow[and-cuda]==2.22.0",
     "keras==3.16.0",
-    "numpy==2.4.6",
+    "numpy==2.5.5",
     "opencv-python==5.1.0.95",
     "pillow==13.0.0",
     "websockets==17.4",
-    "sqlalchemy==2.1.9",
+    "sqlalchemy==2.1.10",
     "alembic==1.20.1",
     "pyjwt[crypto]==2.15.1",
-    # Held at 1.45: fastapi 0.165 imports opentelemetry._logs, which 1.46 deprecates (a warning is an error).
+    # Instrumentation 0.66b3 requires the semantic conventions shipped with SDK 1.45.3.
     "opentelemetry-sdk==1.45.3",
     "opentelemetry-exporter-otlp-proto-http==1.45.3",
     "opentelemetry-instrumentation-fastapi==0.66b3",
-    "grpcio==1.76.0",
-    "protobuf==6.33.5",
+    "grpcio==1.86.1",
+    "protobuf==6.33.6",
 ]
 
 [tool.uv.sources]

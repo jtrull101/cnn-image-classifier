@@ -483,6 +483,9 @@
     "status": "in_progress",
     "plan": "plans/pin-dependencies/plan.md",
     "tests": [
+      "uv lock --check",
+      "apps/api/tests/unit/test_openapi_spec.py::test_the_committed_spec_matches_the_app",
+      "tests/unit/test_xdist_grouping.py::test_loadgroup_applies_group_names",
       "tests/unit/test_pinned_dependencies.py",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
