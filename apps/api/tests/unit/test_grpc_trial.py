@@ -4,7 +4,7 @@ import asyncio
 import hashlib
 import uuid
 from collections.abc import AsyncGenerator, Iterator
-from contextlib import aclosing
+from contextlib import aclosing, nullcontext
 from datetime import UTC, datetime
 from itertools import repeat
 from pathlib import Path
@@ -33,7 +33,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import SpanKind, get_current_span
 from opentelemetry.trace import StatusCode as SpanStatus
 
-from img_classifier_api import grpc_trial
+from img_classifier_api import dataset_inventory, grpc_trial
 from img_classifier_api.comparison import compare_models
 from img_classifier_api.compute_device import DeviceKind
 from img_classifier_api.grpc_trial import ClassifierService, bearer_token, grpc_address
@@ -686,13 +686,13 @@ async def test_dataset_page_capacity(monkeypatch: pytest.MonkeyPatch, limit: int
 
     def children(path: Path) -> Iterator[Path]:
         """Represent each dataset with the item count encoded in its name."""
-        if path == root:
-            return iter(inventory)
         return repeat(path, int(path.name[1:]))
 
     monkeypatch.setattr(datasets, "_datasets_dir", Mock(return_value=root))
     monkeypatch.setattr(Path, "exists", lambda path: path == root)
     monkeypatch.setattr(Path, "is_dir", lambda path: path.parent == root)
+    scan = Mock(return_value=nullcontext(inventory))
+    monkeypatch.setattr(dataset_inventory, "scandir", scan)
     monkeypatch.setattr(Path, "iterdir", children)
     page = await service.ListDatasets(rpc.ListDatasetsRequest(limit=limit), context)
     size = DEFAULT_PAGE_SIZE if limit is None else limit
@@ -703,6 +703,7 @@ async def test_dataset_page_capacity(monkeypatch: pytest.MonkeyPatch, limit: int
     last = await service.ListDatasets(
         rpc.ListDatasetsRequest(limit=MAX_PAGE_SIZE, cursor=page.next_cursor), context
     )
+    assert scan.call_args_list == [call(root), call(root)]
     assert last.datasets[0] == rpc.DatasetSummary(
         name=f"d{size:04}", path=f"/datasets/d{size:04}", num_items=size
     )

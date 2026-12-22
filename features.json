@@ -275,10 +275,11 @@
   {
     "id": "healthscan-grpc",
     "title": "Trial gRPC for every HealthScanAI call to the classifier",
-    "status": "in_progress",
+    "status": "blocked",
     "plan": "plans/healthscan-grpc/plan.md",
     "tests": [
       "apps/api/tests/unit/test_list_paging.py::test_only_selected_dataset_contents_are_read",
+      "apps/api/tests/unit/test_list_paging.py::test_dataset_page_reuses_directory_metadata",
       "tests/unit/test_workflows.py::test_full_suite_installs_gitleaks_before_hook_tests",
       "make grpc",
       "make grpc-check",
@@ -298,7 +299,7 @@
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Two runs at 0980377a disagree on prediction, comparison and dataset listing. Bindings build from the packaged schema. All 19 RPCs, rollback, training replays, issuer recovery and configured upload limits passed locally. HTTP remains default. Both transports resolved a third-page dataset. Watch reconnect retained the original deadline. All project-name mutants killed. Browser upload boundaries, recovery and public ZIP extraction passed on both transports at e8e826f3. Five-route and seven-route prediction results differ. WebSocket status recovery passed on both transports. Comparison metadata is capped at 8192 bytes for five UTF-8 selections. Java mutations and rollout gates remain open."
+    "notes": "Pillow 13.0.0 audit blocks make check (CVE-2026-137940). Directory metadata changes passed paging and mutation tests. Live timing, Java mutations and rollout gates remain open. HTTP remains default."
   },
   {
     "id": "hide-internal-errors",

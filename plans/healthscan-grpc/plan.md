@@ -574,7 +574,7 @@ The trial used a temporary pin and restored b92112f9 afterwards.
 ## Timing differences at 0980377a
 
 - [x] Compare all 56 operation timings in each of the two local runs.
-- [ ] Measure per-operation CPU time and host contention alongside each transport.
+- [x] Measure per-operation CPU time and host contention alongside each transport.
 - [ ] Decide how both transports should handle oversized comparison names.
 
 The table pairs the same operation and execution order in the two runs.
@@ -600,3 +600,38 @@ The browser constrains comparison count to five. Its controller does not
 apply the 512 UTF-16 unit load-model limit to each comparison name. An
 oversized list of unknown names can exceed the 8,192-byte framing allowance
 even with a one-byte image. Streaming image bytes alone cannot fix this.
+
+## Directory metadata during lookup
+
+- [x] Profile a third-page lookup across 201 directories at 7a520f52.
+- [x] Avoid repeated path metadata queries while preserving names, paths and counts.
+- [x] Verify paging boundaries and mutation coverage.
+- [ ] Resolve the Pillow audit, run make check and verify the paired load gates.
+
+Unit and negative cases cover metadata reads, non-directories, absent roots
+and invalid cursors. Exercise real directories and both transports under
+concurrent load, at page boundaries and during dependency failures.
+The baseline made 606 stat calls and took 3.61 ms per lookup at the median
+of seven runs of 30 lookups on an isolated local filesystem.
+
+The first-page and full-page cases each reproduced six redundant path
+checks before the change. All 28 paging tests passed after the change.
+Median lookup time fell to 2.30 ms locally. All 36 inventory mutants
+were killed. The full gate detected 2,188 mutants including 38 timeouts
+elsewhere. Lint and type checks passed.
+
+On 2026-12-21 pip-audit stopped make check at Pillow 13.0.0.
+[PyPI metadata](https://pypi.org/pypi/pillow/13.0.0/json) listed
+CVE-2026-137940 with no fixed version. Both main at 6b457f57 and this
+branch pin that release. Await a remediation decision before proceeding.
+The local timing does not establish cross-service performance.
+
+## HealthScanAI profiling results
+
+HealthScanAI commit 9d54b9a records both local profiles in
+`plans/classifier-grpc/benchmark.md`. Each profile measured seven operations
+per transport over four pairs. Dataset listing met both timing gates in
+one pair at b92112f9 and all four at 0980377a. At 0980377a dataset lookup
+still missed p95 in pair one and comparison missed p95 and throughput in
+pair four. These runs predate the uncommitted directory metadata change.
+Keep HTTP as default.

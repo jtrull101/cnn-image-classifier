@@ -1,6 +1,7 @@
 """The models and datasets lists page by name with a cursor, like history and training jobs."""
 
 from collections.abc import Iterator
+from os import stat_result
 from pathlib import Path
 from typing import Any
 
@@ -177,3 +178,28 @@ def test_missing_dataset_root_is_empty(tmp_path: Path) -> None:
     assert dataset_page(root, len(_NAMES), None, 0) == ListDatasetsResponse(
         datasets=[], datasets_dir=str(root), total=0, next_cursor=None
     )
+
+
+@pytest.mark.parametrize("limit", [1, 5], ids=["first-dataset", "full-page"])
+def test_dataset_page_reuses_directory_metadata(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, limit: int
+) -> None:
+    """Avoid explicit per-entry stat calls when directory enumeration supplies types."""
+    root = tmp_path / "datasets"
+    (root / "ignored.txt").touch()
+    queried: list[str] = []
+    original = Path.stat
+
+    def record(path: Path, *, follow_symlinks: bool = True) -> stat_result:
+        """Track redundant path checks without changing filesystem results."""
+        if path.parent == root:
+            queried.append(path.name)
+        return original(path, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(Path, "stat", record)
+    page = dataset_page(root, limit, None, 0)
+    assert page.total == len(_NAMES)
+    assert [item.path for item in page.datasets] == [
+        str(root / name) for name in sorted(_NAMES)[:limit]
+    ]
+    assert queried == []

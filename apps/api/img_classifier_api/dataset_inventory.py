@@ -1,5 +1,6 @@
 """Bound dataset item enumeration to a single requested page."""
 
+from os import scandir
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -30,16 +31,19 @@ class ListDatasetsResponse(BaseModel):
 
 def dataset_page(root: Path, limit: int, cursor: str | None, skip: int) -> ListDatasetsResponse:
     """Sort directory names before counting contents, keeping all filesystem work off-loop."""
-    entries = [entry for entry in root.iterdir() if entry.is_dir()] if root.exists() else []
-    page, next_cursor = page_by_name(entries, lambda entry: entry.name, limit, cursor, skip)
+    names: list[str] = []
+    if root.exists():
+        with scandir(root) as entries:
+            names = [entry.name for entry in entries if entry.is_dir()]
+    page, next_cursor = page_by_name(names, str, limit, cursor, skip)
     return ListDatasetsResponse(
         datasets=[
             DatasetSummary(
                 name=entry.name, path=str(entry), num_items=sum(1 for _ in entry.iterdir())
             )
-            for entry in page
+            for entry in map(root.joinpath, page)
         ],
         datasets_dir=str(root),
-        total=len(entries),
+        total=len(names),
         next_cursor=next_cursor,
     )
