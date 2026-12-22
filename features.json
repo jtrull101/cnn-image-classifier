@@ -486,7 +486,7 @@
       "tests/unit/test_pinned_dependencies.py",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
-    "notes": "UI styles and Inter use a separate npm lockfile. Debian snapshot pinning and update automation remain."
+    "notes": "UI styles and Inter 5.3.2 use a separate npm lockfile. Debian snapshot pinning and update automation remain."
   },
   {
     "id": "pre-commit-hooks",
