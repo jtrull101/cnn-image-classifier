@@ -537,7 +537,7 @@ test failed for manual CI and passed for PR checks before the fix. Local
 make check then passed 2,292 tests at 96.95% coverage. Stress, load, chaos
 and application mutation do not apply to the workflow step ordering change.
 
-- [ ] Verify the corrected manual workflow on GitHub.
+- [x] Verify the corrected manual workflow on GitHub.
 
 ## Dataset inventory cost
 
@@ -575,7 +575,7 @@ The trial used a temporary pin and restored b92112f9 afterwards.
 
 - [x] Compare all 56 operation timings in each of the two local runs.
 - [x] Measure per-operation CPU time and host contention alongside each transport.
-- [ ] Decide how both transports should handle oversized comparison names.
+- [x] Decide how both transports should handle oversized comparison names.
 
 The table pairs the same operation and execution order in the two runs.
 Each cell gives HTTP / gRPC. Each transport timed 100 calls per row.
@@ -635,3 +635,17 @@ one pair at b92112f9 and all four at 0980377a. At 0980377a dataset lookup
 still missed p95 in pair one and comparison missed p95 and throughput in
 pair four. These runs predate the uncommitted directory metadata change.
 Keep HTTP as default.
+
+## Verified branch and comparison contract
+
+[Manual CI run 51071539805](https://github.com/jtrull101/cnn-image-classifier/actions/runs/51071539805)
+at 5a6d6842 passed 2,289 pytest cases including the directory metadata
+change. This job does not run the dependency audit in make check.
+
+HealthScanAI 3581ec3 caps each of five comparison names at 512 UTF-16
+units before transport selection. The authenticated MVC test at aae8142
+confirmed 400 for an oversized fifth name. The allowed names occupy at
+most 7,680 UTF-8 bytes in total, within the previously tested envelope.
+The control applies to both transports. The dedicated paired live run
+remains pending the Pillow fix. HealthScanAI 93ee07b resolved the
+11 outstanding Java mutation cases.
