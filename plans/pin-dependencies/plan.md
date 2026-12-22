@@ -4,6 +4,7 @@ Audit of every place a dependency is declared. Already exact: Python packages (`
 `hatchling`), base and service images (tag and digest), `uv`, GitHub Actions (commit SHA), the
 scanner tools in `scripts/security.sh`.
 
+- [x] Verify both scheduled group IDs and worker placement with pytest-xdist 3.9.
 - [x] Resolve PR #193 with SDK and exporter 1.45.3. FastAPI instrumentation 0.66b3
   requires semantic conventions 0.66b3, while SDK 1.46.1 requires 0.67b1.
   `uv lock --check` passes. Pillow CVE-2026-137940 still blocks `make check`.
