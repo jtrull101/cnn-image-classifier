@@ -483,6 +483,7 @@
     "status": "in_progress",
     "plan": "plans/pin-dependencies/plan.md",
     "tests": [
+      "uv lock --check",
       "tests/unit/test_pinned_dependencies.py",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
