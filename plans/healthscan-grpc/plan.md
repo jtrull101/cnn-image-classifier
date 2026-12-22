@@ -570,3 +570,33 @@ each at most 110% of HTTP. All 5,600 calls passed absolute limits.
 Dataset lookup improved in every pair. Prediction and comparison missed
 both relative gates in pair two. Dataset listing missed p95 in pair three.
 The trial used a temporary pin and restored b92112f9 afterwards.
+
+## Timing differences at 0980377a
+
+- [x] Compare all 56 operation timings in each of the two local runs.
+- [ ] Measure per-operation CPU time and host contention alongside each transport.
+- [ ] Decide how both transports should handle oversized comparison names.
+
+The table pairs the same operation and execution order in the two runs.
+Each cell gives HTTP / gRPC. Each transport timed 100 calls per row.
+
+| Pair and operation | Run | Median ms | p95 ms | Calls/s |
+|---|---|---|---|---|
+| 2 prediction | First | 102.80 / 136.41 | 135.98 / 161.73 | 34.85 / 29.38 |
+| 2 prediction | Second | 98.02 / 90.19 | 134.40 / 116.31 | 36.07 / 42.74 |
+| 2 comparison | First | 196.70 / 258.97 | 260.11 / 320.87 | 19.82 / 15.22 |
+| 2 comparison | Second | 187.34 / 174.23 | 227.31 / 204.36 | 20.70 / 22.53 |
+| 3 dataset list | First | 28.40 / 29.27 | 37.39 / 40.26 | 137.00 / 139.54 |
+| 3 dataset list | Second | 29.55 / 28.33 | 43.19 / 40.98 | 130.70 / 135.12 |
+
+In pair two, gRPC ran first both times. Its median prediction and comparison
+latencies fell by about a third between runs. Both operations improved across
+the distribution. In pair three, gRPC dataset p95 actually rose by 0.72 ms.
+It passed the second time because HTTP p95 rose by 5.80 ms. Throughput passed
+both times. Aggregate container CPU and peak memory cannot explain individual
+operations. Keep HTTP as default and retain all four paired gates.
+
+The browser constrains comparison count to five. Its controller does not
+apply the 512 UTF-16 unit load-model limit to each comparison name. An
+oversized list of unknown names can exceed the 8,192-byte framing allowance
+even with a one-byte image. Streaming image bytes alone cannot fix this.
