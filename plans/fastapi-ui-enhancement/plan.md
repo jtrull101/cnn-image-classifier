@@ -317,3 +317,7 @@ timeout and one survivor).
 - [ ] Verify the full check on a healthy Docker runner. Docker socket read
   timeouts and Ryuk conflicts stopped the suite at 51 passes, three failures
   and six errors. No timeouts or thresholds were changed.
+
+- [x] Verify queued and cancelled snapshots through Chromium and the live
+  training stream. All 89 browser tests passed. The full check hit the same
+  Docker failures above.

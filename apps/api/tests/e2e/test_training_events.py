@@ -1,6 +1,8 @@
 """Verify browser training updates and recovery on the original job."""
 
 import json
+from datetime import UTC, datetime
+from uuid import uuid4
 
 import pytest
 from playwright.sync_api import Page, Route, expect
@@ -54,3 +56,42 @@ def test_training_events(page: Page, live_server_url: str, terminal: str) -> Non
     assert requests.count("start") == 1
     assert requests.count("jobs/trial/events") == 2
     assert not any(path.startswith("status/") for path in requests)
+
+
+def test_live_training_events(page: Page, live_server_url: str) -> None:
+    """Observe cancellation over the live stream without launching a training worker."""
+    from img_classifier_api.routers.training import JobStatus, TrainingStatusResponse, training_jobs
+
+    job_id = str(uuid4())
+    job_url = f"{live_server_url}/api/v1/training/jobs/{job_id}"
+    training_jobs.add(
+        job_id,
+        TrainingStatusResponse(
+            job_id=job_id,
+            status=JobStatus.QUEUED,
+            progress=0.0,
+            current_epoch=None,
+            total_epochs=1,
+            current_metrics=None,
+            final_results=None,
+            error=None,
+            created_at=datetime.now(UTC),
+            started_at=None,
+            completed_at=None,
+        ),
+    )
+    try:
+        page.goto(f"{live_server_url}/train")
+        page.locator('[x-model="form.dataset_path"]').fill("sample")
+        page.locator('[x-model="form.project_name"]').fill(job_id)
+        with page.expect_response(f"{job_url}/events") as stream:
+            page.locator('[x-text="job.status"]').filter(has_text="queued").click()
+        assert stream.value.headers["content-type"].startswith("text/event-stream")
+        status = page.locator('[x-text^="currentJob?.status"]')
+        expect(status).to_have_text("queued")
+        assert page.request.delete(job_url).ok
+        expect(status).to_have_text("cancelled")
+        expect(page.get_by_role("button", name="Start Training", exact=True)).to_be_enabled()
+    finally:
+        if job_id in training_jobs:
+            training_jobs.remove(job_id)
