@@ -1,5 +1,6 @@
 """Unit tests for the predictions router — history saving and compare endpoints."""
 
+import asyncio
 from collections.abc import Generator
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -14,6 +15,7 @@ from img_classifier_api.app import app
 from img_classifier_api.crud.predictions import get_predictions
 from img_classifier_api.database import get_db
 from img_classifier_api.models.prediction import PredictionHistory
+from img_classifier_api.routers.predictions import predict_bytes
 from img_classifier_api.schemas import ModelInfo
 
 pytestmark = pytest.mark.unit
@@ -65,6 +67,30 @@ def _fake_model_info(name: str = "test_model") -> ModelInfo:
     )
 
 
+@pytest.mark.parametrize("level", [0, 127, 255], ids=["black", "midtone", "white"])
+def test_single_image_batch(level: int) -> None:
+    """Dispatch one normalized image directly to Keras without creating a dataset."""
+    application = Mock()
+    manager = application.state.model_manager
+    manager.get_info.return_value = _fake_model_info()
+    model = manager.get_model.return_value
+    scores = np.array([[0.25, 0.75]], dtype=np.float32)
+    model.predict.return_value = scores
+    model.predict_on_batch.return_value = scores
+    pixels = np.full((64, 64, 3), level, dtype=np.uint8)
+    with patch("cv2.imdecode", return_value=pixels):
+        result, contents, image = asyncio.run(predict_bytes(application, b"encoded", "test_model"))
+    model.predict_on_batch.assert_called_once()
+    model.predict.assert_not_called()
+    batch = model.predict_on_batch.call_args.args[0]
+    np.testing.assert_array_equal(batch, pixels[None].astype(np.float32) / 255.0, strict=True)
+    assert result.probabilities == {"cat": 0.25, "dog": 0.75}
+    assert result.class_name == "dog"
+    assert result.confidence == 0.75
+    assert contents == b"encoded"
+    assert image is pixels
+
+
 # ---------------------------------------------------------------------------
 # POST /api/v1/predict  — save_to_history=True
 # ---------------------------------------------------------------------------
@@ -95,7 +121,7 @@ class TestPredictSavesToHistory:
         mock_imencode.return_value = (True, np.zeros(10, dtype=np.uint8))
 
         mock_model = Mock()
-        mock_model.predict.return_value = np.array([[0.2, 0.8]])
+        mock_model.predict_on_batch.return_value = np.array([[0.2, 0.8]])
         mock_get_model.return_value = mock_model
         mock_info.return_value = _fake_model_info()
 
@@ -132,7 +158,7 @@ class TestPredictSavesToHistory:
         mock_resize.return_value = fake_image
         mock_imencode.return_value = (True, np.zeros(10, dtype=np.uint8))
         mock_model = Mock()
-        mock_model.predict.return_value = np.array([[0.9, 0.1]])
+        mock_model.predict_on_batch.return_value = np.array([[0.9, 0.1]])
         mock_get_model.return_value = mock_model
         mock_info.return_value = _fake_model_info()
 
@@ -165,7 +191,7 @@ class TestPredictSavesToHistory:
         mock_resize.return_value = fake_image
         mock_imencode.return_value = (True, np.array([0xFF, 0xD8], dtype=np.uint8))
         mock_model = Mock()
-        mock_model.predict.return_value = np.array([[0.7, 0.3]])
+        mock_model.predict_on_batch.return_value = np.array([[0.7, 0.3]])
         mock_get_model.return_value = mock_model
         mock_info.return_value = _fake_model_info()
 
@@ -198,7 +224,7 @@ class TestPredictSavesToHistory:
         mock_resize.return_value = fake_image
         mock_imencode.return_value = (True, np.zeros(10, dtype=np.uint8))
         mock_model = Mock()
-        mock_model.predict.return_value = np.array([[0.5, 0.5]])
+        mock_model.predict_on_batch.return_value = np.array([[0.5, 0.5]])
         mock_get_model.return_value = mock_model
         mock_info.return_value = _fake_model_info()
 

@@ -649,3 +649,32 @@ most 7,680 UTF-8 bytes in total, within the previously tested envelope.
 The control applies to both transports. The dedicated paired live run
 remains pending the Pillow fix. HealthScanAI 93ee07b resolved the
 11 outstanding Java mutation cases.
+
+## Single-image inference
+
+HealthScanAI 30ea6c5 records all 19 live operations and rollback at 3e713442.
+Pairs one and three missed timing gates on prediction and comparison.
+The owner approved isolated synthetic tests while release remains blocked.
+
+- [x] Profile CPU time and host pressure across four pairs at 3e713442.
+- [x] Measure the Keras batch entry points with identical synthetic inputs.
+- [x] Verify normalized batch shape, scores, history and errors before adopting a change.
+- [ ] Repeat live parity, stress, chaos, load and paired gates on any candidate.
+
+The 3e713442 profile on HealthScanAI 30ea6c5 failed prediction p95 in
+pair two and comparison p95 and throughput in pair four. All other gates
+passed. Each 100-request gRPC batch consumed about 11 to 12 CPU seconds
+for prediction and 22 to 24 for comparison.
+
+The API already has a normalized single-image batch. Use Keras
+`predict_on_batch` in the existing worker thread to avoid setting up a
+dataset iterator for each call. Both transports share the implementation.
+
+With four workers, eight seeded 16 by 16 RGB inputs and 100 calls per
+batch, both implementations returned identical float32 scores. CPU p95
+was 88.94 and 125.49 ms for predict versus 2.93 and 3.44 ms for the batch
+method. GPU p95 was 104.26 and 91.66 versus 2.33 and 3.61 ms. This measures
+a small pooling and dense model, not end-to-end transport performance.
+
+Three direct dispatch tests failed before the change. All 161 focused
+tests and two real Keras concurrent score tests passed after the change.

@@ -504,7 +504,7 @@ class TestApiEndpoints:
 
         mock_model = Mock()
         predictions = np.array([[0.1, 0.2, 0.6, 0.1]])  # Class 2 with 0.6 confidence
-        mock_model.predict.return_value = predictions
+        mock_model.predict_on_batch.return_value = predictions
         mock_get_model.return_value = mock_model
 
         mock_info.return_value = ModelInfo(

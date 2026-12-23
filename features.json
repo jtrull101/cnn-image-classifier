@@ -278,6 +278,8 @@
     "status": "blocked",
     "plan": "plans/healthscan-grpc/plan.md",
     "tests": [
+      "apps/api/tests/unit/test_predictions_router.py::test_single_image_batch",
+      "apps/api/tests/integration/test_batch_inference.py",
       "apps/api/tests/unit/test_list_paging.py::test_only_selected_dataset_contents_are_read",
       "apps/api/tests/unit/test_list_paging.py::test_dataset_page_reuses_directory_metadata",
       "tests/unit/test_workflows.py::test_full_suite_installs_gitleaks_before_hook_tests",

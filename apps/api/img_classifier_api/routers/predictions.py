@@ -124,7 +124,7 @@ async def predict_bytes(
     # Normalize and predict
     image_array = np.asarray(image_resized, dtype=np.float32) / 255.0
     image_batch = np.expand_dims(image_array, axis=0)
-    raw_predictions = await asyncio.to_thread(model.predict, image_batch, verbose=0)
+    raw_predictions = await asyncio.to_thread(model.predict_on_batch, image_batch)
     probabilities = raw_predictions[0]
 
     predicted_idx = int(np.argmax(probabilities))
