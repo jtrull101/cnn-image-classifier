@@ -116,3 +116,17 @@ def test_the_docker_job_runs_the_image_tests_alone() -> None:
     image_run = next(c for c in commands if "-m image" in c)
 
     assert "-n0" in image_run
+
+
+def test_image_fixtures_reuse_the_smoke_tested_build() -> None:
+    """The isolated job must never rebuild the 13 GB image inside a fixture timeout."""
+    steps = _workflow("ci-pipeline.yml")["jobs"]["docker-check"]["steps"]
+    build = next(
+        step for step in steps if step.get("uses", "").startswith("docker/build-push-action@")
+    )
+    smoke = next(step for step in steps if "docker run " in step.get("run", ""))
+    suite = next(step for step in steps if "-m image" in step.get("run", ""))
+    assert build["with"]["load"] is True
+    tag = build["with"]["tags"]
+    assert smoke["run"].split()[-1] == tag
+    assert suite.get("env", {}).get("CLASSIFIER_CHECK_IMAGE") == tag
