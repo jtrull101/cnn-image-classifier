@@ -296,12 +296,13 @@
       "apps/api/tests/unit/test_grpc_trial.py::test_compare_rejects_before_inference",
       "apps/api/tests/unit/test_grpc_trial.py::test_compare_full_utf8_envelope",
       "apps/api/tests/unit/test_app.py::TestModelManager::test_discover_models_preserves_priority",
+      "apps/api/tests/unit/test_app.py::TestModelManager::test_discover_models_unavailable_root",
       "tests/integration/test_keycloak_stack.py::test_model_lifecycle_across_transports",
       "tests/unit/test_compose_sso.py::test_api_receives_the_configured_upload_limit",
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Pillow 13.0.0 audit blocks make check (CVE-2026-137940). Single-image batch inference passed live parity, chaos and load at ec19ba0a. Three pairs missed relative timing. Java mutation gaps resolved. HTTP remains default."
+    "notes": "Pillow 13.0.0 audit blocks make check (CVE-2026-137940). Single-image batch inference passed live parity, chaos and load at ec19ba0a. Three pairs missed relative timing. Single-scan discovery passed focused tests and awaits paired verification. Java mutation gaps resolved. HTTP remains default."
   },
   {
     "id": "hide-internal-errors",

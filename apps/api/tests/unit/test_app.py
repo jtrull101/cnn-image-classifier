@@ -2,8 +2,10 @@
 
 import json
 import sys
+from contextlib import nullcontext
 from pathlib import Path
-from unittest.mock import Mock, patch
+from types import SimpleNamespace
+from unittest.mock import Mock, call, patch
 
 import numpy as np
 import pytest
@@ -54,16 +56,24 @@ class TestModelManager:
         first, second = Path("/z"), Path("/a")
         manager = ModelManager()
         manager.default_model_dirs = [first, second] * repeats
-        with (
-            patch.object(Path, "exists", return_value=True) as exists,
-            patch.object(Path, "glob", autospec=True) as glob,
-        ):
-            glob.side_effect = lambda root, pattern: (
-                [root / "model.keras"] if pattern == "*.keras" else []
-            )
-            assert manager.discover_models() == [first / "model.keras", second / "model.keras"]
-        assert exists.call_count == 2
-        assert glob.call_count == 4
+        names = ("old.h5", "ignore.txt", "model.keras", ".keras", "last.h5")
+        with patch("os.scandir") as scan:
+            scan.side_effect = lambda _: nullcontext(iter(SimpleNamespace(name=n) for n in names))
+            assert manager.discover_models() == [
+                root / name
+                for root in (first, second)
+                for name in ("model.keras", ".keras", "old.h5", "last.h5")
+            ]
+        assert scan.call_args_list == [call(first), call(second)]
+
+    @pytest.mark.parametrize("error", [FileNotFoundError, NotADirectoryError, PermissionError])
+    def test_discover_models_unavailable_root(self, error: type[OSError]) -> None:
+        """An unavailable directory must not hide later models."""
+        manager = ModelManager()
+        manager.default_model_dirs = [Path("/missing"), Path("/available")]
+        with patch("os.scandir") as scan:
+            scan.side_effect = [error(), nullcontext(iter([SimpleNamespace(name="next.h5")]))]
+            assert manager.discover_models() == [Path("/available/next.h5")]
 
     def test_discover_models_no_models(self, manager, tmp_path):
         """Test discover_models when no models exist."""

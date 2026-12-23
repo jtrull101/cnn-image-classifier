@@ -692,3 +692,17 @@ with matching outputs. All four pairs met inference p95 and aggregate
 resource gates. Health and discovery missed timing in three pairs, prediction
 throughput in one and dataset throughput in one. Do not switch the default.
 Classifier make check stopped on Pillow 13.0.0 CVE-2026-137940.
+
+## Model discovery
+
+- [x] Verify one scan per distinct root with mixed formats, missing paths and 1,024 repeats.
+- [x] Check mutations and measure discovery with synthetic directories.
+- [ ] Repeat live parity, fault injection, load and paired timings before rollout.
+
+Against 56e12213, median microseconds per call over five repeats dropped
+from 37.8 to 12.8 (one file), 106.0 to 51.3 (30) and 1890.2 to 1214.3
+(1,000). Each run searched a temporary root with alternating Keras, H5
+and text files, a missing path and the same root again. Results matched.
+All 33 manager tests passed and all 20 model_paths mutants were killed.
+Formatting, lint and types passed. The Pillow audit still blocks make check.
+These local measurements do not establish transport performance.
