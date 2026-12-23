@@ -1,4 +1,4 @@
-# Only make check sets this tag. Start separate containers from the same local build.
+# CI and make check pass the prebuilt tag. Each stack still starts its own containers.
 services:
   api:
     image: ${CLASSIFIER_CHECK_IMAGE:?missing make check image}
