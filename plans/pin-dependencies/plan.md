@@ -4,6 +4,9 @@ Audit of every place a dependency is declared. Already exact: Python packages (`
 `hatchling`), base and service images (tag and digest), `uv`, GitHub Actions (commit SHA), the
 scanner tools in `scripts/security.sh`.
 
+- [x] Rebuild the stylesheet with locked Tailwind 3.4.19 for PR #196. Only the version
+  banner changed. A fresh build matched the asset directory and npm audit passed.
+  Local `make check` stopped at pip-audit on Pillow 13.0.0 (CVE-2026-137940).
 - [x] CI runs on `ubuntu-24.04`, not `ubuntu-latest`.
 - [x] CI installs exact Python patch versions (3.12.16, 3.13.18); the matrix keeps its job names via
   `minor`, because they are required checks.
