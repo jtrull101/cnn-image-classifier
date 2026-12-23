@@ -43,7 +43,7 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        version: "0.13.15"
+        version: "0.13.16"
         # The cache step below holds ~/.cache/uv; a second copy only doubles the restore.
         enable-cache: false
 
@@ -99,7 +99,7 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        version: "0.13.15"
+        version: "0.13.16"
         # The cache step below holds ~/.cache/uv; a second copy only doubles the restore.
         enable-cache: false
 
@@ -151,7 +151,7 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        version: "0.13.15"
+        version: "0.13.16"
 
     - name: Set up Python
       run: uv python install 3.13.18
@@ -176,7 +176,7 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        version: "0.13.15"
+        version: "0.13.16"
 
     - name: Set up Python
       run: uv python install 3.13.18
@@ -206,7 +206,7 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        version: "0.13.15"
+        version: "0.13.16"
 
     - name: Set up Python
       run: uv python install 3.13.18
@@ -233,7 +233,7 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        version: "0.13.15"
+        version: "0.13.16"
 
     - name: Set up Python
       run: uv python install 3.13.18
@@ -338,7 +338,7 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        version: "0.13.15"
+        version: "0.13.16"
 
     - name: Set up Python
       run: uv python install 3.13.18
@@ -347,6 +347,8 @@ jobs:
       run: uv sync --all-groups --locked
 
     - name: Run the image tests
+      env:
+        CLASSIFIER_CHECK_IMAGE: cnn-image-classifier:ci
       run: uv run pytest -m image -n0 --no-cov --maxfail=10
       timeout-minutes: 40
 
@@ -362,7 +364,7 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        version: "0.13.15"
+        version: "0.13.16"
         # The cache step below holds ~/.cache/uv; a second copy only doubles the restore.
         enable-cache: false
 

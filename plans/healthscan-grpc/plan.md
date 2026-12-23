@@ -153,3 +153,26 @@ upload limit, event queue and OpenTelemetry providers.
       All 36 stack cases passed locally with a 22.5 ms maximum for health.
       Run 50540203001 showed only requests 0–19 stalled. Require channel readiness
       within two seconds before 400 calls on 20 clients with the same strict p95 limit.
+
+## CI container startup and read latency
+
+- [x] Verify the Docker job passes the smoke-tested image to all image fixtures.
+- [x] Run the image suite against a single prebuilt tag, including the 20-client tests.
+- [ ] Identify the shared pause across health, jobs and dataset reads without changing budgets.
+
+The trial checkout timed out after 720 seconds while Compose built the API.
+Use the image already loaded and smoke-tested by the Docker job, as make
+check does. Each fixture still creates isolated containers. The workflow
+test rejected a missing or wrong fixture tag, mismatched build tag and
+disabled image loading. All 70 workflow and pin checks passed.
+
+On 6b457f57 with this change all 80 image tests passed locally. Wall time
+per 400-call batch was 0.293 s for health, 0.322 s for models, 0.345 s for
+datasets, 0.311 s for jobs and 0.512 s for discovery. Client GC pauses
+stayed below 1 ms. No request or readiness budget changed.
+
+Hosted runs 51163525420 (health), 51162390441 (jobs) and 51253096716
+(datasets) each had 20 slow requests after channel readiness. The local
+run did not reproduce the pause. Verify the Docker job on a hosted runner
+before attributing the latency to image builds. The Pillow 13.0.0 audit
+still blocks make check.
