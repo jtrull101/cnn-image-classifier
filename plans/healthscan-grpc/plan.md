@@ -606,7 +606,7 @@ even with a one-byte image. Streaming image bytes alone cannot fix this.
 - [x] Profile a third-page lookup across 201 directories at 7a520f52.
 - [x] Avoid repeated path metadata queries while preserving names, paths and counts.
 - [x] Verify paging boundaries and mutation coverage.
-- [ ] Resolve the Pillow audit, run make check and verify the paired load gates.
+- [ ] Resolve the Pillow audit, pass make check and meet the paired load gates.
 
 Unit and negative cases cover metadata reads, non-directories, absent roots
 and invalid cursors. Exercise real directories and both transports under
@@ -659,7 +659,7 @@ The owner approved isolated synthetic tests while release remains blocked.
 - [x] Profile CPU time and host pressure across four pairs at 3e713442.
 - [x] Measure the Keras batch entry points with identical synthetic inputs.
 - [x] Verify normalized batch shape, scores, history and errors before adopting a change.
-- [ ] Repeat live parity, stress, chaos, load and paired gates on any candidate.
+- [x] Repeat live parity, stress, chaos, load and paired gates on any candidate.
 
 The 3e713442 profile on HealthScanAI 30ea6c5 failed prediction p95 in
 pair two and comparison p95 and throughput in pair four. All other gates
@@ -678,3 +678,17 @@ a small pooling and dense model, not end-to-end transport performance.
 
 Three direct dispatch tests failed before the change. All 161 focused
 tests and two real Keras concurrent score tests passed after the change.
+
+At ec19ba0a all five mutmut 3.10.0 mutations intersecting the changed
+dispatch line were killed (73 through 77). The focused run used an isolated
+archive with the predictions router and its unit tests added to the default
+selection. This router is outside the regular CI mutation selection.
+
+HealthScanAI passed five live parity cases (19 gRPC methods, HTTP rollback,
+transport switching and certificate rotation), 16 chaos and six load cases.
+The initial benchmark failed on HTTPS handshakes during comparison. After
+the fixture reused the client's TLS socket factory, 5,600 calls completed
+with matching outputs. All four pairs met inference p95 and aggregate
+resource gates. Health and discovery missed timing in three pairs, prediction
+throughput in one and dataset throughput in one. Do not switch the default.
+Classifier make check stopped on Pillow 13.0.0 CVE-2026-137940.
