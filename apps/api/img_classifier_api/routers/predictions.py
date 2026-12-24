@@ -18,6 +18,7 @@ from img_classifier_api.comparison import (
     DEFAULT_FILENAME,
     PREDICTION_FAILED,
     ComparePredictionResponse,
+    EncodedImage,
     compare_models,
 )
 from img_classifier_api.crud.predictions import create_prediction
@@ -91,9 +92,11 @@ async def _run_prediction(
 
 
 async def predict_bytes(
-    app: FastAPI, contents: bytes, model_name: str | None
+    app: FastAPI, contents: bytes | EncodedImage, model_name: str | None
 ) -> tuple[PredictionResponse, bytes, np.ndarray]:
     """Validate and classify an encoded image against the process's loaded models."""
+    upload = contents if isinstance(contents, EncodedImage) else EncodedImage(contents)
+    contents = upload.contents
     model_manager = app.state.model_manager
     max_size = max_upload_bytes(os.environ)
     if not contents:
@@ -112,8 +115,7 @@ async def predict_bytes(
         raise HTTPException(404, str(e))
 
     # Decode image (validates actual file headers, not just MIME)
-    nparr = np.frombuffer(contents, np.uint8)
-    image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    image = upload.pixels
     if image is None:
         raise HTTPException(400, "Unable to decode image. Ensure the file is a valid image.")
 
@@ -309,7 +311,7 @@ async def compare_predictions(
         ComparePredictionResponse: Predictions from each model
     """
 
-    contents = await read_comparison_image(file, max_upload_bytes(os.environ))
+    contents = EncodedImage(await read_comparison_image(file, max_upload_bytes(os.environ)))
 
     async def classify(name: str) -> tuple[PredictionResponse, bytes, np.ndarray]:
         """Reuse the bounded upload while retaining model-specific failures."""

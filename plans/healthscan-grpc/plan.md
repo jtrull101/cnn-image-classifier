@@ -706,3 +706,27 @@ and text files, a missing path and the same root again. Results matched.
 All 33 manager tests passed and all 20 model_paths mutants were killed.
 Formatting, lint and types passed. The Pillow audit still blocks make check.
 These local measurements do not establish transport performance.
+
+## Shared comparison decode
+
+- [x] Reproduce repeated decoding across models and verify independent requests.
+- [x] Decode only after validation, reuse pixels within one comparison and keep model-specific resizing.
+- [x] Check mixed failures, scores, both transports, concurrency, mutation and synthetic timing.
+
+The two and five model cases decoded each JPEG twice and five times before
+the change. Both now decode once per upload, including malformed images
+that return no pixels. Each model retains its own resize and inference.
+All 111 focused tests passed including two concurrent Keras cases. Format,
+lint and type checks passed. The full check stopped at the Pillow advisory.
+
+In an isolated copy with the router and router tests added to the mutmut
+selection, 33 gRPC comparison mutants and six changed dispatch mutants
+were killed. A dispatch timeout was resolved with direct tests for wrapped
+uploads. Replacing cached_property with property and removing the HTTP
+wrapper independently failed both regression cases.
+
+Eight seeded 224 by 224 JPEGs decoded identically. Median thread CPU per
+comparison over five runs of 100 inputs went from 829 to 383 microseconds
+for two decodes and from 2,139 to 408 for five. This measures decoding only.
+
+- [ ] Verify live parity, chaos, load and paired adoption gates on the new pin.

@@ -2,7 +2,10 @@
 
 import logging
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from functools import cached_property
 
+import cv2
 import numpy as np
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -13,6 +16,18 @@ logger = logging.getLogger(__name__)
 DEFAULT_FILENAME = "unknown.jpg"
 PREDICTION_FAILED = "Prediction failed"
 NO_MODELS = "No models available for comparison"
+
+
+@dataclass(frozen=True)
+class EncodedImage:
+    """Keep one upload and its lazy decode local to the current request."""
+
+    contents: bytes
+
+    @cached_property
+    def pixels(self) -> np.ndarray | None:
+        """Decode once, including when OpenCV cannot read the upload."""
+        return cv2.imdecode(np.frombuffer(self.contents, np.uint8), cv2.IMREAD_COLOR)
 
 
 class ComparePredictionResponse(BaseModel):

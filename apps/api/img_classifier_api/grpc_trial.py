@@ -22,7 +22,7 @@ from opentelemetry.trace import StatusCode as SpanStatus
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
 from img_classifier_api.auth import load_oidc_settings, require_creator, require_user
-from img_classifier_api.comparison import NO_MODELS, compare_models
+from img_classifier_api.comparison import NO_MODELS, EncodedImage, compare_models
 from img_classifier_api.grpc_jobs import cancel_training, start_download, start_training
 from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from img_classifier_api.problem import ProblemError
@@ -121,7 +121,7 @@ async def _compare_predictions(
         raise HTTPException(413)
     names = tuple(dict.fromkeys(request.model_names)) or None
     result = await compare_models(
-        app, request.image_name, names, partial(predict_bytes, app, image)
+        app, request.image_name, names, partial(predict_bytes, app, EncodedImage(image))
     )
     return messages.ComparePredictionsResponse(
         image_name=result.image_name,

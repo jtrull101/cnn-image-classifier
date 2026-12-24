@@ -34,7 +34,7 @@ from opentelemetry.trace import SpanKind, get_current_span
 from opentelemetry.trace import StatusCode as SpanStatus
 
 from img_classifier_api import dataset_inventory, grpc_trial
-from img_classifier_api.comparison import compare_models
+from img_classifier_api.comparison import EncodedImage, compare_models
 from img_classifier_api.compute_device import DeviceKind
 from img_classifier_api.grpc_trial import ClassifierService, bearer_token, grpc_address
 from img_classifier_api.idempotency import IdempotencyStore, StoredResponse
@@ -915,7 +915,9 @@ async def test_compare_predictions(
     assert str(error) == "Prediction failed"
     assert trace is not None
     assert "private" not in caplog.text
-    assert predict.await_args_list == [call(app, b"image", "a"), call(app, b"image", "bad")]
+    upload = EncodedImage(b"image")
+    assert predict.await_args_list == [call(app, upload, "a"), call(app, upload, "bad")]
+    assert predict.await_args_list[0].args[1] is predict.await_args_list[1].args[1]
     assert response == rpc.ComparePredictionsResponse(
         image_name="scan.jpg",
         predictions={
@@ -944,7 +946,7 @@ async def test_compare_full_utf8_envelope(monkeypatch: pytest.MonkeyPatch) -> No
     )
     assert request.ByteSize() - len(request.image) == 8192
     response = await service.ComparePredictions(request, _context(signer.token(USER_ROLE)))
-    predict.assert_awaited_once_with(app, b"a", name)
+    predict.assert_awaited_once_with(app, EncodedImage(b"a"), name)
     assert response == rpc.ComparePredictionsResponse(
         image_name=request.image_name,
         predictions={name: PredictResponse(class_name="ERROR", model_name=name)},
@@ -1351,3 +1353,23 @@ async def test_training_key_scope(monkeypatch: pytest.MonkeyPatch, key: str | No
         context.abort.assert_awaited_once_with(StatusCode.ABORTED, "Request in progress")
         submit.assert_not_called()
     assert len(store) == 1
+
+
+@pytest.mark.parametrize("valid", [True, False], ids=["valid-image", "invalid-image"])
+def test_comparison_reuses_decoded_pixels(monkeypatch: pytest.MonkeyPatch, valid: bool) -> None:
+    """Share a color decode, including malformed inputs, only inside one request."""
+    import cv2
+    import numpy as np
+
+    pixels = np.zeros((2, 3, 3), dtype=np.uint8) if valid else None
+    decode = Mock(return_value=pixels)
+    monkeypatch.setattr(cv2, "imdecode", decode)
+    raw = bytes(range(16))
+    for index in range(2):
+        upload = EncodedImage(raw)
+        for _ in range(5):
+            assert upload.pixels is pixels
+        assert decode.call_count == index + 1
+        encoded, mode = decode.call_args.args
+        np.testing.assert_array_equal(encoded, np.arange(16, dtype=np.uint8), strict=True)
+        assert mode == cv2.IMREAD_COLOR

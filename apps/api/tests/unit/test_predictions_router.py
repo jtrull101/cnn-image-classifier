@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from img_classifier_api.app import app
+from img_classifier_api.comparison import EncodedImage
 from img_classifier_api.crud.predictions import get_predictions
 from img_classifier_api.database import get_db
 from img_classifier_api.models.prediction import PredictionHistory
@@ -68,7 +69,8 @@ def _fake_model_info(name: str = "test_model") -> ModelInfo:
 
 
 @pytest.mark.parametrize("level", [0, 127, 255], ids=["black", "midtone", "white"])
-def test_single_image_batch(level: int) -> None:
+@pytest.mark.parametrize("shared", [False, True], ids=["single", "comparison"])
+def test_single_image_batch(level: int, shared: bool) -> None:
     """Dispatch one normalized image directly to Keras without creating a dataset."""
     application = Mock()
     manager = application.state.model_manager
@@ -78,8 +80,9 @@ def test_single_image_batch(level: int) -> None:
     model.predict.return_value = scores
     model.predict_on_batch.return_value = scores
     pixels = np.full((64, 64, 3), level, dtype=np.uint8)
+    source = EncodedImage(b"encoded") if shared else b"encoded"
     with patch("cv2.imdecode", return_value=pixels):
-        result, contents, image = asyncio.run(predict_bytes(application, b"encoded", "test_model"))
+        result, contents, image = asyncio.run(predict_bytes(application, source, "test_model"))
     model.predict_on_batch.assert_called_once()
     model.predict.assert_not_called()
     batch = model.predict_on_batch.call_args.args[0]
@@ -321,3 +324,38 @@ class TestComparePredict:
         )
         assert response.status_code == 200
         assert response.json()["image_name"] == "photo.jpg"
+
+
+@pytest.mark.parametrize("count", [2, 5], ids=["two-models", "five-models"])
+def test_comparison_decodes_once_per_request(count: int) -> None:
+    """Reuse pixels within a comparison and resize independently for each model."""
+    names = [f"model-{index}" for index in range(count)]
+    models = {name: Mock() for name in names}
+    infos = {name: _fake_model_info(name) for name in names}
+    for index, name in enumerate(names):
+        infos[name] = infos[name].model_copy(update={"input_shape": [32 + index, 32 + index, 3]})
+        models[name].predict_on_batch.return_value = np.array([[0.25, 0.75]])
+    manager = Mock()
+    manager.get_model.side_effect = models.__getitem__
+    manager.get_info.side_effect = infos.__getitem__
+    uploads = [np.full((64, 64, 3), level, np.uint8) for level in (0, 255)]
+    with (
+        patch.object(app.state, "model_manager", manager),
+        patch("cv2.imdecode") as decode,
+    ):
+        client = TestClient(app)
+        for index, pixels in enumerate(uploads):
+            decode.return_value = pixels
+            response = client.post(
+                "/api/v1/predict/compare",
+                params={"model_names": names},
+                files={"file": ("scan.jpg", b"image", "image/jpeg")},
+            )
+            assert response.status_code == 200
+            predictions = response.json()["predictions"]
+            for offset, name in enumerate(names):
+                assert predictions[name]["class_name"] == "dog"
+                batch = models[name].predict_on_batch.call_args.args[0]
+                assert batch.shape == (1, 32 + offset, 32 + offset, 3)
+                assert np.all(batch == index)
+            assert decode.call_count == index + 1
