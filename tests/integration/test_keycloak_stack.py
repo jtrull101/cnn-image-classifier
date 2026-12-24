@@ -5,12 +5,14 @@ and session renewal as soon as oauth2-proxy allows.
 """
 
 import asyncio
+import faulthandler
 import io
 import os
 import re
 import shutil
 import ssl
 import subprocess
+import tempfile
 import time
 import uuid
 from collections.abc import Callable, Generator
@@ -569,6 +571,27 @@ def _key_fetch(stack: _Stack) -> str:
     return stack.compose("exec", "-T", "api", "python", "-c", _KEY_FETCH_REPORT).strip()
 
 
+def _own_stacks() -> str:
+    """Every thread's stack in this test process, to see where the gRPC callers wait."""
+    with tempfile.TemporaryFile("w+") as dump:
+        faulthandler.dump_traceback(dump, all_threads=True)
+        dump.seek(0)
+        return dump.read()
+
+
+def _grpc_sockets(stack: _Stack) -> str:
+    """The TCP state (queues, retransmits, window) of every connection to the published port."""
+    port = stack.addresses["grpc"].rsplit(":", 1)[1]
+    done = subprocess.run(
+        ["ss", "-tnoi", "state", "all", f"( sport = :{port} or dport = :{port} )"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=_TIMEOUT,
+    )
+    return done.stdout + done.stderr
+
+
 def _api_stacks(stack: _Stack) -> str:
     """Every API thread's stack mid-stall, from faulthandler on SIGABRT (this ends the API)."""
     stack.compose("kill", "--signal", "SIGABRT", "api")
@@ -625,7 +648,10 @@ def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
             try:
                 load.result(timeout=_STALL_SECONDS)
             except TimeoutError:
-                pytest.fail(f"{operation} load stalled; API stacks:\n{_api_stacks(stack)}")
+                pytest.fail(
+                    f"{operation} load stalled; sockets:\n{_grpc_sockets(stack)}\n"
+                    f"test process stacks:\n{_own_stacks()}\nAPI stacks:\n{_api_stacks(stack)}"
+                )
             measured = load.result()
         memory_after = _api_memory(stack)
         key_fetch = _key_fetch(stack)
