@@ -729,4 +729,11 @@ Eight seeded 224 by 224 JPEGs decoded identically. Median thread CPU per
 comparison over five runs of 100 inputs went from 829 to 383 microseconds
 for two decodes and from 2,139 to 408 for five. This measures decoding only.
 
-- [ ] Verify live parity, chaos, load and paired adoption gates on the new pin.
+- [x] Verify live parity, chaos, load and paired adoption gates on the new pin.
+
+At 84d46fe9 the combined HealthScanAI worktree passed all five live parity
+cases including 19 RPCs and rollback, 16 chaos cases and six load cases.
+All 5,600 measured calls succeeded. CPU and memory were within limits.
+Health missed both timing gates in all four pairs, inventory missed one
+pair and comparison missed one. Retain HTTP as the default. Full classifier
+verification remains blocked by the Pillow audit.
