@@ -13,6 +13,7 @@ import shutil
 import ssl
 import subprocess
 import tempfile
+import threading
 import time
 import uuid
 from collections.abc import Callable, Generator
@@ -54,6 +55,8 @@ _RENEWAL_DEADLINE_SECONDS = 10
 _LOAD_REQUESTS, _LOAD_CLIENTS, _P95_BUDGET_SECONDS = 400, 20, 2.0
 # The whole load normally finishes in about a second; still running after this means a stall.
 _STALL_SECONDS = 4.0
+_GRPC_CONTAINER_PORT = 50051
+_SNAPSHOT_GAP_SECONDS = 1.0
 _API_LOG_LINES = "400"
 _PORTS_OVERRIDE = """
 services:
@@ -583,13 +586,25 @@ def _grpc_sockets(stack: _Stack) -> str:
     """The TCP state (queues, retransmits, window) of every connection to the published port."""
     port = stack.addresses["grpc"].rsplit(":", 1)[1]
     done = subprocess.run(
-        ["ss", "-tnoi", "state", "all", f"( sport = :{port} or dport = :{port} )"],
+        [
+            "ss",
+            "-tnoi",
+            "state",
+            "established",
+            f"( sport = :{port} or dport = :{port} or dport = :{_GRPC_CONTAINER_PORT} )",
+        ],
         capture_output=True,
         text=True,
         check=False,
         timeout=_TIMEOUT,
     )
     return done.stdout + done.stderr
+
+
+def _later(report: Callable[[_Stack], str], stack: _Stack) -> str:
+    """``report`` again after a short gap, to see which byte counters still move mid-stall."""
+    threading.Event().wait(_SNAPSHOT_GAP_SECONDS)
+    return report(stack)
 
 
 def _api_stacks(stack: _Stack) -> str:
@@ -650,6 +665,7 @@ def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
             except TimeoutError:
                 pytest.fail(
                     f"{operation} load stalled; sockets:\n{_grpc_sockets(stack)}\n"
+                    f"sockets 1 s later:\n{_later(_grpc_sockets, stack)}\n"
                     f"test process stacks:\n{_own_stacks()}\nAPI stacks:\n{_api_stacks(stack)}"
                 )
             measured = load.result()
