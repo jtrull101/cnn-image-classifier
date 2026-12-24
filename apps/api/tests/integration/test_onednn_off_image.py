@@ -40,8 +40,11 @@ print("predicted")
 """
 
 
-def _run_python(image: str, script: str, environment: dict[str, str]) -> str:
-    """Runs `script` with the image's Python; its standard output and error together."""
+def _run_python(image: str, script: str, environment: dict[str, str]) -> list[str]:
+    """Runs `script` with the image's Python; the lines it and oneDNN print to standard output.
+
+    TensorFlow's warnings go to standard error, so they can't be mistaken for the script's output.
+    """
     flags = [flag for name, value in environment.items() for flag in ("-e", f"{name}={value}")]
     result = subprocess.run(
         ["docker", "run", "--rm", *flags, "--entrypoint", "python", image, "-c", script],
@@ -50,7 +53,7 @@ def _run_python(image: str, script: str, environment: dict[str, str]) -> str:
         text=True,
         timeout=_RUN_TIMEOUT_SECONDS,
     )
-    return result.stdout + result.stderr
+    return result.stdout.splitlines()
 
 
 def test_the_image_switches_onednn_off(built_image: str) -> None:
@@ -59,12 +62,12 @@ def test_the_image_switches_onednn_off(built_image: str) -> None:
         built_image, "import os; print(os.environ.get('TF_ENABLE_ONEDNN_OPTS'))", {}
     )
 
-    assert output.strip().splitlines()[-1] == "0"
+    assert output[-1] == "0"
 
 
 def test_a_prediction_runs_no_onednn_convolution(built_image: str) -> None:
     """With oneDNN's log on, a convolution prediction finishes without oneDNN's convolution."""
     output = _run_python(built_image, _PREDICT_WITH_A_CONVOLUTION, {"ONEDNN_VERBOSE": "1"})
 
-    executed = [line for line in output.splitlines() if ",primitive,exec,cpu,convolution," in line]
-    assert (output.strip().splitlines()[-1], executed) == ("predicted", [])
+    executed = [line for line in output if ",primitive,exec,cpu,convolution," in line]
+    assert ("predicted" in output, executed) == (True, [])
