@@ -527,6 +527,17 @@ print(
     f"pgmajfault={stat['pgmajfault']} refault_file={stat.get('workingset_refault_file', '?')}",
     f"high={events['high']} max_events={events['max']} oom={events['oom']}",
 )
+# Time the container's tasks spent stalled on I/O and on CPU, in microseconds (pressure stall info).
+for resource in ("io", "cpu"):
+    lines = (cgroup / f"{resource}.pressure").read_text().splitlines()
+    print(f"{resource}_stall_us", *(line.split()[-1] for line in lines))
+import os
+# Where dataset_paths.datasets_dir() points, without importing the app (and TensorFlow).
+working = os.environ.get("IMG_CLASSIFIER_WORKING_DIR", "").strip()
+default = Path.home() / ".local/share/img_classifier"
+root = (Path(working) if working else default) / "datasets"
+entries = sum(1 for _ in root.rglob("*")) if root.exists() else 0
+print(f"datasets={root} entries={entries}")
 """
 
 
