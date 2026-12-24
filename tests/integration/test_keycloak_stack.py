@@ -513,6 +513,28 @@ def test_grpc_image_errors(stack: _Stack, image: bytes, code: grpc.StatusCode) -
     assert caught.value.code() == code
 
 
+# The API container's memory as its cgroup reports it: use against the limit, page faults that read
+# from disk, refaulted file pages (evicted code or data read back), and limit events.
+_MEMORY_REPORT = """
+from pathlib import Path
+cgroup = Path("/sys/fs/cgroup")
+stat = dict(line.split() for line in (cgroup / "memory.stat").read_text().splitlines())
+events = dict(line.split() for line in (cgroup / "memory.events").read_text().splitlines())
+print(
+    f"current={int((cgroup / 'memory.current').read_text()) >> 20}MiB",
+    f"max={(cgroup / 'memory.max').read_text().strip()}",
+    f"anon={int(stat['anon']) >> 20}MiB file={int(stat['file']) >> 20}MiB",
+    f"pgmajfault={stat['pgmajfault']} refault_file={stat.get('workingset_refault_file', '?')}",
+    f"high={events['high']} max_events={events['max']} oom={events['oom']}",
+)
+"""
+
+
+def _api_memory(stack: _Stack) -> str:
+    """One line on the API container's memory, to tell a starved API from a slow call."""
+    return stack.compose("exec", "-T", "api", "python", "-c", _MEMORY_REPORT).strip()
+
+
 @pytest.mark.parametrize("operation", ["health", "models", "datasets", "jobs", "discover"])
 def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
     """Authenticated calls on a shared channel must meet the stack's load budget."""
@@ -552,13 +574,16 @@ def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
                 assert jobs.total >= len(jobs.jobs)
             return time.monotonic() - start
 
+        memory_before = _api_memory(stack)
         measured = tuple(pool.map(measure, range(_LOAD_REQUESTS)))
+        memory_after = _api_memory(stack)
         seconds = sorted(measured)
     p95 = seconds[int(len(seconds) * 0.95)]
     assert p95 < _P95_BUDGET_SECONDS, (
         f"{operation} p95={p95:.3f}s, max={seconds[-1]:.3f}s, "
         f"over-budget request indices="
-        f"{tuple(i for i, elapsed in enumerate(measured) if elapsed >= _P95_BUDGET_SECONDS)}"
+        f"{tuple(i for i, elapsed in enumerate(measured) if elapsed >= _P95_BUDGET_SECONDS)}; "
+        f"API memory before: {memory_before}; after: {memory_after}"
     )
 
 
