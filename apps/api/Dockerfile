@@ -117,6 +117,10 @@ ENV IMG_CLASSIFIER_MODEL_DIR=/app/apps/api/img_classifier_api/static
 ENV PYTHONUNBUFFERED=1
 # Scripts that run outside the API (training from a shell, say) share the GPU the same way.
 ENV TF_FORCE_GPU_ALLOW_GROWTH=true
+# TensorFlow's own CPU kernels, not oneDNN's: TensorFlow turns oneDNN on for CPUs with AVX-VNNI,
+# and oneDNN runs these models' convolutions with its reference kernel there (5.1 s a prediction
+# on a Core Ultra 7 155H, 0.05 s with it off). See tests/integration/test_onednn_off_image.py.
+ENV TF_ENABLE_ONEDNN_OPTS=0
 # The image has no passwd entry for the app user, so say where its home is.
 ENV HOME=/home/app
 # The root filesystem may be read-only; matplotlib keeps its cache in /tmp
