@@ -581,6 +581,7 @@ class _Pauses:
     """Times this process's garbage collections and its longest wait for the GIL during a load."""
 
     _TICK_SECONDS = 0.05
+    _DUMP_AFTER_SECONDS = 1.5
 
     def __init__(self) -> None:
         """Start with no collections seen."""
@@ -607,15 +608,24 @@ class _Pauses:
             last = now
 
     def __enter__(self) -> "_Pauses":
-        """Start timing."""
+        """Start timing, and arm a dump that runs without the GIL if the load is still going."""
         gc.callbacks.append(self._on_gc)
         self._ticker.start()
+        self._dump = tempfile.TemporaryFile("w+")
+        faulthandler.dump_traceback_later(self._DUMP_AFTER_SECONDS, file=self._dump)
         return self
 
     def __exit__(self, *_: object) -> None:
         """Stop timing."""
+        faulthandler.cancel_dump_traceback_later()
+        self._dump.close()
         self._stop.set()
         gc.callbacks.remove(self._on_gc)
+
+    def mid_stall_stacks(self) -> str:
+        """Every thread's stack 1.5 s into the load, taken by faulthandler without the GIL."""
+        self._dump.seek(0)
+        return self._dump.read()
 
     def report(self) -> str:
         """The longest late wake-up and the slowest collections so far."""
@@ -721,6 +731,7 @@ def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
                     f"{operation} load stalled; test process pauses: {pauses.report()}\n"
                     f"sockets:\n{_grpc_sockets(stack)}\n"
                     f"sockets 1 s later:\n{_later(_grpc_sockets, stack)}\n"
+                    f"test process stacks 1.5 s in (no GIL needed):\n{pauses.mid_stall_stacks()}\n"
                     f"test process stacks:\n{_own_stacks()}\nAPI stacks:\n{_api_stacks(stack)}"
                 )
             measured = load.result()
