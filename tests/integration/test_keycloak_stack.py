@@ -57,7 +57,7 @@ _LOAD_REQUESTS, _LOAD_CLIENTS, _P95_BUDGET_SECONDS = 400, 20, 2.0
 _STALL_SECONDS = 4.0
 _GRPC_CONTAINER_PORT = 50051
 _SNAPSHOT_GAP_SECONDS = 1.0
-_API_LOG_LINES = "400"
+_API_LOG_LINES = "6000"
 _PORTS_OVERRIDE = """
 services:
   api:
@@ -65,6 +65,8 @@ services:
     environment:
       # Lets the stall check below dump every API thread's stack with SIGABRT.
       PYTHONFAULTHANDLER: "1"
+      GRPC_VERBOSITY: debug
+      GRPC_TRACE: http2_stream_state,retry
   oauth2-proxy:
     environment:
       # Renew sessions as soon as possible, to exercise the refresh path

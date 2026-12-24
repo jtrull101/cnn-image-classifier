@@ -349,6 +349,10 @@ jobs:
     - name: Run the image tests
       run: uv run pytest -m image -n0 --no-cov --maxfail=10
       timeout-minutes: 40
+      env:
+        # Diagnostic: gRPC stream states and retries (no headers) for the stalled-load hunt.
+        GRPC_VERBOSITY: debug
+        GRPC_TRACE: http2_stream_state,retry
 
   full-test:
     name: Full Test Suite (Manual)
