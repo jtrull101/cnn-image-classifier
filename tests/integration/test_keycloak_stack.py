@@ -50,10 +50,16 @@ _MAX_REDIRECTS = 10
 _OK, _UNAUTHORIZED, _FORBIDDEN, _NOT_FOUND = 200, 401, 403, 404
 _RENEWAL_DEADLINE_SECONDS = 10
 _LOAD_REQUESTS, _LOAD_CLIENTS, _P95_BUDGET_SECONDS = 400, 20, 2.0
+# The whole load normally finishes in about a second; still running after this means a stall.
+_STALL_SECONDS = 4.0
+_API_LOG_LINES = "400"
 _PORTS_OVERRIDE = """
 services:
   api:
     ports: ["127.0.0.1::50051"]
+    environment:
+      # Lets the stall check below dump every API thread's stack with SIGABRT.
+      PYTHONFAULTHANDLER: "1"
   oauth2-proxy:
     environment:
       # Renew sessions as soon as possible, to exercise the refresh path
@@ -563,6 +569,12 @@ def _key_fetch(stack: _Stack) -> str:
     return stack.compose("exec", "-T", "api", "python", "-c", _KEY_FETCH_REPORT).strip()
 
 
+def _api_stacks(stack: _Stack) -> str:
+    """Every API thread's stack mid-stall, from faulthandler on SIGABRT (this ends the API)."""
+    stack.compose("kill", "--signal", "SIGABRT", "api")
+    return stack.compose("logs", "--no-log-prefix", "--tail", _API_LOG_LINES, "api")
+
+
 def _api_memory(stack: _Stack) -> str:
     """One line on the API container's memory, to tell a starved API from a slow call."""
     return stack.compose("exec", "-T", "api", "python", "-c", _MEMORY_REPORT).strip()
@@ -608,7 +620,13 @@ def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
             return time.monotonic() - start
 
         memory_before = _api_memory(stack)
-        measured = tuple(pool.map(measure, range(_LOAD_REQUESTS)))
+        with ThreadPoolExecutor(1) as runner:
+            load = runner.submit(lambda: tuple(pool.map(measure, range(_LOAD_REQUESTS))))
+            try:
+                load.result(timeout=_STALL_SECONDS)
+            except TimeoutError:
+                pytest.fail(f"{operation} load stalled; API stacks:\n{_api_stacks(stack)}")
+            measured = load.result()
         memory_after = _api_memory(stack)
         key_fetch = _key_fetch(stack)
         seconds = sorted(measured)
