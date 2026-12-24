@@ -530,6 +530,28 @@ print(
 """
 
 
+# How long the API takes to resolve Keycloak and fetch its signing keys, the way the API does.
+_KEY_FETCH_REPORT = """
+import os, socket, ssl, time, urllib.request
+from urllib.parse import urlsplit
+url = os.environ["IMG_CLASSIFIER_OIDC_JWKS_URL"]
+parts = urlsplit(url)
+began = time.monotonic()
+families = sorted({info[0].name for info in socket.getaddrinfo(parts.hostname, parts.port)})
+resolved = time.monotonic() - began
+context = ssl.create_default_context(cafile=os.environ.get("IMG_CLASSIFIER_OIDC_CA_CERT") or None)
+began = time.monotonic()
+with urllib.request.urlopen(url, context=context, timeout=30) as response:
+    response.read()
+print(f"resolve={resolved:.3f}s {families} fetch={time.monotonic() - began:.3f}s")
+"""
+
+
+def _key_fetch(stack: _Stack) -> str:
+    """How long a signing-key fetch from inside the API takes, split into lookup and fetch."""
+    return stack.compose("exec", "-T", "api", "python", "-c", _KEY_FETCH_REPORT).strip()
+
+
 def _api_memory(stack: _Stack) -> str:
     """One line on the API container's memory, to tell a starved API from a slow call."""
     return stack.compose("exec", "-T", "api", "python", "-c", _MEMORY_REPORT).strip()
@@ -577,13 +599,14 @@ def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
         memory_before = _api_memory(stack)
         measured = tuple(pool.map(measure, range(_LOAD_REQUESTS)))
         memory_after = _api_memory(stack)
+        key_fetch = _key_fetch(stack)
         seconds = sorted(measured)
     p95 = seconds[int(len(seconds) * 0.95)]
     assert p95 < _P95_BUDGET_SECONDS, (
         f"{operation} p95={p95:.3f}s, max={seconds[-1]:.3f}s, "
         f"over-budget request indices="
         f"{tuple(i for i, elapsed in enumerate(measured) if elapsed >= _P95_BUDGET_SECONDS)}; "
-        f"API memory before: {memory_before}; after: {memory_after}"
+        f"API memory before: {memory_before}; after: {memory_after}; key fetch: {key_fetch}"
     )
 
 
