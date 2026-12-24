@@ -6,6 +6,7 @@ and session renewal as soon as oauth2-proxy allows.
 
 import asyncio
 import faulthandler
+import gc
 import io
 import os
 import re
@@ -576,6 +577,57 @@ def _key_fetch(stack: _Stack) -> str:
     return stack.compose("exec", "-T", "api", "python", "-c", _KEY_FETCH_REPORT).strip()
 
 
+class _Pauses:
+    """Times this process's garbage collections and its longest wait for the GIL during a load."""
+
+    _TICK_SECONDS = 0.05
+
+    def __init__(self) -> None:
+        """Start with no collections seen."""
+        self._collections: list[tuple[int, float, int]] = []
+        self._started: dict[str, float] = {}
+        self._stop = threading.Event()
+        self._longest_tick = 0.0
+        self._ticker = threading.Thread(target=self._tick, daemon=True)
+
+    def _on_gc(self, phase: str, info: dict[str, int]) -> None:
+        """Record each collection's generation, duration and object count."""
+        if phase == "start":
+            self._started["at"] = time.monotonic()
+        else:
+            took = time.monotonic() - self._started.get("at", time.monotonic())
+            self._collections.append((info["generation"], took, info["collected"]))
+
+    def _tick(self) -> None:
+        """A thread that only wakes up: a late wake-up means another thread held the GIL."""
+        last = time.monotonic()
+        while not self._stop.wait(self._TICK_SECONDS):
+            now = time.monotonic()
+            self._longest_tick = max(self._longest_tick, now - last - self._TICK_SECONDS)
+            last = now
+
+    def __enter__(self) -> "_Pauses":
+        """Start timing."""
+        gc.callbacks.append(self._on_gc)
+        self._ticker.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        """Stop timing."""
+        self._stop.set()
+        gc.callbacks.remove(self._on_gc)
+
+    def report(self) -> str:
+        """The longest late wake-up and the slowest collections so far."""
+        slowest = sorted(self._collections, key=lambda item: item[1], reverse=True)[:5]
+        return (
+            f"longest late wake-up={self._longest_tick:.3f}s, collections={len(self._collections)},"
+            f" slowest (generation, seconds, collected)="
+            f"{[(gen, round(took, 3), count) for gen, took, count in slowest]}, "
+            f"gc counts={gc.get_count()}, tracked objects={len(gc.get_objects())}"
+        )
+
+
 def _own_stacks() -> str:
     """Every thread's stack in this test process, to see where the gRPC callers wait."""
     with tempfile.TemporaryFile("w+") as dump:
@@ -660,13 +712,14 @@ def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
             return time.monotonic() - start
 
         memory_before = _api_memory(stack)
-        with ThreadPoolExecutor(1) as runner:
+        with _Pauses() as pauses, ThreadPoolExecutor(1) as runner:
             load = runner.submit(lambda: tuple(pool.map(measure, range(_LOAD_REQUESTS))))
             try:
                 load.result(timeout=_STALL_SECONDS)
             except TimeoutError:
                 pytest.fail(
-                    f"{operation} load stalled; sockets:\n{_grpc_sockets(stack)}\n"
+                    f"{operation} load stalled; test process pauses: {pauses.report()}\n"
+                    f"sockets:\n{_grpc_sockets(stack)}\n"
                     f"sockets 1 s later:\n{_later(_grpc_sockets, stack)}\n"
                     f"test process stacks:\n{_own_stacks()}\nAPI stacks:\n{_api_stacks(stack)}"
                 )
