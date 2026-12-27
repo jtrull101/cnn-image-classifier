@@ -774,3 +774,19 @@ No skips. The separate browser suite failed in run three after two clean
 runs. See the pin-dependencies plan on fix/local-ui-scripts. The client
 at 9eb4f4e passed 27 live cases on this classifier revision. All four
 timing pairs missed adoption. Keep HTTP as default.
+
+### Classifier font cache at startup
+
+- [x] Reproduce font discovery on a fresh image and a read-only root with private tmpfs.
+- [x] Build the index with the runtime's own Matplotlib and fonts. Verify a cache
+  hit and a rendered plot on both filesystems without changing readiness deadlines.
+- [ ] Verify override handling, concurrent startup, checks and real transport behavior.
+
+Both probes missed the cache in image 94f4564cde82. Copying the directory
+also copied its 0755 mode onto temporary storage. Copying just the index
+preserved 0700. Image f3f34d8e6dd5 reused the cache and rendered a PNG on
+both writable and read-only roots. The CPU prediction guard passed.
+All 58 policy and unit cases passed, and mutmut killed 35 of 35 mutations
+in the startup helper. Ruff and Pyright passed. The full check stopped at
+Pillow 13.0.0 (CVE-2026-137940). The first intermediate writable image probe
+timed out. A cache hit does not prove that every cold start meets readiness.

@@ -123,7 +123,10 @@ ENV TF_FORCE_GPU_ALLOW_GROWTH=true
 ENV TF_ENABLE_ONEDNN_OPTS=0
 # The image has no passwd entry for the app user, so say where its home is.
 ENV HOME=/home/app
-# The root filesystem may be read-only; matplotlib keeps its cache in /tmp
+# Index the runtime fonts once. Compose mounts a fresh /tmp on every launch.
+ENV MPLCONFIGDIR=/app/apps/api/img_classifier_api/_font_cache
+RUN ["python", "-B", "-c", "import matplotlib.font_manager"]
+# Keep the runtime cache writable for plots even with a read-only root.
 ENV MPLCONFIGDIR=/tmp/matplotlib
 
 USER 10001

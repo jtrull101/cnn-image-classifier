@@ -278,6 +278,8 @@
     "status": "blocked",
     "plan": "plans/healthscan-grpc/plan.md",
     "tests": [
+      "apps/api/tests/integration/test_font_cache_image.py",
+      "apps/api/tests/unit/test_font_cache.py",
       "tests/unit/test_grpc_clients_do_not_poll.py",
       "apps/api/tests/integration/test_onednn_off_image.py",
       "apps/api/tests/unit/test_predictions_router.py::test_single_image_batch",
