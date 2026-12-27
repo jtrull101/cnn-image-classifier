@@ -33,3 +33,13 @@ require stress, chaos, load or mutation testing.
   stylesheet test before adding the router sources and using the dashboard theme.
 - [x] Compare a fresh build with the committed directory. The in-place build missed
   untracked generated files and retained stale ones.
+
+## Inter 5.3.2
+
+- [x] Reproduce the stale font in PR #201 and compare the regenerated assets with a fresh build.
+
+The locked build changed only the Inter WOFF2. A clean build matched
+the updated assets and npm audit passed. Chromium loaded the committed
+stylesheet and font at weights 100, 400, 700 and 900 in isolation.
+The dashboard fixture timed out importing TensorFlow and Keras before
+rendering. The repository check stopped at the open Pillow audit.
