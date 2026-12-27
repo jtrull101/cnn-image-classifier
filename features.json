@@ -279,10 +279,11 @@
     "plan": "plans/healthscan-grpc/plan.md",
     "tests": [
       "make grpc-check",
+      "tests/unit/test_image_tests_are_isolated.py::test_image_fixtures_reuse_the_smoke_tested_build",
       "apps/api/tests/unit/test_grpc_trial.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Opt-in mTLS health, prediction and download events. Python bindings built from the packaged schema. Java interoperability measured. 13 of 19 operations implemented. Cursor and registry regressions covered. Channel readiness and sustained load have separate two-second checks. HealthScanAI remains on HTTP and SSE."
+    "notes": "Opt-in mTLS health, prediction and download events. Python bindings built from the packaged schema. Java interoperability measured. 13 of 19 operations implemented. Cursor and registry regressions covered. CI reuses the smoke-tested image. All 80 image tests passed locally. Concurrent read stalls on hosted runners remain under investigation. HealthScanAI remains on HTTP and SSE."
   },
   {
     "id": "hide-internal-errors",
@@ -484,6 +485,7 @@
     "plan": "plans/pin-dependencies/plan.md",
     "tests": [
       "tests/unit/test_pinned_dependencies.py",
+      ".github/workflows/pr-checks.yml::api-contract",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
     "notes": "UI styles and Inter use a separate npm lockfile. Debian snapshot pinning and update automation remain."
