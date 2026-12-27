@@ -1,5 +1,7 @@
 """Everything the build, CI and the browser fetch is pinned to an exact version."""
 
+import base64
+import hashlib
 import re
 from pathlib import Path
 
@@ -106,3 +108,19 @@ def test_api_runtime_is_pinned_and_does_not_restore_the_vulnerable_base() -> Non
     assert re.fullmatch(r"registry\.access\.redhat\.com/ubi10/ubi-micro:\d+\.\d+-\d+", repository)
     assert re.fullmatch(r"[0-9a-f]{64}", digest)
     assert digest != "147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd"
+
+
+@pytest.mark.parametrize("filename", ["htmx.min.js", "alpine.min.js", "chart.umd.js"])
+def test_local_script_integrity(filename: str) -> None:
+    """The browser must accept exactly the script bytes built from the UI lockfile."""
+    app = _ROOT / "apps/api/img_classifier_api"
+    content = (app / "static/ui" / filename).read_bytes()
+    digest = base64.b64encode(hashlib.sha384(content).digest()).decode("ascii")
+    template = (app / "templates/base.html").read_text(encoding="utf-8")
+    scripts = [
+        tag.group(0)
+        for tag in _ASSET_TAG.finditer(template)
+        if tag.group(1) == "script" and f'src="/static/ui/{filename}"' in tag.group(0)
+    ]
+    assert len(scripts) == 1
+    assert f'integrity="sha384-{digest}"' in scripts[0]

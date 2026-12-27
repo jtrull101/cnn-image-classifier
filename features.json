@@ -484,9 +484,11 @@
     "plan": "plans/pin-dependencies/plan.md",
     "tests": [
       "tests/unit/test_pinned_dependencies.py",
+      "apps/api/tests/e2e/test_predict_page.py::test_prediction_scripts_without_cdn",
+      "apps/api/tests/e2e/test_script_load_stress.py",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
-    "notes": "UI styles and Inter use a separate npm lockfile. Debian snapshot pinning and update automation remain."
+    "notes": "Scripts, styles and Inter use the UI lockfile. Ten isolated single-worker browser runs passed. Debian snapshot pinning and update automation remain."
   },
   {
     "id": "pre-commit-hooks",
