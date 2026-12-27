@@ -278,6 +278,8 @@
     "status": "blocked",
     "plan": "plans/healthscan-grpc/plan.md",
     "tests": [
+      "tests/unit/test_grpc_clients_do_not_poll.py",
+      "apps/api/tests/integration/test_onednn_off_image.py",
       "apps/api/tests/unit/test_predictions_router.py::test_single_image_batch",
       "apps/api/tests/integration/test_batch_inference.py",
       "apps/api/tests/unit/test_list_paging.py::test_only_selected_dataset_contents_are_read",
@@ -302,7 +304,7 @@
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Request-scoped comparison decoding passed 111 focused tests and 39 targeted mutations. All 27 live tests passed at 84d46fe9. Health missed timing in all four pairs. Pillow 13.0.0 audit blocks make check (CVE-2026-137940). Single-image batch inference passed live parity, chaos and load at ec19ba0a. Three pairs missed relative timing. Single-scan discovery passed focused tests and awaits paired verification. Java mutation gaps resolved. HTTP remains default."
+    "notes": "Main 6128425b integrated. All 288 focused checks passed. Repeat live parity on the new image. Request-scoped comparison decoding passed 111 focused tests and 39 targeted mutations. All 27 live tests passed at 84d46fe9. Health missed timing in all four pairs. Pillow 13.0.0 audit blocks make check (CVE-2026-137940). Single-image batch inference passed live parity, chaos and load at ec19ba0a. Three pairs missed relative timing. Single-scan discovery passed focused tests and awaits paired verification. Java mutation gaps resolved. HTTP remains default."
   },
   {
     "id": "hide-internal-errors",

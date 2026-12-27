@@ -737,3 +737,20 @@ All 5,600 measured calls succeeded. CPU and memory were within limits.
 Health missed both timing gates in all four pairs, inventory missed one
 pair and comparison missed one. Retain HTTP as the default. Full classifier
 verification remains blocked by the Pillow audit.
+
+## Main integration at 6128425b
+
+- [x] Use one authenticated call to connect all four load workloads, retaining measured calls and budgets.
+- [x] Verify the polling regression, all four workloads and the production CPU image.
+- [ ] Recheck the paired HealthScanAI trial with the updated image before rollout.
+
+The main branch regression detected three more connectivity pollers in the
+trial. All four workloads now call authenticated GetHealth before measuring
+requests. The warm-up uses the original two-second trial connection bound.
+The measured operations, request counts and latency assertions are unchanged.
+
+A cold Compose build timed out at 720 seconds during image export. Building
+once with make test-image and using CLASSIFIER_CHECK_IMAGE passed all 288
+focused tests including both production image cases and eight stack cases.
+Ruff and Pyright passed. The full make check still stops at the Pillow audit.
+The ten full runs and cross-service verification remain outstanding.

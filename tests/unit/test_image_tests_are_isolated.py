@@ -60,6 +60,7 @@ def test_the_image_tests_are_found() -> None:
         "test_json_logs_image.py",
         "test_compute_device_image.py",
         "test_image_contents.py",
+        "test_onednn_off_image.py",
         "test_gpu_compose.py",
         "test_keycloak_stack.py",
     } == names

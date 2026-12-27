@@ -460,6 +460,15 @@ def _metadata(stack: _Stack) -> tuple[tuple[str, str], ...]:
     return (("authorization", f"Bearer {_service_token(stack)}"),)
 
 
+def _warm_stub(
+    channel: grpc.Channel, metadata: tuple[tuple[str, str], ...]
+) -> ClassifierServiceStub:
+    """Complete TLS before timing without starting grpcio's connectivity poller."""
+    stub = ClassifierServiceStub(channel)
+    stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_P95_BUDGET_SECONDS)
+    return stub
+
+
 def test_grpc_parity(stack: _Stack) -> None:
     """Both listeners must see the same model and return the same class scores."""
     metadata = _metadata(stack)
@@ -658,9 +667,7 @@ def test_grpc_concurrent_reads(stack: _Stack, operation: str) -> None:
     """Authenticated calls on a shared channel must meet the stack's load budget."""
     metadata = _metadata(stack)
     with _channel(stack) as channel, ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
-        # A lazy channel makes all initial callers wait on one TLS handshake.
-        grpc.channel_ready_future(channel).result(timeout=_P95_BUDGET_SECONDS)
-        stub = ClassifierServiceStub(channel)
+        stub = _warm_stub(channel, metadata)
 
         def measure(_: int) -> float:
             """Require a successful RPC and measure its round trip."""
@@ -1094,8 +1101,7 @@ def test_grpc_comparison_load(stack: _Stack) -> None:
     metadata = _metadata(stack)
     request = rpc.ComparePredictionsRequest(image=_sample_image())
     with _channel(stack) as channel, ThreadPoolExecutor(_COMPARISON_CLIENTS) as pool:
-        grpc.channel_ready_future(channel).result(timeout=_P95_BUDGET_SECONDS)
-        stub = ClassifierServiceStub(channel)
+        stub = _warm_stub(channel, metadata)
 
         def measure(_: int) -> float:
             """Time one comparison and require a real prediction for every model."""
@@ -1189,8 +1195,7 @@ def test_grpc_dataset_inspection_load(stack: _Stack, synthetic_dataset: str) -> 
     metadata = _metadata(stack)
     request = rpc.GetDatasetInfoRequest(dataset_path=synthetic_dataset)
     with _channel(stack) as channel, ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
-        grpc.channel_ready_future(channel).result(timeout=_P95_BUDGET_SECONDS)
-        stub = ClassifierServiceStub(channel)
+        stub = _warm_stub(channel, metadata)
 
         def measure(_: int) -> float:
             """Require successful detection on every measured request."""
@@ -1249,8 +1254,7 @@ def test_grpc_concurrent_download_retries(stack: _Stack) -> None:
     request = rpc.StartDownloadRequest(url=_REFUSED_URL, idempotency_key=uuid.uuid4().hex)
     metadata = _metadata(stack)
     with _channel(stack) as channel, ThreadPoolExecutor(_LOAD_CLIENTS) as pool:
-        grpc.channel_ready_future(channel).result(timeout=_P95_BUDGET_SECONDS)
-        stub = ClassifierServiceStub(channel)
+        stub = _warm_stub(channel, metadata)
 
         def submit(_: int) -> tuple[rpc.StartDownloadResponse, float]:
             """Measure a single bounded request on the shared channel."""
