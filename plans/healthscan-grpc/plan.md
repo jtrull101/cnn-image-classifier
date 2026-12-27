@@ -754,3 +754,23 @@ once with make test-image and using CLASSIFIER_CHECK_IMAGE passed all 288
 focused tests including both production image cases and eight stack cases.
 Ruff and Pyright passed. The full make check still stops at the Pillow audit.
 The ten full runs and cross-service verification remain outstanding.
+
+## Eight-worker verification at 9d79bd11
+
+The first invocation passed a custom TEST_IMAGE into nested Make calls,
+changing the default tag under test. Eight TensorFlow processes also
+exhausted the 6 GiB GPU alongside the real container. Run the pytest
+command from make test-parallel with the prebuilt CLASSIFIER_CHECK_IMAGE,
+without a Make variable override. Set CUDA_VISIBLE_DEVICES to an empty
+value for host workers. The Compose detector still selected the GPU,
+and the container training and prediction assertion passed in every run.
+
+| Run | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Passed | 2571 | 2571 | 2571 | 2571 | 2571 | 2571 | 2571 | 2571 | 2571 | 2571 |
+| Seconds | 283.70 | 363.56 | 295.54 | 258.43 | 250.73 | 235.01 | 252.71 | 233.37 | 236.37 | 227.19 |
+
+No skips. The separate browser suite failed in run three after two clean
+runs. See the pin-dependencies plan on fix/local-ui-scripts. The client
+at 9eb4f4e passed 27 live cases on this classifier revision. All four
+timing pairs missed adoption. Keep HTTP as default.
