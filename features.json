@@ -547,7 +547,7 @@
       "apps/api/tests/e2e/test_script_load_stress.py",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
-    "notes": "53 Debian archives pinned. make ui-refresh rebuilds local scripts and their integrity hashes. Renovate extracts ten CI interpreter pins. Pillow audit blocks make check."
+    "notes": "UI build outputs are generated from a clean checkout. 53 Debian archives pinned. make ui-refresh rebuilds local scripts and their integrity hashes. Renovate extracts ten CI interpreter pins. Pillow audit blocks make check."
   },
   {
     "id": "pre-commit-hooks",

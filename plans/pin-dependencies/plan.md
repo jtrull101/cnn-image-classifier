@@ -163,3 +163,15 @@ All 612 focused cases and 61 browser cases passed, including concurrent
 script bursts and sustained reads. The refresh command is a local build
 step with no service capacity target. Formatting, lint and types passed.
 The full check stopped at the Pillow audit.
+
+### Build UI assets without pre-existing output directories
+
+- [x] Reproduce Makefile path failures on tracked files alone at b0a0e8e0.
+- [x] Run npm copies, chart generation and mutation report checks from
+  scripts/ui. Resolve the destination directory before changing directories.
+- [x] Verify all 217 Makefile and image isolation checks in a clean copy.
+  All 23 chart tests passed. A separate output directory matched every
+  committed asset. A fresh mutation run killed 30 of 30 with no timeouts.
+
+The complete check reached the Pillow audit and stopped. These recipes
+run at build time only, so service stress, load and outage tests do not apply.

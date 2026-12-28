@@ -157,13 +157,13 @@ ui-assets: ## Rebuild the committed UI scripts, stylesheet, font and licences wi
 	cd scripts/ui && cp node_modules/@fontsource-variable/inter/LICENSE "$(abspath $(UI_ASSETS))"/Inter-LICENSE
 	cd scripts/ui && cp node_modules/daisyui/LICENSE "$(abspath $(UI_ASSETS))"/daisyUI-LICENSE
 	cd scripts/ui && cp node_modules/tailwindcss/LICENSE "$(abspath $(UI_ASSETS))"/Tailwind-LICENSE
-	cp scripts/ui/node_modules/htmx.org/dist/htmx.min.js "$(UI_ASSETS)"/htmx.min.js
-	cp scripts/ui/node_modules/htmx.org/LICENSE "$(UI_ASSETS)"/htmx-LICENSE
-	cp scripts/ui/node_modules/alpinejs/dist/cdn.min.js "$(UI_ASSETS)"/alpine.min.js
-	cp scripts/ui/node_modules/@vue/reactivity/LICENSE "$(UI_ASSETS)"/Vue-LICENSE
-	cp scripts/ui/node_modules/chart.js/dist/chart.umd.js "$(UI_ASSETS)"/chart.umd.js
-	cp scripts/ui/node_modules/chart.js/LICENSE.md "$(UI_ASSETS)"/Chart-LICENSE
-	cp scripts/ui/node_modules/@kurkle/color/LICENSE.md "$(UI_ASSETS)"/color-LICENSE
+	cd scripts/ui && cp node_modules/htmx.org/dist/htmx.min.js "$(abspath $(UI_ASSETS))"/htmx.min.js
+	cd scripts/ui && cp node_modules/htmx.org/LICENSE "$(abspath $(UI_ASSETS))"/htmx-LICENSE
+	cd scripts/ui && cp node_modules/alpinejs/dist/cdn.min.js "$(abspath $(UI_ASSETS))"/alpine.min.js
+	cd scripts/ui && cp node_modules/@vue/reactivity/LICENSE "$(abspath $(UI_ASSETS))"/Vue-LICENSE
+	cd scripts/ui && cp node_modules/chart.js/dist/chart.umd.js "$(abspath $(UI_ASSETS))"/chart.umd.js
+	cd scripts/ui && cp node_modules/chart.js/LICENSE.md "$(abspath $(UI_ASSETS))"/Chart-LICENSE
+	cd scripts/ui && cp node_modules/@kurkle/color/LICENSE.md "$(abspath $(UI_ASSETS))"/color-LICENSE
 	cp scripts/ui/Alpine-LICENSE "$(UI_ASSETS)"/
 
 sdk: ## Regenerate the TypeScript/Angular client (sdk/typescript/src) from the OpenAPI spec; needs Docker
@@ -220,16 +220,16 @@ install-hooks: ## Point Git at .githooks (format check, lint, staged secret scan
 mutation-ui: ## Verify integrity refresh against every generated fault
 	cd scripts/ui && uv run mutmut run
 	cd scripts/ui && uv run mutmut export-cicd-stats
-	uv run python scripts/check_mutation.py scripts/ui/mutants/mutmut-cicd-stats.json
+	cd scripts/ui && uv run python ../check_mutation.py mutants/mutmut-cicd-stats.json
 
 # Use the exact inline Alpine methods so tests cannot drift from the served page.
 .PHONY: chart-test chart-mutation
 chart-test: ## Verify comparison and prediction previews and chart rendering
-	mkdir -p scripts/ui/build
-	{ echo 'export default {'; sed -n '/^        setFile(file) {/,/^        },/p; /^        clearFile() {/,/^        },/p; /^        renderChart() {/,/^        },/p' apps/api/img_classifier_api/templates/predict.html; echo '};'; } > scripts/ui/build/chart.mjs
-	{ echo 'export default {'; sed -n '/^        async init() {/,/^        },/p; /^        async loadModels() {/,/^        },/p; /^        setFile(file) {/,/^        top3(/ { /^        top3(/!p; }' apps/api/img_classifier_api/templates/compare.html; echo '};'; } > scripts/ui/build/comparison.mjs
-	{ echo 'export default {'; sed -n '/^    async modelInventory() {/,/^    },/p; /^    async datasetInventory() {/,/^    },/p; /^    async inventory(endpoint, key) {/,/^    },/p' apps/api/img_classifier_api/static/js/utils.js; echo '};'; } > scripts/ui/build/inventory.mjs
-	{ echo 'export default {'; sed -n '/^        get isTraining() {/,/^        destroy() {/p; /^        destroy() {/,/^        },/ { /^        destroy() {/!p; }' apps/api/img_classifier_api/templates/training.html; echo '};'; } > scripts/ui/build/training.mjs
+	cd scripts/ui && mkdir -p build
+	cd scripts/ui && { echo 'export default {'; sed -n '/^        setFile(file) {/,/^        },/p; /^        clearFile() {/,/^        },/p; /^        renderChart() {/,/^        },/p' "$(abspath apps/api/img_classifier_api/templates/predict.html)"; echo '};'; } > build/chart.mjs
+	cd scripts/ui && { echo 'export default {'; sed -n '/^        async init() {/,/^        },/p; /^        async loadModels() {/,/^        },/p; /^        setFile(file) {/,/^        top3(/ { /^        top3(/!p; }' "$(abspath apps/api/img_classifier_api/templates/compare.html)"; echo '};'; } > build/comparison.mjs
+	cd scripts/ui && { echo 'export default {'; sed -n '/^    async modelInventory() {/,/^    },/p; /^    async datasetInventory() {/,/^    },/p; /^    async inventory(endpoint, key) {/,/^    },/p' "$(abspath apps/api/img_classifier_api/static/js/utils.js)"; echo '};'; } > build/inventory.mjs
+	cd scripts/ui && { echo 'export default {'; sed -n '/^        get isTraining() {/,/^        destroy() {/p; /^        destroy() {/,/^        },/ { /^        destroy() {/!p; }' "$(abspath apps/api/img_classifier_api/templates/training.html)"; echo '};'; } > build/training.mjs
 	node --test scripts/ui/chart.test.mjs
 
 chart-mutation: chart-test ## Mutation-test prediction previews and charts
