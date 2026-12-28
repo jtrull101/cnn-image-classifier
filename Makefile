@@ -145,7 +145,7 @@ openapi: ## Regenerate the committed OpenAPI spec (apps/api/openapi.json) from t
 UI_ASSETS := apps/api/img_classifier_api/static/ui
 
 .PHONY: ui-assets
-ui-assets: ## Rebuild the committed UI stylesheet, font and licences with locked npm packages
+ui-assets: ## Rebuild the committed UI scripts, stylesheet, font and licences with locked npm packages
 	cd scripts/ui && npm ci --ignore-scripts
 	mkdir -p "$(UI_ASSETS)"
 	cd scripts/ui && node_modules/.bin/tailwindcss -i input.css -o "$(abspath $(UI_ASSETS))"/bundle.css
@@ -153,6 +153,14 @@ ui-assets: ## Rebuild the committed UI stylesheet, font and licences with locked
 	cd scripts/ui && cp node_modules/@fontsource-variable/inter/LICENSE "$(abspath $(UI_ASSETS))"/Inter-LICENSE
 	cd scripts/ui && cp node_modules/daisyui/LICENSE "$(abspath $(UI_ASSETS))"/daisyUI-LICENSE
 	cd scripts/ui && cp node_modules/tailwindcss/LICENSE "$(abspath $(UI_ASSETS))"/Tailwind-LICENSE
+	cp scripts/ui/node_modules/htmx.org/dist/htmx.min.js "$(UI_ASSETS)"/htmx.min.js
+	cp scripts/ui/node_modules/htmx.org/LICENSE "$(UI_ASSETS)"/htmx-LICENSE
+	cp scripts/ui/node_modules/alpinejs/dist/cdn.min.js "$(UI_ASSETS)"/alpine.min.js
+	cp scripts/ui/node_modules/@vue/reactivity/LICENSE "$(UI_ASSETS)"/Vue-LICENSE
+	cp scripts/ui/node_modules/chart.js/dist/chart.umd.js "$(UI_ASSETS)"/chart.umd.js
+	cp scripts/ui/node_modules/chart.js/LICENSE.md "$(UI_ASSETS)"/Chart-LICENSE
+	cp scripts/ui/node_modules/@kurkle/color/LICENSE.md "$(UI_ASSETS)"/color-LICENSE
+	cp scripts/ui/Alpine-LICENSE "$(UI_ASSETS)"/
 
 sdk: ## Regenerate the TypeScript/Angular client (sdk/typescript/src) from the OpenAPI spec; needs Docker
 	@bash scripts/generate_sdk.sh
@@ -262,12 +270,14 @@ test-api: test-image ## Run api tests
 	@echo "Running API app tests..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . apps/api/tests -v
 
+.PHONY: test-e2e-isolated
+test-e2e-isolated: ## Run the browser suite with loopback only on Linux
+	unshare --user --map-root-user --net sh -ec 'ip link set lo up; exec $(MAKE) test-e2e'
+
 test-e2e: ## Run Playwright browser tests
 	@echo "Running browser E2E tests (Playwright)..."
 	@LD_LIBRARY_PATH=$(PLAYWRIGHT_LIBS):$$LD_LIBRARY_PATH \
 		uv run pytest -c pyproject.toml --rootdir . apps/api/tests/e2e -v \
-		--override-ini="addopts=" \
-		-p no:xdist \
 		-m "e2e" \
 		--timeout=120 \
 		--tb=short \

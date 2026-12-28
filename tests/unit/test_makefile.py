@@ -207,3 +207,14 @@ def test_check_shares_its_own_image_until_every_worker_finishes(goals: tuple[str
         assert f"docker image rm {image}" in commands
         images.add(image)
     assert len(images) == 2
+
+
+def test_browser_suite_inherits_parallel_workers() -> None:
+    """The browser target must retain the project worker settings and browser deadline."""
+    commands = subprocess.run(
+        ["make", "-n", "test-e2e"], cwd=_ROOT, check=True, capture_output=True, text=True
+    ).stdout
+    assert "pytest -c pyproject.toml" in commands
+    assert "--timeout=120" in commands
+    assert "no:xdist" not in commands
+    assert "addopts=" not in commands

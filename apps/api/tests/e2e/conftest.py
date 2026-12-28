@@ -4,10 +4,10 @@ import os
 import socket
 import sys
 import threading
-import time
-import urllib.error
-import urllib.request
 from collections.abc import Generator
+from contextlib import closing
+from http import HTTPStatus
+from http.client import HTTPConnection
 from pathlib import Path
 
 import pytest
@@ -20,35 +20,9 @@ if _E2E_DIR not in sys.path:
     sys.path.insert(0, _E2E_DIR)
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-def _find_free_port() -> int:
-    """Bind to port 0 and let the OS pick a free ephemeral port."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
-def _wait_for_server(base_url: str, timeout: float = 30.0) -> None:
-    """Poll GET /health until HTTP 200 or *timeout* seconds have elapsed."""
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            with urllib.request.urlopen(f"{base_url}/health", timeout=2) as resp:
-                if resp.status == 200:
-                    return
-        except (urllib.error.URLError, OSError):
-            pass
-        time.sleep(0.25)
-    raise TimeoutError(f"Server at {base_url} did not become ready within {timeout}s")
-
-
-# ---------------------------------------------------------------------------
-# Session-scoped live server
-# ---------------------------------------------------------------------------
+_LOOPBACK = "127.0.0.1"
+_STARTUP_SECONDS = 30
+_SHUTDOWN_SECONDS = 10
 
 
 @pytest.fixture(scope="session")
@@ -77,25 +51,41 @@ def live_server_url(tmp_path_factory: pytest.TempPathFactory) -> Generator[str]:
 
     from img_classifier_api.app import app
 
-    port = _find_free_port()
-    base_url = f"http://127.0.0.1:{port}"
+    # Queue the health request on the same socket that Uvicorn will accept it from.
+    with socket.socket() as listener:
+        listener.bind((_LOOPBACK, 0))
+        listener.listen()
+        host, port = listener.getsockname()
+        config = uvicorn.Config(app=app, host=host, port=port, log_level="warning", lifespan="on")
+        server = uvicorn.Server(config)
+        failure: Exception | SystemExit | None = None
 
-    config = uvicorn.Config(
-        app=app,
-        host="127.0.0.1",
-        port=port,
-        log_level="warning",
-        lifespan="on",
-    )
-    server = uvicorn.Server(config)
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
+        def serve() -> None:
+            """Release queued connections and propagate Uvicorn failures to the fixture."""
+            nonlocal failure
+            try:
+                server.run(sockets=[listener])
+            except (OSError, RuntimeError, SystemExit) as error:
+                failure = error
+            finally:
+                listener.close()
 
-    _wait_for_server(base_url)
-    yield base_url
-
-    server.should_exit = True
-    thread.join(timeout=10.0)
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        try:
+            with closing(HTTPConnection(host, port, timeout=_STARTUP_SECONDS)) as client:
+                client.request("GET", "/health")
+                with client.getresponse() as response:
+                    assert response.status == HTTPStatus.OK
+                    response.read()
+            yield f"http://{host}:{port}"
+        finally:
+            server.should_exit = True
+            thread.join(timeout=_SHUTDOWN_SECONDS)
+            if thread.is_alive():
+                raise TimeoutError("Browser server failed to shut down")
+            if failure is not None:
+                raise RuntimeError("Browser server failed") from failure
 
 
 # ---------------------------------------------------------------------------

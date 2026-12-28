@@ -485,9 +485,13 @@
     "tests": [
       "tests/unit/test_pinned_dependencies.py",
       "tests/unit/test_renovate_config.py",
+      "tests/unit/test_makefile.py::test_browser_suite_inherits_parallel_workers",
+      "apps/api/tests/integration/test_browser_listener.py::test_listener_handoff",
+      "apps/api/tests/e2e/test_predict_page.py::test_prediction_scripts_without_cdn",
+      "apps/api/tests/e2e/test_script_load_stress.py",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
-    "notes": "53 Debian archives pinned. Renovate extracts all ten CI interpreter pins. 583 root unit tests passed. Pillow audit blocks make check."
+    "notes": "53 Debian archives and all dashboard dependencies pinned. Renovate extracts ten CI interpreter pins. Pillow audit blocks make check."
   },
   {
     "id": "pre-commit-hooks",

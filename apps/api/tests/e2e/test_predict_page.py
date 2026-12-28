@@ -278,3 +278,16 @@ def test_ws_live_badge_visible_when_connected(page: Page, live_server_url: str) 
     # The badge is rendered with x-show="wsConnected" which mirrors WS state
     badge = page.locator("span.badge:has-text('Live')")
     expect(badge).to_be_visible(timeout=12_000)
+
+
+def test_prediction_scripts_without_cdn(page: Page, live_server_url: str) -> None:
+    """Prediction must initialise with both external script providers offline."""
+    page.route("https://**/*", lambda route: route.abort())
+    response = page.goto(f"{live_server_url}/predict")
+    assert response is not None
+    assert page.evaluate(
+        "() => [window.htmx?.version, window.Alpine?.version, window.Chart?.version]"
+    ) == ["1.9.10", "3.13.5", "4.4.1"]
+    policy = response.headers["content-security-policy"]
+    assert "https://unpkg.com" not in policy
+    assert "https://cdn.jsdelivr.net" not in policy
