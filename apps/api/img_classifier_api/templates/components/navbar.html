@@ -10,7 +10,7 @@
     {% for path, label in destinations %}
         {% set current = request.url.path == path %}
         <a href="{{ path }}"{% if current %} aria-current="page"{% endif %}
-           class="px-4 py-2 rounded-lg text-base-content hover:bg-base-200 hover:text-base-content
+           class="px-2 py-2 rounded-lg text-base-content hover:bg-base-200 hover:text-base-content
                   {% if not mobile %}transition-colors duration-200{% endif %}
                   {% if current %}bg-primary/10 font-semibold underline underline-offset-4{% endif %}">
             {{ label }}
@@ -20,7 +20,7 @@
 
 <nav class="bg-base-100 shadow-sm border-b border-base-200" x-data="{ mobileMenuOpen: false }">
     <div class="container mx-auto px-4">
-        <div class="flex justify-between items-center py-4">
+        <div class="flex flex-wrap gap-y-3 justify-between items-center py-4">
             <!-- Logo/Brand -->
             <div class="flex items-center space-x-4">
                 <a href="/" class="flex items-center space-x-2">
@@ -32,7 +32,7 @@
             </div>
             
             <!-- Desktop Navigation -->
-            <div class="hidden md:flex items-center space-x-1">
+            <div class="hidden md:flex flex-wrap justify-center items-center order-last w-full xl:order-none xl:w-auto">
                 {{ menu_links(mobile=false) }}
             </div>
             
@@ -43,7 +43,7 @@
                     <svg class="w-4 h-4 text-base-content" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/>
                     </svg>
-                    <span class="text-sm text-base-content" x-text="$store.app.activeModel || 'No model'"></span>
+                    <span class="max-w-56 text-sm text-base-content [overflow-wrap:anywhere]" x-text="$store.app.activeModel || 'No model'"></span>
                 </div>
                 
                 <!-- WebSocket Status -->
@@ -93,7 +93,7 @@
                         </svg>
                         <div>
                             <p class="text-xs text-base-content">Active Model</p>
-                            <p class="text-sm font-medium text-base-content" x-text="$store.app.activeModel || 'No model'"></p>
+                            <p class="text-sm font-medium text-base-content [overflow-wrap:anywhere]" x-text="$store.app.activeModel || 'No model'"></p>
                         </div>
                     </div>
                 </div>

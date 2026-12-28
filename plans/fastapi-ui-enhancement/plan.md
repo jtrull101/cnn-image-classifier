@@ -374,3 +374,24 @@ menus. The link inventory includes its rendered destinations.
 Rebuilding CSS picked up a Python comment as a DaisyUI utility. Rewording
 it kept the bundle change to underline spacing. Ruff and Pyright passed.
 The full check still stops at the Pillow 13.0.0 audit.
+
+### Navigation at responsive breakpoints
+
+- [x] Exercise the menu between 320 and 1440 pixels with and without a long model name.
+- [x] Keep every visible link and status inside the viewport without clipping names.
+- [x] Check Chromium layout, keyboard access, contrast and responsive style mutations.
+
+Seven of eight original width cases reproduced horizontal scrolling.
+The 768-pixel layout overflowed without a model. Three mobile and three
+desktop widths overflowed with a 131-character name. The links now wrap
+below the brand at tablet widths and names break inside their status area.
+
+| Coverage | Result |
+| --- | --- |
+| Unit | 16 template and route tests passed. |
+| Integration and positive | All 111 browser tests passed. Axe-core 4.10.3 passed 16 viewport and model combinations using the rendered menu opacity to confirm visibility. |
+| Negative and stress | Empty and unbroken names passed from 320 to 1440 pixels. |
+| Mutation | Removing name wrapping restored overflow in all six layouts showing the long name. |
+| Chaos and load | Inapplicable to layout styles with unchanged network and request behavior. |
+
+Pyright and lint passed. The full check stopped at the Pillow audit.

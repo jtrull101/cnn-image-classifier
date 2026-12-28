@@ -164,3 +164,30 @@ def test_current_page_in_each_menu(page: Page, live_server_url: str, path: str) 
     expect(page.locator("#mobile-menu").get_by_text("Active Model", exact=True)).to_have_class(
         re.compile(r"\btext-base-content(?!/)\b")
     )
+
+
+@pytest.mark.parametrize("model", [None, "classifier_" + "x" * 120], ids=["empty", "long-name"])
+@pytest.mark.parametrize("width", [320, 375, 767, 768, 1023, 1024, 1280, 1440])
+def test_navigation_fits_viewport(
+    page: Page, live_server_url: str, width: int, model: str | None
+) -> None:
+    """Navigation and long model names stay readable across the menu and status breakpoints."""
+    page.route(
+        "**/api/v1/models",
+        lambda route: route.fulfill(json={**MODELS_EMPTY, "current_model": model}),
+    )
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(f"{live_server_url}/predict")
+    nav = page.locator("nav")
+    expect(nav.get_by_text("Connected", exact=True)).to_have_text("Connected")
+    if width < 768:
+        toggle = nav.get_by_role("button", name="Toggle navigation menu")
+        toggle.press("Enter")
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(nav.locator('a[aria-current="page"]:visible')).to_have_attribute("href", "/predict")
+    if width < 768 or width >= 1024:
+        label = nav.get_by_text(model or "No model", exact=True).filter(visible=True)
+        expect(label).to_be_visible()
+        assert label.evaluate("el => el.scrollHeight <= el.clientHeight")
+    page.evaluate("document.fonts.ready")
+    assert nav.evaluate("nav => nav.scrollWidth <= nav.clientWidth")
