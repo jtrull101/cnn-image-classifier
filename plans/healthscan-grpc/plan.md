@@ -843,3 +843,45 @@ process startup with shared host caches. It excludes container creation,
 certificate generation, token acquisition and authenticated inference.
 The separate HealthScanAI trial on 369ae30 missed health p95 and throughput
 in four pairs against fa014a82. Keep HTTP as default.
+
+### Authentication scheduling on image 190cbe76856c
+
+- [x] Measure key selection, verification and scheduling for authenticated health.
+- [x] Compare the default executor with one dedicated authentication worker.
+- [x] Hold a signing-key refresh open and check recovery with a known key.
+- [ ] Verify a candidate with the real Java client, both streams and the paired adoption gates.
+
+Temporary probes used a read-only container with loopback only, an ephemeral
+HTTPS signing-key endpoint, synthetic signed tokens and a separate Python
+client process over mTLS. No production setting changed. Of 400 measured
+calls at concurrency four, p95 in milliseconds was 0.024 for configuration,
+0.105 for key selection, 0.594 for verification, 0.356 from entry to worker
+start and 0.532 from worker return to coroutine resumption. Total authentication
+p95 was 1.298 ms. These percentiles are independent.
+
+After a worker-count screen, 24 batches of 1,024 measured GetHealth calls
+completed with healthy responses. Each batch had one warmup. The rows show
+medians of four batches, alternating default, one, one, default at each
+concurrency in ascending and descending order.
+
+| Callers | Workers | Client p95 ms | Calls/s | Authentication p95 ms |
+| ---: | --- | ---: | ---: | ---: |
+| 4 | Default | 3.972 | 1371 | 1.996 |
+| 4 | One | 2.464 | 2077 | 1.107 |
+| 16 | Default | 14.587 | 1474 | 4.503 |
+| 16 | One | 9.656 | 1973 | 6.663 |
+| 64 | Default | 44.421 | 1714 | 3.973 |
+| 64 | One | 34.517 | 2053 | 8.471 |
+
+A first fault probe encountered the normal 30-second unknown-key cooldown.
+Advancing only the JWKS client's monotonic clock by 31 seconds per case
+allowed a refresh without changing token expiry. The HTTPS handler signaled
+receipt and held the response until the known-key call returned. In both
+orders and with either worker setting, that call exceeded its one-second
+deadline. The unknown key was refused and the next valid request succeeded
+in all four cases. PyJWT holds its client lock across the refresh.
+
+Keep the default executor. One worker improved synthetic client throughput
+but raised authentication p95 at 16 and 64 callers. These measurements do
+not establish Java client performance or justify relaxing key rotation,
+per-call verification or any adoption gate.
