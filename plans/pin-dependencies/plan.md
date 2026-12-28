@@ -26,7 +26,18 @@ unit tests passed. The image installed the archives with networking disabled.
 Image 826fbf87f19a imported OpenCV 5.1.0, TensorFlow 2.22.0, gRPC 1.76.0
 and the API on a read-only root with tmpfs at /tmp and no network.
 The audit stopped make check at Pillow 13.0.0 (CVE-2026-137940).
-- [ ] Renovate does not update the Python patch versions or CDN versions and hashes.
+- [x] Configure Renovate for both Python patch lines in the CI matrix and direct uv installs.
+- [ ] Verify the next hosted Renovate patch proposal.
+- [ ] Automate updates for remaining CDN versions and integrity hashes.
+
+Renovate 44.239.1 validated the configuration and extracted nine pins in
+ci-pipeline.yml and one in pr-checks.yml. Its version matcher accepted a
+later patch and rejected the next minor for each pin. Eight tests failed
+before the change. The 583 root unit cases now pass, including checks for
+comments, expressions, incomplete versions and release candidates. Pyright
+passed. No runtime code, workload or service changed, so stress, load,
+chaos and runtime mutation tests do not apply to this configuration.
+The Pillow audit still stops make check.
 
 ## Browser assets
 

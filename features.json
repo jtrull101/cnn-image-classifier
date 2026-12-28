@@ -484,9 +484,10 @@
     "plan": "plans/pin-dependencies/plan.md",
     "tests": [
       "tests/unit/test_pinned_dependencies.py",
+      "tests/unit/test_renovate_config.py",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
-    "notes": "53 Debian archives pinned. Reproducible December 27 lock, offline install, runtime imports and 570 root unit tests passed. Pillow audit blocks make check."
+    "notes": "53 Debian archives pinned. Renovate extracts all ten CI interpreter pins. 583 root unit tests passed. Pillow audit blocks make check."
   },
   {
     "id": "pre-commit-hooks",
