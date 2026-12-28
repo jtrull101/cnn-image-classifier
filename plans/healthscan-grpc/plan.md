@@ -920,3 +920,13 @@ zero in all eight health windows. The first two pairs missed both health
 gates even with under 4 ms of host CPU pressure per window. These timings
 include bearer validation on gRPC and public health on HTTP. Keep the
 existing authentication and HTTP default. Quiet-host verification remains open.
+
+### Fresh checkout image checks
+
+- [x] Reproduce the exact image inventory mismatch on e0bd5c63.
+- [x] Include test_bytecode_image.py in the expected set. Check the image
+  marker and shared worker group with the existing discovery rules.
+
+All 206 Makefile and image isolation checks passed on tracked files alone.
+This is a test inventory correction. Runtime, capacity, recovery and
+mutation targets are unchanged. The Pillow audit still blocks make check.

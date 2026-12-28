@@ -56,6 +56,7 @@ def test_the_image_tests_are_found() -> None:
     names = {path.name for path in _test_modules() if _builds_the_image(path)}
 
     assert {
+        "test_bytecode_image.py",
         "test_live_api.py",
         "test_json_logs_image.py",
         "test_compute_device_image.py",
