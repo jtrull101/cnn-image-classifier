@@ -2929,7 +2929,7 @@
     },
     "/api/v1/history/sync": {
       "post": {
-        "description": "Sync local storage predictions with server database.\n\nThis endpoint accepts predictions from browser localStorage and\nsaves them to the server database, avoiding duplicates based on\nimage_hash and timestamp.\n\nArgs:\n    request: SyncRequest with list of predictions\n    db: Database session\n\nReturns:\n    dict: Summary of sync operation",
+        "description": "Sync local storage predictions with server database.\n\nThis endpoint accepts predictions from browser localStorage and\nsaves valid entries independently. A nonempty image_hash already stored\nor saved earlier in this request is skipped. Entries without a hash\nare saved individually. Timestamps without an offset are treated as UTC.\n\nArgs:\n    request: SyncRequest with list of predictions\n    db: Database session\n\nReturns:\n    dict: Summary of sync operation",
         "operationId": "sync_history",
         "requestBody": {
           "content": {

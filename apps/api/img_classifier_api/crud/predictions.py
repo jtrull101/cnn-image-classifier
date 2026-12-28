@@ -6,9 +6,10 @@ import json
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import and_, func, or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from img_classifier_api.crud.history_order import ordered_history
 from img_classifier_api.models.prediction import PredictionHistory
 from img_classifier_api.schemas import ExportFormat
 from img_classifier_api.timestamps import as_utc
@@ -80,17 +81,7 @@ def get_predictions(
     if user_session:
         query = query.filter(PredictionHistory.user_session == user_session)
 
-    if after is not None:
-        seen_at, seen_id = after
-        query = query.filter(
-            or_(
-                PredictionHistory.timestamp < seen_at,
-                and_(PredictionHistory.timestamp == seen_at, PredictionHistory.id < seen_id),
-            )
-        )
-
-    # The id breaks ties, so records with one timestamp keep a stable order across pages.
-    ordered = query.order_by(PredictionHistory.timestamp.desc(), PredictionHistory.id.desc())
+    ordered = ordered_history(query, after=after)
     return ordered.offset(skip).limit(limit).all()
 
 
@@ -172,13 +163,7 @@ def export_predictions(
     if model_name:
         query = query.filter(PredictionHistory.model_name == model_name)
 
-    if start_date:
-        query = query.filter(PredictionHistory.timestamp >= start_date)
-
-    if end_date:
-        query = query.filter(PredictionHistory.timestamp <= end_date)
-
-    predictions = query.order_by(PredictionHistory.timestamp.desc()).all()
+    predictions = ordered_history(query, start_date=start_date, end_date=end_date).all()
 
     if export_format == ExportFormat.CSV:
         output = io.StringIO()

@@ -385,7 +385,7 @@ export class HistoryService extends BaseService {
 
     /**
      * Sync History
-     * Sync local storage predictions with server database.  This endpoint accepts predictions from browser localStorage and saves them to the server database, avoiding duplicates based on image_hash and timestamp.  Args:     request: SyncRequest with list of predictions     db: Database session  Returns:     dict: Summary of sync operation
+     * Sync local storage predictions with server database.  This endpoint accepts predictions from browser localStorage and saves valid entries independently. A nonempty image_hash already stored or saved earlier in this request is skipped. Entries without a hash are saved individually. Timestamps without an offset are treated as UTC.  Args:     request: SyncRequest with list of predictions     db: Database session  Returns:     dict: Summary of sync operation
      * @endpoint post /api/v1/history/sync
      * @param syncRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
