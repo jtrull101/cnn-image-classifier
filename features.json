@@ -23,6 +23,14 @@
     "notes": ""
   },
   {
+    "id": "ci-branch-pushes",
+    "title": "Start CI automatically on every branch push",
+    "status": "in_progress",
+    "plan": "plans/ci-branch-pushes/plan.md",
+    "tests": ["tests/unit/test_workflows.py::test_pipeline_triggers"],
+    "notes": "Verify automatic runs on nested feature branches."
+  },
+  {
     "id": "ci-log-trace",
     "title": "Verify request traces alongside Docker health probes",
     "status": "done",
