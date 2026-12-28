@@ -898,3 +898,25 @@ per-call verification or any adoption gate.
   killed 956/956 classifier mutations and passed all 34 load cases.
 - [ ] Repeat the paired performance trial on a quiet host. Keep HTTP as default.
   The seven timed operations do not measure latency for all 19 RPCs.
+
+### Paired profile after the account repair
+
+HealthScanAI c4e93fb used the pinned classifier fa014a82. The contract
+check passed, followed by five parity, sixteen chaos and six load cases.
+The separate Linux profile completed seven operations per transport with
+matching outputs. All four pairs failed the adoption assertion. CPU and
+peak memory remained within the 10% limit in every pair.
+
+| First | HTTP health p95 ms | gRPC health p95 ms | HTTP calls/s | gRPC calls/s | Other misses |
+| --- | ---: | ---: | ---: | ---: | --- |
+| HTTP | 3.94 | 7.46 | 1433 | 853 | None |
+| gRPC | 3.88 | 7.99 | 1448 | 858 | Discovery and datasets p95 |
+| gRPC | 3.03 | 21.31 | 1524 | 346 | Datasets and comparison p95 and throughput |
+| HTTP | 19.09 | 7.42 | 350 | 834 | Comparison p95 and throughput |
+
+The two slowest health batches coincided with host CPU pressure for
+114 of 295 ms (gRPC) and 259 of 311 ms (HTTP). Classifier I/O wait was
+zero in all eight health windows. The first two pairs missed both health
+gates even with under 4 ms of host CPU pressure per window. These timings
+include bearer validation on gRPC and public health on HTTP. Keep the
+existing authentication and HTTP default. Quiet-host verification remains open.
