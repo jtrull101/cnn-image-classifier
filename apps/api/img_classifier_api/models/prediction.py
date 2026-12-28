@@ -48,6 +48,7 @@ class PredictionHistory(Base):
 
     # Indexes for common queries
     __table_args__ = (
+        Index("idx_history_instant_id", func.replace(timestamp, ".000000", ""), id),
         Index("idx_timestamp_model", "timestamp", "model_name"),
         Index("idx_predicted_class", "predicted_class"),
     )

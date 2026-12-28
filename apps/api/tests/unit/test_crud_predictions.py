@@ -1,5 +1,7 @@
 """Unit tests for prediction CRUD operations using an in-memory SQLite database."""
 
+import csv
+import io
 import json
 from collections.abc import Generator
 from datetime import UTC, datetime
@@ -239,6 +241,27 @@ class TestCountPredictions:
 
 
 class TestExportPredictions:
+    @pytest.mark.parametrize("format_", [ExportFormat.JSON, ExportFormat.CSV], ids=["json", "csv"])
+    def test_export_matches_history_for_tied_predictions(
+        self, db: Session, format_: ExportFormat
+    ) -> None:
+        """Break timestamp ties by descending ID and preserve the model filter."""
+        tied = datetime(2026, 1, 1, tzinfo=UTC)
+        newer = datetime(2026, 1, 2, tzinfo=UTC)
+        first = create_prediction(db, _pred(timestamp=tied))
+        latest = create_prediction(db, _pred(timestamp=newer))
+        last = create_prediction(db, _pred(timestamp=tied))
+        create_prediction(db, _pred(timestamp=newer, model_name="other"))
+        expected = [latest.id, last.id, first.id]
+        assert [row.id for row in get_predictions(db, model_name="test_model")] == expected
+        output = export_predictions(db, export_format=format_, model_name="test_model")
+        rows = (
+            json.loads(output)
+            if format_ == ExportFormat.JSON
+            else csv.DictReader(io.StringIO(output))
+        )
+        assert [int(row["id"]) for row in rows] == expected
+
     def test_json_export_is_valid_list(self, db):
         create_prediction(db, _pred())
         parsed = json.loads(export_predictions(db, export_format=ExportFormat.JSON))
@@ -389,3 +412,40 @@ class TestGetAnalyticsSummary:
         end = datetime(2025, 12, 31, tzinfo=UTC)
         result = get_analytics_summary(db, start_date=start, end_date=end)
         assert result["total_predictions"] == 0
+
+
+def test_cursor_excludes_the_database_timestamp_boundary(db: Session) -> None:
+    """SQLite assigns seconds to ordinary predictions without a caller timestamp."""
+    record = create_prediction(db, _pred())
+    values = record.to_dict()
+    page = get_predictions(db, after=(datetime.fromisoformat(values["timestamp"]), values["id"]))
+    assert page == []
+
+
+def test_server_timestamp_and_explicit_time_share_a_boundary(db: Session) -> None:
+    """An inclusive export and cursor must agree at both precisions without rounding."""
+    server = create_prediction(db, _pred())
+    instant = server.to_dict()["timestamp"]
+    boundary = datetime.fromisoformat(instant)
+    later = create_prediction(db, _pred(timestamp=boundary.replace(microsecond=1)))
+    explicit = create_prediction(db, _pred(timestamp=boundary))
+    rows = json.loads(export_predictions(db, start_date=boundary, end_date=boundary))
+    assert [row["id"] for row in rows] == [explicit.id, server.id]
+    assert get_predictions(db) == [later, explicit, server]
+    assert get_predictions(db, after=(boundary, explicit.to_dict()["id"])) == [server]
+
+
+def test_first_page_does_not_scan_the_archive(db: Session) -> None:
+    """Bound SQLite VM work independently of the test machine's clock."""
+    archive_size = 128
+    for index in range(archive_size):
+        create_prediction(db, _pred(image_name=str(index)))
+    connection = db.connection().connection.driver_connection
+    # Sorting every row exceeds this budget even when all timestamps are equal.
+    instruction_budget = 500
+    connection.set_progress_handler(lambda: 1, instruction_budget)
+    try:
+        page = get_predictions(db, limit=2)
+        assert [row.image_name for row in page] == [str(archive_size - 1), str(archive_size - 2)]
+    finally:
+        connection.set_progress_handler(None, 0)

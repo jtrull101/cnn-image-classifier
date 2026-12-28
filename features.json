@@ -316,6 +316,31 @@
     "notes": ""
   },
   {
+    "id": "history-export",
+    "title": "Match filtered CSV and JSON exports to history page order",
+    "status": "blocked",
+    "plan": "plans/history-export/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_crud_predictions.py",
+      "apps/api/tests/unit/test_cursor_pagination.py",
+      "make mutation",
+      "apps/api/tests/integration/test_live_api.py::TestHistory"
+    ],
+    "notes": "Feature 5.3. Integrated UTC bounds, pagination, migration and 400 ordered exports passed. Pillow audit blocks full verification."
+  },
+  {
+    "id": "history-sync",
+    "title": "Preserve valid prediction history during partial sync failures",
+    "status": "blocked",
+    "plan": "plans/history-sync/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_history_router.py",
+      "apps/api/tests/integration/test_live_api.py::TestHistory",
+      "make mutation"
+    ],
+    "notes": "Feature 5.3. One commit per batch, failed savepoint recovery and 400 live replays passed. Pillow audit blocks full verification."
+  },
+  {
     "id": "idempotency-keys",
     "title": "Idempotency keys on job-starting POSTs",
     "status": "done",

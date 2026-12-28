@@ -111,6 +111,21 @@ can still expose filenames to other users.
 For paginated lists, pass `next_cursor` back as `cursor` with the same filters
 until there is no next cursor. Keep cursors opaque.
 
+### Sync and export prediction history
+
+After a sync, check `synced`, `skipped` and `errors`. Correct the rejected
+records and resend only those rows. A nonempty `image_hash` already saved
+in the archive or earlier in the same request counts as a duplicate.
+Rows without a hash can be saved again. A session label filters records
+but does not restrict who can read them.
+
+Exports use the same newest-first order as history pages. For equal times,
+the higher prediction ID comes first. The `start_date` and `end_date`
+bounds are inclusive. Sync and export treat timestamps without an offset
+as UTC. For example, `2026-05-01T01:30:00+05:00` selects the same instant
+as `2026-04-30T20:30:00Z`. Encode the plus sign as `%2B` when constructing
+a query string manually.
+
 ## Recover from failures
 
 - **401 or 403** — Renew an expired token or check the

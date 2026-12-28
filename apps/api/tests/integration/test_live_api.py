@@ -8,16 +8,22 @@ Run these tests with Docker available:
     uv run pytest apps/api/tests/integration/test_live_api.py -v --timeout=300
 """
 
+import csv
+import io
 import json
 import subprocess
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
+from testcontainers.core.container import DockerContainer
 from websockets.sync.client import connect
 
 # The image build (up to 600 s) and the container's startup (up to 150 s) are declared in the
 # fixtures; the global --timeout is shorter and would cut them off when the machine is busy.
 _IMAGE_BUILD_AND_START_SECONDS = 1500
+_SYNC_REQUESTS, _SYNC_CLIENTS, _SYNC_P95_SECONDS = 400, 20, 2.0
 
 # One xdist group keeps these on one worker, so the session-scoped image is built and started once.
 pytestmark = [
@@ -243,7 +249,18 @@ class TestSecurity:
 # ---------------------------------------------------------------------------
 
 
+_HISTORY_PAGE_SIZE = 100
+_EXPORT_REQUESTS, _EXPORT_CLIENTS, _EXPORT_P95_SECONDS = 400, 20, 2.0
+
+
 class TestHistory:
+    def test_history_migration_on_empty_and_previous_schema(self, built_image: str) -> None:
+        """Verify both migration paths using the SQLite and Alembic versions shipped to users."""
+        probe = ["python", "tests/integration/history_migration.py"]
+        with DockerContainer(built_image).with_command(probe) as container:
+            result = container.get_wrapped_container().wait(timeout=_IMAGE_BUILD_AND_START_SECONDS)
+            assert result["StatusCode"] == 0, container.get_logs()
+
     def test_history_endpoint_returns_200(self, client: httpx.Client) -> None:
         resp = client.get("/api/v1/history")
         assert resp.status_code == 200
@@ -261,6 +278,125 @@ class TestHistory:
         data = history_resp.json()
         # Response has either a `total` field or a non-empty predictions list.
         assert data.get("total", len(data.get("predictions", []))) >= 1
+
+    def test_exports_match_history_pages_under_load(self, client: httpx.Client) -> None:
+        """Compare concurrent CSV and JSON downloads with a complete two-page traversal."""
+        model = uuid.uuid4().hex
+        records = [
+            {
+                "image_name": f"sample-{i}.png",
+                "model_name": model,
+                "predicted_class": "cat",
+                "confidence": 1.0,
+                "probabilities": {"cat": 1.0},
+            }
+            for i in range(_HISTORY_PAGE_SIZE + 1)
+        ]
+        saved = client.post("/api/v1/history/sync", json={"predictions": records})
+        assert saved.raise_for_status().json()["synced"] == len(records)
+        params = {"model_name": model, "limit": str(_HISTORY_PAGE_SIZE)}
+        first = client.get("/api/v1/history", params=params).raise_for_status().json()
+        assert len(first["predictions"]) == _HISTORY_PAGE_SIZE
+        assert first["next_cursor"]
+        second = client.get("/api/v1/history", params={**params, "cursor": first["next_cursor"]})
+        last = second.raise_for_status().json()
+        assert last["next_cursor"] is None
+        expected = [row["id"] for row in first["predictions"] + last["predictions"]]
+        assert len(expected) == len(set(expected)) == len(records)
+
+        def measure(index: int) -> float:
+            """Include every response in the latency sample and require exact ordering."""
+            kind = "csv" if index % 2 else "json"
+            response = client.get(
+                "/api/v1/history/export", params={"model_name": model, "export_format": kind}
+            ).raise_for_status()
+            rows = response.json() if kind == "json" else csv.DictReader(io.StringIO(response.text))
+            assert [int(row["id"]) for row in rows] == expected
+            return response.elapsed.total_seconds()
+
+        with ThreadPoolExecutor(_EXPORT_CLIENTS) as pool:
+            seconds = sorted(pool.map(measure, range(_EXPORT_REQUESTS)))
+        assert seconds[int(len(seconds) * 0.95)] < _EXPORT_P95_SECONDS
+
+    def test_partial_history_sync_replay(self, client: httpx.Client) -> None:
+        """Persist only the first valid copy and leave repeated uploads idempotent by hash."""
+        session = uuid.uuid4().hex
+        record = {
+            "image_name": "first.png",
+            "model_name": "sync-model",
+            "predicted_class": "cat",
+            "confidence": 1.0,
+            "probabilities": {"cat": 1.0},
+            "image_hash": session,
+            "user_session": session,
+        }
+        rows = [
+            dict(record, image_name="invalid.png", confidence=None),
+            record,
+            dict(record, image_name="duplicate.png"),
+        ]
+        for synced, skipped in ((1, 1), (0, 2)):
+            response = client.post("/api/v1/history/sync", json={"predictions": rows})
+            data = response.raise_for_status().json()
+            assert data["errors"] == [{"prediction": "invalid.png", "error": "Could not be saved"}]
+            assert (data["synced"], data["skipped"], data["total_processed"]) == (
+                synced,
+                skipped,
+                3,
+            )
+
+        def replay(_: int) -> float:
+            """Measure repeated browser uploads after the initial write has committed."""
+            response = client.post("/api/v1/history/sync", json={"predictions": [record]})
+            result = response.raise_for_status().json()
+            assert (result["synced"], result["skipped"], result["errors"]) == (0, 1, [])
+            return response.elapsed.total_seconds()
+
+        with ThreadPoolExecutor(_SYNC_CLIENTS) as pool:
+            seconds = sorted(pool.map(replay, range(_SYNC_REQUESTS)))
+        assert seconds[int(len(seconds) * 0.95)] < _SYNC_P95_SECONDS
+        history = client.get("/api/v1/history", params={"user_session": session})
+        stored = history.raise_for_status().json()
+        assert stored["total"] == 1
+        assert [row["image_name"] for row in stored["predictions"]] == ["first.png"]
+
+    @pytest.mark.parametrize(
+        ("sent", "invalid", "kind"),
+        [
+            pytest.param(
+                "2026-05-01T00:15:00+05:30", "0001-01-01T00:00:00+01:00", "csv", id="east"
+            ),
+            pytest.param(
+                "2026-05-01T23:30:00-04:00", "9999-12-31T23:59:59-01:00", "json", id="west"
+            ),
+        ],
+    )
+    def test_history_offset_export(
+        self, client: httpx.Client, sent: str, invalid: str, kind: str
+    ) -> None:
+        """Filter by the browser timestamp after a rejected row and a successful sync."""
+        model = uuid.uuid4().hex
+        record = {
+            "image_name": "valid.png",
+            "model_name": model,
+            "predicted_class": "cat",
+            "confidence": 1.0,
+            "probabilities": {"cat": 1.0},
+            "timestamp": sent,
+        }
+        rows = [dict(record, image_name="invalid.png", timestamp=invalid), record]
+        sync = client.post("/api/v1/history/sync", json={"predictions": rows}).raise_for_status()
+        assert sync.json()["synced"] == 1
+        assert sync.json()["errors"] == [
+            {"prediction": "invalid.png", "error": "Could not be saved"}
+        ]
+        params = {"model_name": model, "export_format": kind, "start_date": sent, "end_date": sent}
+        response = client.get("/api/v1/history/export", params=params).raise_for_status()
+        exported = csv.DictReader(io.StringIO(response.text)) if kind == "csv" else response.json()
+        assert [item["image_name"] for item in exported] == ["valid.png"]
+        refused = client.get("/api/v1/history/export", params={"end_date": invalid})
+        assert refused.status_code == 422
+        assert refused.headers["content-type"].startswith("application/problem+json")
 
     def test_history_export_returns_json(self, client: httpx.Client) -> None:
         resp = client.get("/api/v1/history/export?export_format=json")

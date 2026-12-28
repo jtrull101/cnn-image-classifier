@@ -3,12 +3,14 @@
 import csv
 import io
 import json
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import and_, func, or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from img_classifier_api.crud.history_order import ordered_history
 from img_classifier_api.models.prediction import PredictionHistory
 from img_classifier_api.schemas import ExportFormat
 from img_classifier_api.timestamps import as_utc
@@ -33,8 +35,17 @@ def create_prediction(db: Session, prediction_data: dict[str, Any]) -> Predictio
     Returns:
         PredictionHistory: Created prediction record
     """
+    db_prediction = prediction_record(prediction_data)
+    db.add(db_prediction)
+    db.commit()
+    db.refresh(db_prediction)
+    return db_prediction
+
+
+def prediction_record(prediction_data: Mapping[str, object]) -> PredictionHistory:
+    """Map a validated prediction to a row without taking ownership of its transaction."""
     timestamp = prediction_data.get("timestamp")
-    db_prediction = PredictionHistory(
+    return PredictionHistory(
         image_name=prediction_data["image_name"],
         image_hash=prediction_data.get("image_hash"),
         model_name=prediction_data["model_name"],
@@ -45,10 +56,6 @@ def create_prediction(db: Session, prediction_data: dict[str, Any]) -> Predictio
         user_session=prediction_data.get("user_session"),
         timestamp=timestamp,  # Optional; SQLAlchemy will use server default if None
     )
-    db.add(db_prediction)
-    db.commit()
-    db.refresh(db_prediction)
-    return db_prediction
 
 
 def get_predictions(
@@ -80,17 +87,7 @@ def get_predictions(
     if user_session:
         query = query.filter(PredictionHistory.user_session == user_session)
 
-    if after is not None:
-        seen_at, seen_id = after
-        query = query.filter(
-            or_(
-                PredictionHistory.timestamp < seen_at,
-                and_(PredictionHistory.timestamp == seen_at, PredictionHistory.id < seen_id),
-            )
-        )
-
-    # The id breaks ties, so records with one timestamp keep a stable order across pages.
-    ordered = query.order_by(PredictionHistory.timestamp.desc(), PredictionHistory.id.desc())
+    ordered = ordered_history(query, after=after)
     return ordered.offset(skip).limit(limit).all()
 
 
@@ -172,13 +169,7 @@ def export_predictions(
     if model_name:
         query = query.filter(PredictionHistory.model_name == model_name)
 
-    if start_date:
-        query = query.filter(PredictionHistory.timestamp >= start_date)
-
-    if end_date:
-        query = query.filter(PredictionHistory.timestamp <= end_date)
-
-    predictions = query.order_by(PredictionHistory.timestamp.desc()).all()
+    predictions = ordered_history(query, start_date=start_date, end_date=end_date).all()
 
     if export_format == ExportFormat.CSV:
         output = io.StringIO()
