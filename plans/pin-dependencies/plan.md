@@ -101,3 +101,16 @@ coverage. All 61 browser tests passed with four workers on private loopback,
 including 100 fresh contexts. There is no separate throughput target for
 the dashboard. Formatting, lint, types and secret scanning passed. The
 dependency audit stopped make check at CVE-2026-137940.
+
+### Parallel browser stability at 21d2844a
+
+- [x] Run the complete browser suite on isolated loopback ten times with
+  four workers. All 610 cases passed, including 1,000 fresh contexts and
+  3,000 uncached script reads. No run was retried.
+
+| Run | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Seconds | 25.87 | 26.09 | 25.98 | 26.16 | 26.34 | 26.39 | 25.90 | 26.28 | 26.38 | 26.09 |
+
+These runs used the pinned Chromium shell 1255 on Linux. The ordinary
+host network and the full repository stability sequence remain unverified.
