@@ -59,8 +59,7 @@ the handlers to workers alone still left 101 commits for 101 setup records
 and the import timed out under disk contention. A savepoint failure initially
 reserved the failed row's hash, skipping its correction. SQLite needs a real
 outer write before the first savepoint or its release can commit a row early.
-The archive remains shared. Concurrent first submissions of the same hash
-across requests still have no uniqueness guarantee.
+The archive remains shared. The concurrent first-write gap is covered below.
 
 | Coverage | Result |
 | --- | --- |
@@ -73,3 +72,25 @@ across requests still have no uniqueness guarantee.
 
 Ruff, Pyright, strict documentation, SDK generation and API compatibility passed.
 The full check stopped at the Pillow 13.0.0 audit for CVE-2026-137940.
+
+### Concurrent first submissions
+
+- [x] Reproduce a stale hash lookup and simultaneous first submissions.
+- [x] Keep one synced row per nonempty digest without altering normal predictions.
+- [x] Verify prior duplicates, hashless imports, mixed batches and concurrent replay.
+
+At bdc40c61, 14 of 20 simultaneous first submissions reported an insert.
+A writer now rechecks the digest against other IDs after flushing its own
+uncommitted row under SQLite's writer lock. An earlier match discards only
+the new row. Ordinary predictions and existing duplicates remain intact.
+This relies on SQLite writer serialization. Reassess for any other backend.
+
+| Coverage | Result |
+| --- | --- |
+| Unit, positive and negative | 126 focused and 2,398 total unit tests passed, including stale lookups with one or two prior rows and a later valid write. |
+| Stress | Ten bursts of 20 first submissions with the current module mounted read-only each produced one winner. |
+| Integration and load | All nine packaged history cases passed on 4a75837e039f, including 20 first submissions, 400 replays and 400 exports. |
+| Chaos | Failed flush, savepoint and final commit recovery passed. |
+| Mutation | All 31 history sync mutants killed. |
+
+The full check stopped at the Pillow 13.0.0 audit (CVE-2026-137940).

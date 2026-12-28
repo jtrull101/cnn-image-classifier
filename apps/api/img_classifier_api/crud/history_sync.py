@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, FiniteFloat, StrictStr
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from img_classifier_api.crud.predictions import prediction_record
@@ -59,8 +60,20 @@ def save_once(db: Session, entry: ImportedPrediction, known: set[str], *, has_wr
     # SQLite starts its outer transaction on the first insert. A savepoint
     # before that would commit the first row when released.
     with db.begin_nested() if has_writes else nullcontext():
-        db.add(prediction_record(entry.model_dump()))
+        row = prediction_record(entry.model_dump())
+        db.add(row)
         db.flush()
+        # The first lookup can race another import. SQLite now holds the writer
+        # lock, so only this uncommitted row can be a late duplicate.
+        if digest and db.scalar(
+            select(
+                exists().where(
+                    PredictionHistory.image_hash == digest, PredictionHistory.id != row.id
+                )
+            )
+        ):
+            db.delete(row)
+            return False
     if digest:
         known.add(digest)
     return True

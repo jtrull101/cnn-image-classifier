@@ -610,3 +610,28 @@ def test_failed_savepoint_does_not_reserve_hash(client: TestClient, db: Session)
         "first.png",
         "corrected.png",
     ]
+
+
+@pytest.mark.parametrize("prior_count", [1, 2], ids=["one-winner", "existing-repeat-predictions"])
+@pytest.mark.parametrize("has_writes", [False, True], ids=["first-row", "later-row"])
+def test_sync_rechecks_stale_hashes(db: Session, prior_count: int, has_writes: bool) -> None:
+    """Preserve predictions committed between the initial hash read and this batch's write."""
+    incoming = _pred(image_hash="shared", image_name="late.png")
+    known = stored_hashes(db, [incoming])
+    assert not known
+    expected = [f"existing-{index}.png" for index in range(prior_count)]
+    for name in expected:
+        create_prediction(db, _pred(image_hash="shared", image_name=name))
+    if has_writes:
+        earlier = ImportedPrediction.model_validate(
+            _pred(image_hash="first", image_name="first.png")
+        )
+        assert save_once(db, earlier, known, has_writes=False)
+        expected.append("first.png")
+    entry = ImportedPrediction.model_validate(incoming)
+    assert not save_once(db, entry, known, has_writes=has_writes)
+    final = ImportedPrediction.model_validate(_pred(image_hash="last", image_name="last.png"))
+    assert save_once(db, final, known, has_writes=has_writes)
+    db.commit()
+    names = [row.image_name for row in db.query(PredictionHistory).order_by(PredictionHistory.id)]
+    assert names == [*expected, "last.png"]

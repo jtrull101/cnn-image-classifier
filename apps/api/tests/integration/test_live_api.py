@@ -14,6 +14,7 @@ import json
 import subprocess
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import httpx
 import pytest
@@ -317,6 +318,38 @@ class TestHistory:
         with ThreadPoolExecutor(_EXPORT_CLIENTS) as pool:
             seconds = sorted(pool.map(measure, range(_EXPORT_REQUESTS)))
         assert seconds[int(len(seconds) * 0.95)] < _EXPORT_P95_SECONDS
+
+    def test_concurrent_first_import(self, client: httpx.Client) -> None:
+        """Concurrent first submissions count one insert and report every other copy skipped."""
+        session = uuid.uuid4().hex
+        gate = Barrier(_SYNC_CLIENTS, timeout=client.timeout.read)
+
+        def submit(index: int) -> tuple[int, int]:
+            """Start all writers together with a distinct name for the same content."""
+            row = {
+                "image_name": f"first-{index}.png",
+                "model_name": "sync-model",
+                "predicted_class": "cat",
+                "confidence": 1.0,
+                "probabilities": {"cat": 1.0},
+                "image_hash": session,
+                "user_session": session,
+            }
+            gate.wait()
+            response = client.post("/api/v1/history/sync", json={"predictions": [row]})
+            result = response.raise_for_status().json()
+            assert result["errors"] == []
+            return result["synced"], result["skipped"]
+
+        with ThreadPoolExecutor(_SYNC_CLIENTS) as pool:
+            outcomes = list(pool.map(submit, range(_SYNC_CLIENTS)))
+        assert outcomes.count((1, 0)) == 1
+        assert outcomes.count((0, 1)) == _SYNC_CLIENTS - 1
+        winner = outcomes.index((1, 0))
+        history = client.get("/api/v1/history", params={"user_session": session})
+        archive = history.raise_for_status().json()
+        assert archive["total"] == 1
+        assert archive["predictions"][0]["image_name"] == f"first-{winner}.png"
 
     def test_partial_history_sync_replay(self, client: httpx.Client) -> None:
         """Persist only the first valid copy and leave repeated uploads idempotent by hash."""
