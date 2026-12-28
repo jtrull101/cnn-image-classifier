@@ -780,7 +780,8 @@ timing pairs missed adoption. Keep HTTP as default.
 - [x] Reproduce font discovery on a fresh image and a read-only root with private tmpfs.
 - [x] Build the index with the runtime's own Matplotlib and fonts. Verify a cache
   hit and a rendered plot on both filesystems without changing readiness deadlines.
-- [ ] Verify override handling, concurrent startup, checks and real transport behavior.
+- [x] Verify override handling, concurrent startup and real transport behavior.
+- [ ] Pass make check after a patched Pillow release.
 
 Both probes missed the cache in image 94f4564cde82. Copying the directory
 also copied its 0755 mode onto temporary storage. Copying just the index
@@ -790,3 +791,10 @@ All 58 policy and unit cases passed, and mutmut killed 35 of 35 mutations
 in the startup helper. Ruff and Pyright passed. The full check stopped at
 Pillow 13.0.0 (CVE-2026-137940). The first intermediate writable image probe
 timed out. A cache hit does not prove that every cold start meets readiness.
+
+At c598e1a7, the pinned image 65dcb944cdd0 passed four policy and three
+image cases. Two simultaneous workers on one read-only root with shared
+tmpfs loaded distinct private indexes and removed them on exit. A third
+worker kept its custom directory and marker. HealthScanAI recorded five
+parity, 16 chaos and six load passes against this revision. The full
+classifier check stopped at the same Pillow advisory before the suite ran.
