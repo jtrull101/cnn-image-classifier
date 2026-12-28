@@ -104,8 +104,9 @@ all changes under models, datasets and training, including dataset analysis.
 
 For batch results, check both `results` and `errors` even on HTTP 200. Use
 distinct anonymous filenames to identify each item. Set the query parameter
-`save_to_history=false` to avoid storing batch predictions. Batch progress can
-include filenames visible to other connected users.
+`save_to_history=false` to avoid storing batch predictions. Connected users can see batch counts.
+Only the uploader receives filenames in the batch response. Saved history
+can still expose filenames to other users.
 
 For paginated lists, pass `next_cursor` back as `cursor` with the same filters
 until there is no next cursor. Keep cursors opaque.

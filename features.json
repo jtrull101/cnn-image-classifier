@@ -99,6 +99,11 @@
     "status": "in_progress",
     "plan": "plans/fastapi-ui-enhancement/plan.md",
     "tests": [
+      "apps/api/tests/unit/test_batch_privacy.py",
+      "apps/api/tests/unit/test_error_leaks.py",
+      "apps/api/tests/unit/test_websocket_manager.py",
+      "tests/integration/test_keycloak_stack.py::test_batch_observer_receives_counts_without_names",
+      "make mutation",
       "apps/api/tests/unit/test_analytics_router.py",
       "tests/unit/test_docs_nav.py",
       "make docs",
@@ -115,7 +120,7 @@
       "make chart-test",
       "make chart-mutation"
     ],
-    "notes": "Analytics startup now uses the test session database. Guide covers all 35 OpenAPI operations. Offline dashboard verified with complete inventories and resumable training events. Changing comparison models clears stale scores and errors. Replacing an upload discards stale previews and releases comparison blob URLs. Failed image reads allow reselection. Retries hide stale scores and replace charts. Batch, history and analytics pages remain pending."
+    "notes": "Batch progress and warnings omit filenames. Verified 400 signed-in deliveries. Batch page pending. Analytics startup now uses the test session database. Guide covers all 35 OpenAPI operations. Offline dashboard verified with complete inventories and resumable training events. Changing comparison models clears stale scores and errors. Replacing an upload discards stale previews and releases comparison blob URLs. Failed image reads allow reselection. Retries hide stale scores and replace charts. Batch, history and analytics pages remain pending."
   },
   {
     "id": "fix-api-training-model-path",

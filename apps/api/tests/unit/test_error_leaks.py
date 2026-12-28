@@ -180,7 +180,11 @@ def test_a_batch_item_failure_shows_only_deliberate_messages(
         )
 
     assert response.json()["errors"] == [{"filename": "a.png", "error": message}]
-    assert str(cause) in caplog.text
+    outcome = "refused" if isinstance(cause, HTTPException) else "failed"
+    assert caplog.messages == [f"Batch item 1 {outcome}"]
+    assert str(cause) not in caplog.text
+    assert _SECRET not in caplog.text
+    assert "a.png" not in caplog.text
 
 
 @pytest.mark.parametrize(

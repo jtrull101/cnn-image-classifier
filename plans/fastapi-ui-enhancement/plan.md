@@ -323,3 +323,32 @@ The request dependency override alone left Alembic opening a shared file.
 Workers reported a locked or inaccessible database. Both parallel reruns
 passed the analytics cases. The final selection passed 183 tests. This
 changes only the unit fixture. No production database or migration changed.
+
+### Batch privacy and viewer departures before feature 5.2
+
+- [x] Reproduce filename exposure and disconnects during all three progress phases.
+- [x] Share counts and retain filenames in the uploader response.
+- [x] Replace raw warning details with position and outcome. Preserve stack
+  locations for unexpected failures without logging the cause or its chain.
+- [x] Snapshot each audience and recheck membership before sending each frame.
+- [x] Verify the rebuilt image with signed-in observers.
+- [ ] Pass the full check once the Pillow audit clears.
+
+Six cases failed before integrating the changes from 52525eb2. Two new
+exceptions containing the filename exposed a remaining leak in those changes.
+The older log contract required private exception details. Tests now require
+an exact safe warning and reject the private path, SQL text and filename.
+Saved history remains shared. Use save_to_history=false to avoid persistence.
+
+| Coverage | Result |
+| --- | --- |
+| Unit | 183 focused tests and all 2,353 unit tests passed. |
+| Positive and negative | Successful, refused and failed uploads kept filenames in the response and out of progress and logs. |
+| Stress | All 64 viewers left during the first send in room and global broadcasts. Later sends reached none of them. |
+| Chaos | Disconnects at start, item and completion retained one successful result and delivery to the remaining viewer. |
+| Integration | Both nginx and Keycloak observer cases passed on image 2ab6d0825700 after verifying four source hashes. |
+| Load | 20 viewers received 400 ordered frames with p95 gap below two seconds. |
+| Mutation | All 17 notification and two recipient mutants killed. Disposable route changes restoring raw tracebacks, refusals and filenames each failed the matching privacy test. |
+
+Ruff, Pyright and strict docs passed. The full check stopped at the
+Pillow 13.0.0 audit for CVE-2026-137940.
