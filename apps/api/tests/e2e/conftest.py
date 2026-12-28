@@ -58,7 +58,19 @@ def live_server_url(tmp_path_factory: pytest.TempPathFactory) -> Generator[str]:
         host, port = listener.getsockname()
         config = uvicorn.Config(app=app, host=host, port=port, log_level="warning", lifespan="on")
         server = uvicorn.Server(config)
-        thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        failure: Exception | SystemExit | None = None
+
+        def serve() -> None:
+            """Release queued connections and propagate Uvicorn failures to the fixture."""
+            nonlocal failure
+            try:
+                server.run(sockets=[listener])
+            except (OSError, RuntimeError, SystemExit) as error:
+                failure = error
+            finally:
+                listener.close()
+
+        thread = threading.Thread(target=serve, daemon=True)
         thread.start()
         try:
             with closing(HTTPConnection(host, port, timeout=_STARTUP_SECONDS)) as client:
@@ -72,6 +84,8 @@ def live_server_url(tmp_path_factory: pytest.TempPathFactory) -> Generator[str]:
             thread.join(timeout=_SHUTDOWN_SECONDS)
             if thread.is_alive():
                 raise TimeoutError("Browser server failed to shut down")
+            if failure is not None:
+                raise RuntimeError("Browser server failed") from failure
 
 
 # ---------------------------------------------------------------------------

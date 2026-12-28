@@ -82,3 +82,22 @@ pinned Chromium shell passed 60 cases on isolated loopback with four
 workers, including 100 cold navigations and the offline script check.
 Ruff, Pyright and gitleaks passed. The full check stopped at the Pillow
 advisory. No production code changed. Fixture mutation remains unverified.
+
+### Startup failure and script load
+
+- [x] Reproduce the queued health request timing out after application startup failed.
+- [x] Propagate the worker failure, verify port cleanup and run both real listener cases.
+- [x] Exercise 100 rounds of three concurrent uncached script reads using the page's
+  integrity attributes. Require status 200, nonempty responses and each round
+  within the existing 15 s browser budget.
+- [ ] Verify the repeated full suite after the Pillow audit clears.
+
+The failed lifespan originally left a thread error and a health timeout.
+Closing the listener on worker exit now releases queued requests. Both
+healthy and fault cases passed. Temporary mutations that discarded the
+exception cause or released the listener before handoff each failed the
+corresponding test. These targeted faults do not constitute full mutation
+coverage. All 61 browser tests passed with four workers on private loopback,
+including 100 fresh contexts. There is no separate throughput target for
+the dashboard. Formatting, lint, types and secret scanning passed. The
+dependency audit stopped make check at CVE-2026-137940.
