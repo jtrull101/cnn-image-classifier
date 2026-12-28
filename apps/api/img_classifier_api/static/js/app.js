@@ -325,8 +325,8 @@ function modelSelectorComponent() {
         async loadModels() {
             this.loading = true;
             try {
-                const data = await window.utils.api.get('/api/v1/models');
-                this.models = data.models || [];
+                const data = await window.utils.api.modelInventory();
+                this.models = data.models;
                 this.currentModel = data.current_model;
             } catch (e) {
                 console.error('Error loading models:', e);

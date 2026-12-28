@@ -1,0 +1,310 @@
+/** Verify upload previews and the prediction chart directly from the templates. */
+import { resolveObjectURL } from "node:buffer";
+import inventory from "./build/inventory.mjs";
+import comparison from "./build/comparison.mjs";
+import assert from "node:assert/strict";
+import test from "node:test";
+import renderer from "./build/chart.mjs";
+
+test("only replace a chart with a canvas and fresh scores", () => {
+  const events = [];
+  let canvas = null;
+  let current;
+
+  globalThis.document = {
+    /** Resolve only the prediction chart. */
+    getElementById(id) {
+      assert.equal(id, "prob-chart");
+      return canvas;
+    },
+  };
+  globalThis.Chart = class Chart {
+    /** Return the chart registered on this canvas. */
+    static getChart(element) {
+      assert.equal(element, canvas);
+      return current;
+    }
+
+    /** Record the configuration passed to the browser chart. */
+    constructor(element, config) {
+      assert.equal(element, canvas);
+      this.config = config;
+      current = this;
+      events.push("render");
+    }
+
+    /** Release the registered instance before the next render. */
+    destroy() {
+      assert.equal(current, this);
+      current = undefined;
+      events.push("destroy");
+    }
+  };
+
+  const page = {
+    ...renderer,
+    result: { class_name: "A" },
+    sortedProbs: () => [["A", 1]],
+  };
+  page.renderChart();
+  canvas = {};
+  const empty = { ...page, result: null };
+  empty.renderChart();
+  assert.deepEqual(events, []);
+
+  page.renderChart();
+  const next = {
+    ...page,
+    result: { class_name: "B" },
+    sortedProbs: () => [["B", 0.751234], ["A", 0.248766]],
+  };
+  next.renderChart();
+  assert.deepEqual(events, ["render", "destroy", "render"]);
+  const { config } = current;
+  const { callback } = config.options.scales.y.ticks;
+  assert.equal(callback(15), "15%");
+  assert.deepEqual(config, {
+    type: "bar",
+    data: {
+      labels: ["B", "A"],
+      datasets: [{
+        label: "Probability (%)",
+        data: [75.12, 24.88],
+        backgroundColor: ["rgba(124, 58, 237, 0.8)", "rgba(59, 130, 246, 0.6)"],
+        borderRadius: 6,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, max: 100, ticks: { callback } } },
+    },
+  });
+});
+
+test("only the selected file can supply a preview, even with identical names", async () => {
+  const reads = new Map();
+  globalThis.window = {
+    utils: {
+      isValidImageFile: file => file.type === "image/png",
+      isValidFileSize: file => file.size <= 10,
+      formatBytes: size => size + " bytes",
+      createImagePreview: file => new Promise(resolve => reads.set(file, resolve)),
+    },
+  };
+  const state = { ...renderer, previewUrl: "old", result: {}, error: "old" };
+  const first = { name: "shared.png", type: "image/png", size: 5 };
+  const second = { ...first };
+  state.setFile(first);
+  assert.equal(state.previewUrl, null);
+  assert.equal(state.fileName, first.name);
+  assert.equal(state.result, null);
+  assert.equal(state.error, null);
+  state.setFile(second);
+  assert.equal(state.file, second);
+  reads.get(second)("current");
+  await Promise.resolve();
+  reads.get(first)("stale");
+  await Promise.resolve();
+  assert.equal(state.previewUrl, "current");
+  for (const [file, message] of [
+    [{ ...first, type: "text/plain" }, "Invalid file type: shared.png. Please upload an image."],
+    [{ ...first, size: 11 }, "File too large: 11 bytes. Maximum is 10 MB."],
+  ]) {
+    state.setFile(file);
+    assert.equal(state.error, message);
+    assert.equal(state.file, second);
+    assert.equal(state.previewUrl, "current");
+    assert.equal(reads.size, 2);
+  }
+  state.setFile(first);
+  state.file = null;
+  reads.get(first)("cleared");
+  await Promise.resolve();
+  assert.equal(state.previewUrl, null);
+});
+
+test("only the current comparison blob remains readable", async context => {
+  const revoke = context.mock.method(URL, "revokeObjectURL");
+  const fileInput = { value: "scan.png" };
+  const state = { ...comparison, $refs: { fileInput }, previewUrl: null };
+  const replacements = 100;
+  for (let index = 0; index < replacements; index++) {
+    const previous = state.previewUrl;
+    const file = new File([String(index)], "scan.png");
+    state.results = {};
+    state.error = "previous";
+    state.setFile(file);
+    assert.equal(state.selectedFile, file);
+    assert.equal(state.results, null);
+    assert.equal(state.error, null);
+    assert.equal(revoke.mock.callCount(), index);
+    if (previous) assert.equal(resolveObjectURL(previous), undefined);
+    assert.equal(await resolveObjectURL(state.previewUrl).text(), String(index));
+  }
+  const last = state.previewUrl;
+  const selected = state.selectedFile;
+  assert.throws(() => state.setFile({}), TypeError);
+  assert.equal(state.selectedFile, selected);
+  assert.equal(state.previewUrl, last);
+  assert.ok(resolveObjectURL(last));
+  state.clearFile();
+  assert.equal(fileInput.value, "");
+  assert.equal(state.selectedFile, null);
+  assert.equal(state.previewUrl, null);
+  assert.equal(resolveObjectURL(last), undefined);
+  state.clearFile();
+  assert.equal(revoke.mock.callCount(), replacements);
+});
+
+test("read failures only reset the current selection", async () => {
+  const reads = new Map();
+  globalThis.window = {
+    utils: {
+      isValidImageFile: () => true,
+      isValidFileSize: () => true,
+      createImagePreview: file => new Promise((resolve, reject) => reads.set(file, reject)),
+    },
+  };
+  const first = { name: "private.png" };
+  const second = { ...first };
+  const fileInput = { value: second.name, dataset: { readError: "Read failed" } };
+  const state = { ...renderer, $refs: { fileInput }, resultModel: "old", progress: 45 };
+  state.setFile(first);
+  state.setFile(second);
+  reads.get(first)(new Error("private"));
+  await Promise.resolve();
+  assert.equal(state.file, second);
+  assert.equal(fileInput.value, second.name);
+  assert.equal(state.error, null);
+  reads.get(second)(new Error("private"));
+  await Promise.resolve();
+  assert.equal(state.error, "Read failed");
+  assert.equal(state.file, null);
+  assert.equal(state.fileName, "");
+  assert.equal(state.previewUrl, null);
+  assert.equal(state.progress, 0);
+  assert.equal(state.resultModel, null);
+  assert.equal(fileInput.value, "");
+});
+
+test("selection changes clear the outcome and preserve the upload", async () => {
+  const upload = new File(["image"], "scan.png");
+  const previewUrl = "blob:scan";
+  const watchers = new Map();
+  const state = {
+    ...comparison,
+    selectedFile: upload,
+    previewUrl,
+    /** Simulate the initial model inventory arriving asynchronously. */
+    async loadModels() {
+      await Promise.resolve();
+      assert.equal(watchers.size, 0);
+      this.selectedModels = ["first", "second"];
+    },
+    /** Capture the Alpine subscription installed after initial selection. */
+    $watch(property, handler) {
+      watchers.set(property, handler);
+    },
+  };
+  await state.init();
+  assert.deepEqual(state.selectedModels, ["first", "second"]);
+  const changed = watchers.get("selectedModels");
+  const scores = { predictions: {} };
+  state.results = scores;
+  changed(["second", "first"], state.selectedModels);
+  assert.equal(state.results, scores);
+  for (const selection of [["first", "third"], ["second"], ["first"], [], ["first", "second"]]) {
+    state.results = { predictions: {} };
+    state.error = "Offline";
+    const previous = state.selectedModels;
+    state.selectedModels = selection;
+    changed(selection, previous);
+    assert.equal(state.results, null);
+    assert.equal(state.error, null);
+    assert.equal(state.selectedFile, upload);
+    assert.equal(state.previewUrl, previewUrl);
+    assert.equal(state.selectedModels, selection);
+  }
+});
+
+for (const [scenario, terminal] of [
+  ["end", null], ["absent", undefined], ["blank", " "], ["cycle", "a+/="],
+]) {
+  test(`comparison inventory: ${scenario}`, async () => {
+    const state = { ...comparison, availableModels: [], selectedModels: [] };
+    const urls = [];
+    const cursors = ["a+/=", "second", terminal];
+    globalThis.window = { utils: { api: { ...inventory,
+      /** Return one model per page, with a bounded request count even under mutation. */
+      async get(url) {
+        urls.push(url);
+        if (urls.length > cursors.length) throw new Error("unexpected request");
+        assert.equal(state.inventoryState, "loading");
+        assert.deepEqual(state.availableModels, []);
+        return { models: [{ name: String(urls.length) }], next_cursor: cursors[urls.length - 1] };
+      },
+    } } };
+    await state.loadModels();
+    assert.deepEqual(urls, ["/api/v1/models", "/api/v1/models?cursor=a%2B%2F%3D", "/api/v1/models?cursor=second"]);
+    const names = terminal == null ? ["1", "2", "3"] : [];
+    assert.equal(state.inventoryState, terminal == null ? "ready" : "failed");
+    assert.deepEqual(state.selectedModels, names);
+    assert.deepEqual(state.availableModels, names.map(name => ({ name })));
+  });
+}
+
+test("sustained comparison paging makes one request per page", async () => {
+  const pages = 100;
+  const reads = 50;
+  const budgetMs = 1000;
+  let requests = 0;
+  globalThis.window = { utils: { api: { ...inventory,
+    /** Serve deterministic cursor chains without network latency. */
+    async get(url) {
+      requests++;
+      if (requests > pages * reads) throw new Error("unexpected request");
+      const index = Number(new URL(url, "https://example.test").searchParams.get("cursor"));
+      return {
+        models: [{ name: String(index) }],
+        next_cursor: index + 1 < pages ? String(index + 1) : null,
+      };
+    },
+  } } };
+  const durations = [];
+  for (let read = 0; read < reads; read++) {
+    const state = { ...comparison };
+    const start = performance.now();
+    await state.loadModels();
+    durations.push(performance.now() - start);
+    assert.equal(state.inventoryState, "ready");
+    assert.equal(state.selectedModels.length, pages);
+    assert.equal(state.selectedModels.at(-1), String(pages - 1));
+  }
+  assert.equal(requests, pages * reads);
+  assert.ok(Math.max(...durations) < budgetMs);
+});
+
+test("inventory keeps the first active name when a later page differs", async () => {
+  const pages = [
+    { current_model: "last", models: [{ name: "first" }], next_cursor: "next" },
+    { current_model: "first", models: [{ name: "last" }] },
+  ];
+  const api = { ...inventory, get: async () => pages.shift() };
+  assert.deepEqual(await api.modelInventory(), {
+    current_model: "last",
+    models: [{ name: "first" }, { name: "last" }],
+  });
+});
+
+test("dataset inventory retains its root and all item counts", async () => {
+  const first = { name: "a", num_items: 2 };
+  const last = { name: "z", num_items: 3 };
+  const pages = new Map([
+    ["/api/v1/datasets", { datasets: [first], datasets_dir: "/data", next_cursor: "a/+" }],
+    ["/api/v1/datasets?cursor=a%2F%2B", { datasets: [last], next_cursor: null }],
+  ]);
+  const api = { ...inventory, get: async url => pages.get(url) };
+  assert.deepEqual(await api.datasetInventory(), { datasets: [first, last], datasets_dir: "/data" });
+});

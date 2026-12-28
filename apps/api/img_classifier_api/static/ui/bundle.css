@@ -3837,6 +3837,10 @@ html {
   transition-duration: 150ms;
 }
 
+.transition-none {
+  transition-property: none;
+}
+
 .duration-150 {
   transition-duration: 150ms;
 }

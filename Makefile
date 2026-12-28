@@ -222,7 +222,20 @@ mutation-ui: ## Verify integrity refresh against every generated fault
 	cd scripts/ui && uv run mutmut export-cicd-stats
 	uv run python scripts/check_mutation.py scripts/ui/mutants/mutmut-cicd-stats.json
 
-mutation: ## Mutation-test dashboard tooling, API and models and reject any survivor
+# Use the exact inline Alpine methods so tests cannot drift from the served page.
+.PHONY: chart-test chart-mutation
+chart-test: ## Verify comparison and prediction previews and chart rendering
+	mkdir -p scripts/ui/build
+	{ echo 'export default {'; sed -n '/^        setFile(file) {/,/^        },/p; /^        clearFile() {/,/^        },/p; /^        renderChart() {/,/^        },/p' apps/api/img_classifier_api/templates/predict.html; echo '};'; } > scripts/ui/build/chart.mjs
+	{ echo 'export default {'; sed -n '/^        async init() {/,/^        },/p; /^        async loadModels() {/,/^        },/p; /^        setFile(file) {/,/^        top3(/ { /^        top3(/!p; }' apps/api/img_classifier_api/templates/compare.html; echo '};'; } > scripts/ui/build/comparison.mjs
+	{ echo 'export default {'; sed -n '/^    async modelInventory() {/,/^    },/p; /^    async datasetInventory() {/,/^    },/p; /^    async inventory(endpoint, key) {/,/^    },/p' apps/api/img_classifier_api/static/js/utils.js; echo '};'; } > scripts/ui/build/inventory.mjs
+	node --test scripts/ui/chart.test.mjs
+
+chart-mutation: chart-test ## Mutation-test prediction previews and charts
+	cd scripts/ui && npm ci --ignore-scripts && node_modules/.bin/stryker run stryker.chart.json
+
+mutation: ## Mutation-test previews, chart rendering and guarded API and models modules
+	$(MAKE) chart-mutation
 	$(MAKE) mutation-ui
 	cd apps/api && uv run mutmut run
 	cd apps/api && uv run mutmut export-cicd-stats
@@ -243,7 +256,7 @@ docs: ## Build the documentation site; broken links fail
 docs-serve: ## Serve the documentation site locally
 	uv run mkdocs serve
 
-check: security docs test-image ## Format, lint, type check, scan, build docs and test
+check: chart-test security docs test-image ## Format, lint, type check, scan, build docs and test
 	@if docker info >/dev/null 2>&1; then \
 		status=0; \
 		CLASSIFIER_CHECK_IMAGE=$(TEST_IMAGE) $(PRE_COMMIT_CMD) || status=$$?; \

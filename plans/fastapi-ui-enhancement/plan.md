@@ -23,3 +23,261 @@ These statuses are copied from the tracker and were not re-verified.
 ## Decisions
 
 - `features.json` is now a short index of features; this plan keeps the detailed tracker.
+
+## Comparison failure handling
+
+At `2441eec8`, the phase summaries for 3 and 4 say pending while every
+individual entry says completed. Keep the original tracker as historical
+evidence. The browser suite passed 58 cases but only checked that /compare
+loaded. Batch, history and analytics still lack HTML pages.
+
+- [x] Reproduce the winner banner when every model returns ERROR.
+- [x] Show a failure message and keep individual errors visible.
+- [x] Check mixed results, valid zero confidence and the highest successful score.
+
+Use Chromium with synthetic uploads and controlled API responses for positive
+and negative cases. Check the actual endpoint separately. This change concerns
+rendering only, with no added load, dependency, retry or concurrency behavior.
+
+| Check | Evidence |
+|---|---|
+| Unit | The existing prediction router tests passed, including the per-model ERROR response. |
+| Integration and negative | A stale model list triggered two failures on the live endpoint. Chromium reproduced the invalid banner before the fix and showed the alert afterwards. |
+| Positive | A valid zero beat a failed model and the higher of two successful scores won. All 61 browser cases passed. |
+| Accessibility | The alert initially measured 4.45:1 contrast. The corrected alert and both winning banners passed a scoped axe-core 4.10.3 check. |
+| Mutation | Three temporary HTML mutations were caught by the browser cases. The changes only affect template markup. |
+| Stress, chaos and load | Inapplicable to these visibility conditions. The request count, execution limits and failure behavior of the endpoint are unchanged. |
+
+The assets rebuilt identically. The first full check passed 2,162 tests but three
+Docker operations timed out while a separate system prune was running.
+After the prune exited, the unchanged rerun passed all 2,190 tests with
+96.77% coverage. Both test containers and the original image tag were gone
+before the rerun. The rerun removed its own image successfully.
+
+## Keep comparison inputs aligned with the pending request
+
+- [x] Reproduce a replacement image appearing during an earlier comparison.
+- [x] Lock file and model inputs until success or failure. Keep the preview aligned.
+- [x] Verify release after both outcomes and test dropping a second file.
+
+Use controlled Chromium responses to exercise pending, successful and failed
+requests without sleeps. Check the rendered controls and inject markup faults.
+No new service dependency or change to request volume, load or capacity.
+
+Both pending-request tests reproduced the preview change before the fix.
+The comparison fieldset now disables the file picker, Clear, model selectors
+and submit button. Drag and drop cannot bypass the disabled controls.
+Axe found low contrast while the buttons faded back in. Removing the
+transition passed an immediate axe-core 4.10.3 fieldset scan during the
+request and after both responses.
+
+| Coverage | Result |
+|---|---|
+| Unit | Existing router tests passed. The change is declarative markup. |
+| Integration and positive | All 63 Chromium cases passed, including HTTP success with stale models. |
+| Negative and chaos | Both cases preserved the preview. An injected 503 released all controls. |
+| Mutation | Removing the fieldset lock, drop guard or drag guard failed both cases independently. |
+| Load and stress | Inapplicable to the markup change. Request capacity and server work are unchanged. |
+
+The full check passed 2,190 tests with 96.77% coverage. The remaining
+UI phases are still open.
+
+## Single-image request isolation
+
+- [x] Reproduce a preview or history mismatch when replacing an image during classification.
+- [x] Lock all image, model and history inputs until the request settles.
+- [x] Check accepted and failed requests, session history and restored controls.
+
+Use Chromium to hold and release requests, including a 503 after a valid prediction.
+Check accessibility and inject markup faults. Existing unit and integration coverage
+run through make check. No server capacity or sustained load changes.
+
+Both browser cases reproduced the replacement preview before the fix.
+A disabled fieldset locks the controls during prediction, including the
+previous result's reset button and keyboard-accessible model cards.
+Drag and drop respects the same busy state.
+
+| Coverage | Result |
+|---|---|
+| Unit and integration | Full check passed 2,190 tests at 96.73% coverage. |
+| Positive | All 65 Chromium cases passed. Both history thumbnails matched the submitted image after success. |
+| Negative and chaos | An injected 503 kept the first history entry intact and restored the controls. |
+| Mutation | Removing the fieldset lock, drag guard or drop guard independently failed both cases. |
+| Accessibility | Axe-core 4.10.3 found no fieldset violations while pending or after either response following contrast fixes. |
+| Load and stress | Inapplicable. The markup does not increase server work or change capacity. |
+
+## Stale prediction results
+
+- [x] Reproduce the previous result remaining visible during retries and after failure.
+- [x] Show the current result and chart only for the selected model after success.
+- [x] Keep session history and reset controls available and verify recovery.
+
+Use Chromium with delayed success, injected 503 and model changes. Check
+the result panel, chart and history separately. Run the full checks and
+inject markup faults. This visibility change adds no server work or capacity
+requirements.
+
+- [x] Exercise chart replacement without an Alpine proxy and run Stryker in the mutation job.
+
+Both browser cases exposed the previous result during a new request.
+Hiding the stale chart exposed a canvas ownership error on redraw.
+Chart.js now looks up and destroys the registered chart directly.
+The reset action remains available independently of the current scores.
+
+| Coverage | Evidence |
+|---|---|
+| Unit | The extracted renderer passed creation, replacement, empty state and score checks in Node. |
+| Integration and positive | All 65 browser cases passed. The final retry rendered the new model and 75/25 scores. |
+| Negative and chaos | The delayed request, injected 503 and model change hid the previous result and preserved history. |
+| Mutation | Stryker 10.1.1 killed all 36 renderer mutants. Four browser fault injections caught missing display guards and canvas disposal. |
+| Stress and load | Inapplicable to the display change. Server traffic and capacity are unchanged. |
+
+The chart test runs under make check. The mutation job runs it through
+make mutation with pinned Node and the locked UI tools. Patched minimatch
+and qs pins resolved four npm audit findings. Regenerated UI assets matched.
+The full check hit Docker startup timeouts and Ryuk name conflicts on one
+run. The unchanged rerun passed 2,196 Python tests at 96.85% coverage.
+
+## Prediction preview order
+
+- [x] Reproduce stale previews when a user replaces a pending or displayed file.
+- [x] Keep only the active file's preview and verify clearing invalidates pending work.
+
+Cover validation and out-of-order completion in Node and Chromium. Exercise
+successful replacements, invalid files and delayed callbacks. Run Stryker.
+No new server traffic or capacity change for load or stress testing.
+
+Both Chromium cases failed before the change. A displayed image retained
+its old URL under the next filename, and a delayed read overwrote a newer
+preview. Resetting the display and checking file identity fixed both.
+Node covered identical names, invalid replacements and clear during a read.
+Stryker killed 51 of 51 preview and chart mutants. Axe flagged the upload
+hint during replacement. Increasing contrast cleared all four fieldset scans.
+All 67 Chromium cases passed. The full check passed 2,196 Python tests
+with 96.77% coverage. Rebuilding the UI assets produced no changes.
+
+## Comparison preview lifetime
+
+- [x] Reproduce retained blob URLs on replacement and retained file selection after Clear.
+- [x] Release obsolete previews and allow immediate reselection of the same upload.
+
+Check state and repeated changes in Node with real blob URLs, browser
+integration and recovery after clear in Chromium, and Stryker mutations.
+Inject URL creation failure to verify the current preview survives.
+No service requests or sustained server load changes.
+
+Both new browser cases failed on 97b7a6a6. Chromium decoded a replaced
+blob and retained the file input after Clear. Both now pass. Node verified
+100 consecutive replacements, two clears and a failed allocation without
+losing the active image. Stryker killed all 61 mutants including ten in
+comparison preview handling. Axe found low contrast in the empty upload
+hint after Clear. All five upload-zone scans passed after increasing contrast.
+All 69 Chromium tests passed. The full check passed 2,198 tests at 96.73%
+coverage. Rebuilding the committed assets produced no differences.
+
+## Prediction read failure recovery
+
+- [x] Reproduce file input retention and unhandled read failures in Chromium.
+- [x] Clear failed selections, preserve later selections and verify same-file retry.
+
+Cover current and superseded failures with deterministic FileReader faults,
+Node state tests, browser integration, positive retry and negative privacy
+checks, axe and Stryker. No throughput or capacity change for load or stress.
+
+At 00c56a99 Clear kept the file path, a failed read left the alert empty
+and a superseded read produced an unhandled ProgressEvent. All three
+Chromium regressions passed after resetting the input and checking file
+identity on failure. Node verified that identical filenames stay distinct.
+All 69 Stryker mutants were killed and four fieldset axe scans passed.
+All 71 Chromium tests passed. The full check passed 2,198 tests at 96.77%
+coverage. Regenerating the UI assets produced no differences.
+
+## Comparison selection changes
+
+- [x] Reproduce stale scores and errors after changing checkboxes or bulk selection.
+- [x] Invalidate stale outcomes, retain the upload and verify a new submission.
+
+Cover state changes in Node, browser integration and positive retry after
+a success or injected 503. Exercise checkbox, All and None paths and run
+Stryker. No new traffic, concurrency or capacity limits for load or stress.
+
+At 992b751c both checkbox and None retained the previous winner. All
+kept a 503 alert after the selection changed. The first fix cleared a
+valid result on a redundant All. Comparing model membership preserved
+unchanged results. All three browser cases passed including resubmission.
+Nine axe scans of the inputs and empty state passed. An overlapping
+selection of equal length killed the surviving every-to-some mutant.
+Stryker killed all 79 mutants.
+All 74 Chromium tests passed. The full check passed 2,198 tests at 96.85%
+coverage. Regenerating the UI assets produced no differences.
+
+## Comparison inventory pagination
+
+- [x] Reproduce a missing model on page two and a failed continuation in Chromium.
+- [x] Collect pages before selection. Reject blank or repeated tokens and allow retry.
+- [x] Test normal and invalid input in Node, large inventories and injected
+  failure in Chromium, accessibility, mutation and full checks. No new service
+  or capacity limit. Verify linear request counts for sustained pagination.
+
+At f31541e9 Chromium showed only the first model and no retry control.
+The new cases verify 101 choices, exact URL encoding, and recovery after
+an injected second-page 503 with no partial selection. All 77 Chromium
+tests passed. Four focused axe 4.14.1 scans passed after fixing the retry
+message contrast. Regenerating assets produced no changes.
+
+Ten Node cases passed, including malformed continuations and 50 synthetic
+100-page reads within one second each, with exactly 5,000 requests.
+This measures client processing only. Stryker reported 101 kills, one
+timeout and zero survivors. The full check passed 2,198 tests at 96.73%.
+
+## Shared model inventory
+
+- [x] Reproduce missing second-page active models in prediction, model management and dashboard.
+- [x] Share comparison pagination, preserving the first active model and atomic
+  failure behavior. Keep the active-name-only header on a single request.
+- [x] Run Node cursor, negative, load and mutation tests and the full browser
+  suite including injected continuation outage and the 101-model boundary.
+
+At 858da844 the dashboard and management cards omitted the active model
+and the prediction selector was blank. All three page-two cases passed
+after sharing the loader. All 80 Chromium cases and three focused axe scans
+passed after fixing contrast on the active model card. The 11 Node tests
+include a 5,000-page synthetic load and malformed cursors. Stryker detected
+103 mutants (102 kills and one timeout). All 1,012 API unit tests passed
+with the repository pytest configuration.
+
+- [x] Finish make check locally after Docker recovered. Earlier socket timeouts
+  and a Ryuk conflict stopped the run at 51 passes, 3 failures and 6 errors.
+
+## Dataset inventory
+
+- [x] Reproduce missing rows and incorrect totals with multiple dataset pages.
+- [x] Use the shared inventory loader and keep failures atomic on refresh.
+- [x] Test valid and malformed continuations, an interrupted refresh with
+  recovery, large inventories, sustained client paging, mutation and axe.
+
+At 20024cc3 Chromium showed 1 of 2 and 100 of 101 datasets. The shared
+loader now preserves the previous inventory and item total through a
+second-page 503. A successful refresh replaces both and clears the alert.
+All 82 browser tests and four focused axe scans passed. Twelve Node tests
+covered cursor handling and sustained client paging. Stryker killed 109
+mutants with one timeout and no survivors. Rebuilding UI assets produced
+no differences. Local make check passed 2,200 tests at 96.85% coverage,
+including the container cases that previously timed out.
+
+### Offline inventory and prediction integration
+
+- [x] Combine fa776691 with 263a0176 and preserve both sets of prediction tests.
+- [x] Verify the npm lock, rebuild assets in a fresh directory and compare bytes.
+- [x] Verify both dashboard mutation tasks and the isolated Chromium suite.
+- [ ] Complete make check after the Pillow audit clears.
+
+Both lockfiles agreed on all shared packages. npm ci succeeded and the
+npm audit reported zero vulnerabilities. All 12 Node tests, 625 Python
+checks and 85 offline browser cases passed, including failed requests,
+stale previews, pagination, bursts and sustained reads. The integrity tool
+killed all 30 mutants. Stryker killed 109 and detected one timeout. The JSON
+report identified the timeout as removal of the whole inventory loop body,
+which leaves a nonempty cursor unchanged. No survivors or exclusions.
+Formatting, lint and types passed. The full check stopped at CVE-2026-137940.
+Download and training stream work remains on the separate ui-audit branch.

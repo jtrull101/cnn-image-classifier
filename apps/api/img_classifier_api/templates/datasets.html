@@ -106,6 +106,9 @@
                 </div>
                 <div class="card-body">
 
+                    <p x-show="inventoryFailed" x-cloak role="alert" class="mb-4 text-base-content">
+                        Failed to load datasets: use Refresh to try again.
+                    </p>
                     <!-- Storage path hint -->
                     <p class="text-xs text-base-content/40 mb-4 font-mono break-all" x-text="datasetsDir || ''"></p>
 
@@ -122,7 +125,7 @@
                     </template>
 
                     <!-- Empty state -->
-                    <template x-if="!loading && datasets.length === 0">
+                    <template x-if="!loading && !inventoryFailed && datasets.length === 0">
                         <div class="flex flex-col items-center justify-center py-16 px-4 text-center">
                             <div class="bg-base-200 rounded-full p-6 mb-6">
                                 <svg class="w-12 h-12 text-base-content/40" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -377,6 +380,7 @@
 function datasetManagerPage() {
     return {
         datasets: [],
+        inventoryFailed: false,
         datasetsDir: "",
         loading: true,
         deleting: null,
@@ -400,14 +404,16 @@ function datasetManagerPage() {
             await this.refreshDatasets();
         },
 
+        /** Replace the last successful inventory only after all pages arrive. */
         async refreshDatasets() {
             this.loading = true;
             try {
-                const data = await window.utils.api.get("/api/v1/datasets");
-                this.datasets = data.datasets || [];
+                const data = await window.utils.api.datasetInventory();
+                this.datasets = data.datasets;
                 this.datasetsDir = data.datasets_dir || "";
-            } catch (e) {
-                this.showAlert("Failed to load datasets: " + (e.message || "Unknown error"), "error");
+                this.inventoryFailed = false;
+            } catch {
+                this.inventoryFailed = true;
             } finally {
                 this.loading = false;
             }
