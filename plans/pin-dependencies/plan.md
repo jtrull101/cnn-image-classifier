@@ -11,8 +11,21 @@ scanner tools in `scripts/security.sh`.
 - [x] `make ui-assets` builds local CSS and copies the Latin Inter variable font and licences.
   Tailwind reads templates, JavaScript and the HTML fragments in Python routers. Regenerate when classes change.
   Autoprefixer supplies current browser data. The app CSP permits local styles and fonts.
-- [ ] Debian packages in the API image are not pinned, and the build runs `apt-get upgrade`. Pinning
-  `apt` versions breaks when Debian removes a version; a snapshot mirror would allow it.
+- [x] Resolve the OpenCV dependencies and base updates using signed Debian snapshot metadata.
+- [x] Lock every archive and its SHA-256 and install without network access.
+- [x] Verify regeneration, malformed pins and integrity rejection.
+- [x] Confirm runtime imports on a read-only root with networking disabled.
+- [ ] Complete make check when the Pillow dependency audit passes.
+
+Refresh with `make debian-lock DEBIAN_SNAPSHOT=YYYYMMDDThhmmssZ` using a recent
+UTC snapshot with valid signed metadata. The 20261219T000000Z snapshot produced
+53 archives twice with identical hashes. APT rejected a corrupted digest.
+On 6128425b, two resolutions of 20261227T000000Z produced byte-identical
+locks with the same 53 versions and digests as December 19. All 570 root
+unit tests passed. The image installed the archives with networking disabled.
+Image 826fbf87f19a imported OpenCV 5.1.0, TensorFlow 2.22.0, gRPC 1.76.0
+and the API on a read-only root with tmpfs at /tmp and no network.
+The audit stopped make check at Pillow 13.0.0 (CVE-2026-137940).
 - [ ] Renovate does not update the Python patch versions or CDN versions and hashes.
 
 ## Browser assets
