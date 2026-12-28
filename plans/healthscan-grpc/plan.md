@@ -798,3 +798,17 @@ tmpfs loaded distinct private indexes and removed them on exit. A third
 worker kept its custom directory and marker. HealthScanAI recorded five
 parity, 16 chaos and six load passes against this revision. The full
 classifier check stopped at the same Pillow advisory before the suite ran.
+
+### Dependency compilation during startup
+
+- [x] Measure read-only imports. A Python audit hook counted 4,524 compile
+  events under site-packages in the pinned image.
+- [x] Verify TensorFlow and Keras use prebuilt bytecode as the runtime UID.
+- [ ] Compare import times and concurrent transport readiness.
+
+On both writable and read-only roots the API compiled 2,087 distinct
+TensorFlow and Keras paths before the build change and zero afterwards.
+The compile step took 5.7 seconds. A cold dependency install exhausted the
+fixture timeout. With make test-image first, both image cases and three font
+cache cases passed under the root pytest configuration. The dependency
+audit still stopped make check at Pillow 13.0.0 (CVE-2026-137940).

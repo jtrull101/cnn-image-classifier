@@ -129,6 +129,9 @@ RUN ["python", "-B", "-c", "import matplotlib.font_manager"]
 # Keep the runtime cache writable for plots even with a read-only root.
 ENV MPLCONFIGDIR=/tmp/matplotlib
 
+# The runtime UID cannot cache imported modules on a read-only filesystem.
+RUN ["python", "-m", "compileall", "-q", "/app/site-packages/tensorflow", "/app/site-packages/keras"]
+
 USER 10001
 EXPOSE 8000
 WORKDIR /app/apps/api

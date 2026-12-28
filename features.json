@@ -278,6 +278,7 @@
     "status": "blocked",
     "plan": "plans/healthscan-grpc/plan.md",
     "tests": [
+      "apps/api/tests/integration/test_bytecode_image.py",
       "apps/api/tests/integration/test_font_cache_image.py",
       "apps/api/tests/unit/test_font_cache.py",
       "tests/unit/test_grpc_clients_do_not_poll.py",
@@ -306,7 +307,7 @@
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "At 9d79bd11 ten eight-worker pytest runs passed 2,571 cases each. Browser instability tracked separately. At c598e1a7 all 27 live cases and seven cache tests passed, including concurrent startup. Request-scoped comparison decoding passed 111 focused tests and 39 targeted mutations. All 27 live tests passed at 84d46fe9. Health missed timing in all four pairs. Pillow 13.0.0 audit blocks make check (CVE-2026-137940). Single-image batch inference passed live parity, chaos and load at ec19ba0a. Three pairs missed relative timing. Single-scan discovery passed focused tests and awaits paired verification. Java mutation gaps resolved. HTTP remains default."
+    "notes": "Bytecode and font image tests passed 5/5. Cold readiness remains unverified. At 9d79bd11 ten eight-worker pytest runs passed 2,571 cases each. Browser instability tracked separately. At c598e1a7 all 27 live cases and seven cache tests passed, including concurrent startup. Request-scoped comparison decoding passed 111 focused tests and 39 targeted mutations. All 27 live tests passed at 84d46fe9. Health missed timing in all four pairs. Pillow 13.0.0 audit blocks make check (CVE-2026-137940). Single-image batch inference passed live parity, chaos and load at ec19ba0a. Three pairs missed relative timing. Single-scan discovery passed focused tests and awaits paired verification. Java mutation gaps resolved. HTTP remains default."
   },
   {
     "id": "hide-internal-errors",
