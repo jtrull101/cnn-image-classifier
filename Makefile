@@ -144,6 +144,10 @@ openapi: ## Regenerate the committed OpenAPI spec (apps/api/openapi.json) from t
 
 UI_ASSETS := apps/api/img_classifier_api/static/ui
 
+.PHONY: ui-refresh
+ui-refresh: ui-assets ## Rebuild locked dashboard assets and refresh their SHA-384 integrity hashes
+	python3 scripts/ui/integrity.py "$(UI_ASSETS)" apps/api/img_classifier_api/templates/base.html
+
 .PHONY: ui-assets
 ui-assets: ## Rebuild the committed UI scripts, stylesheet, font and licences with locked npm packages
 	cd scripts/ui && npm ci --ignore-scripts
@@ -212,7 +216,14 @@ install-hooks: ## Point Git at .githooks (format check, lint, staged secret scan
 	@$(INSTALL_HOOKS_CMD)
 
 # Run all pre-commit checks (format check, lint, typecheck, tests)
-mutation: ## Mutation-test the guarded API and models modules; fails if any mutant goes undetected
+.PHONY: mutation-ui
+mutation-ui: ## Verify integrity refresh against every generated fault
+	cd scripts/ui && uv run mutmut run
+	cd scripts/ui && uv run mutmut export-cicd-stats
+	uv run python scripts/check_mutation.py scripts/ui/mutants/mutmut-cicd-stats.json
+
+mutation: ## Mutation-test dashboard tooling, API and models and reject any survivor
+	$(MAKE) mutation-ui
 	cd apps/api && uv run mutmut run
 	cd apps/api && uv run mutmut export-cicd-stats
 	uv run python scripts/check_mutation.py || { cd apps/api && uv run mutmut results; exit 1; }  # list the survivors, still failing

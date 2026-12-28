@@ -28,7 +28,7 @@ and the API on a read-only root with tmpfs at /tmp and no network.
 The audit stopped make check at Pillow 13.0.0 (CVE-2026-137940).
 - [x] Configure Renovate for both Python patch lines in the CI matrix and direct uv installs.
 - [ ] Verify the next hosted Renovate patch proposal.
-- [ ] Refresh script integrity hashes when the locked npm assets change.
+- [x] Refresh script integrity hashes when the locked npm assets change.
 
 Renovate 44.239.1 validated the configuration and extracted nine pins in
 ci-pipeline.yml and one in pr-checks.yml. Its version matcher accepted a
@@ -146,3 +146,20 @@ Renovate rules at 0d73afd5. A fresh make ui-assets build matched all files.
 All 599 root and listener tests passed. The initial isolated browser run
 lacked Chromium. After make install-playwright supplied the pinned browser,
 all 61 cases passed over isolated loopback. The Pillow audit blocked make check.
+
+### Refresh the dashboard after an npm update
+
+Run `make ui-refresh` after reviewing a UI lockfile change. Review the
+generated assets, licences and base.html together. CI still builds into
+a fresh directory with `make ui-assets` and compares the committed files.
+Renovate proposes npm updates. It does not commit the rebuilt files.
+
+- [x] Reproduce the missing refresh command and verify all three script changes.
+- [x] Reject missing and duplicate references and missing assets before writing.
+- [x] Verify idempotence, read failures and all 30 generated mutations.
+- [x] Check the regenerated dashboard over isolated loopback with four workers.
+
+All 612 focused cases and 61 browser cases passed, including concurrent
+script bursts and sustained reads. The refresh command is a local build
+step with no service capacity target. Formatting, lint and types passed.
+The full check stopped at the Pillow audit.
