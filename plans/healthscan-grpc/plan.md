@@ -804,7 +804,7 @@ classifier check stopped at the same Pillow advisory before the suite ran.
 - [x] Measure read-only imports. A Python audit hook counted 4,524 compile
   events under site-packages in the pinned image.
 - [x] Verify TensorFlow and Keras use prebuilt bytecode as the runtime UID.
-- [ ] Compare import times and concurrent transport readiness.
+- [x] Compare import times and concurrent transport readiness.
 
 On both writable and read-only roots the API compiled 2,087 distinct
 TensorFlow and Keras paths before the build change and zero afterwards.
@@ -812,3 +812,34 @@ The compile step took 5.7 seconds. A cold dependency install exhausted the
 fixture timeout. With make test-image first, both image cases and three font
 cache cases passed under the root pytest configuration. The dependency
 audit still stopped make check at Pillow 13.0.0 (CVE-2026-137940).
+
+#### Matched startup comparison at fa014a82
+
+Six pairs ran concurrently within each pair, alternating launch order.
+The control image `c987b5a54d8e` omitted the compileall step. The comparison
+image `4b1e4835f101` inherited all 16 control layers and added just the
+Dockerfile's TensorFlow and Keras compilation layer. The separately built
+historical images differed in other layers and were excluded from this table.
+
+Each fresh container ran as UID 10001 with a read-only root, temporary
+storage in memory and only loopback networking. A temporary Python probe
+started its monotonic clock immediately before importing img_classifier_api.app.
+After Uvicorn startup it concurrently checked HTTP health for a healthy 200
+and a mutually authenticated GetHealth call without a bearer token for
+UNAUTHENTICATED. Both checks and graceful shutdown passed in all 12 launches.
+
+| Pair | Control import (s) | Compiled import (s) | Control both probes (s) | Compiled both probes (s) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 15.01 | 11.24 | 15.47 | 11.70 |
+| 2 | 11.93 | 8.94 | 12.33 | 9.35 |
+| 3 | 11.51 | 8.56 | 11.92 | 8.99 |
+| 4 | 11.79 | 8.78 | 12.21 | 9.17 |
+| 5 | 10.89 | 8.26 | 11.26 | 8.65 |
+| 6 | 11.19 | 8.18 | 11.58 | 8.56 |
+| Median | 11.65 | 8.67 | 12.07 | 9.08 |
+
+The median time to both responses fell by 2.98 seconds. This measures
+process startup with shared host caches. It excludes container creation,
+certificate generation, token acquisition and authenticated inference.
+The separate HealthScanAI trial on 369ae30 missed health p95 and throughput
+in four pairs against fa014a82. Keep HTTP as default.
