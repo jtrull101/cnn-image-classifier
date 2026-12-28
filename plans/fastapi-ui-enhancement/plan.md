@@ -352,3 +352,25 @@ Saved history remains shared. Use save_to_history=false to avoid persistence.
 
 Ruff, Pyright and strict docs passed. The full check stopped at the
 Pillow 13.0.0 audit for CVE-2026-137940.
+
+### Accessible current page
+
+- [x] Reproduce the missing current-page announcement on desktop and mobile.
+- [x] Expose one visible current link on every route and verify contrasts.
+- [x] Run browser tests and challenge the active and inactive link conditions.
+
+All six Chromium cases reproduced missing aria-current. Axe also found
+insufficient contrast in the mobile Active Model label. Use full text
+color and underline the active link. A shared template macro renders both
+menus. The link inventory includes its rendered destinations.
+
+| Coverage | Result |
+| --- | --- |
+| Unit and negative | 16 template cases passed, including an unknown path. |
+| Integration and positive | 95 Chromium cases passed. Keyboard navigation and axe-core 4.10.3 passed across six routes at 375 and 1280 pixels. The temporary axe probe awaits only the menu transition because the status indicator animates continuously. |
+| Mutation | Detected five in-memory template faults covering missing, inverted, partial and single-layout current links. |
+| Stress, chaos and load | Inapplicable to static navigation markup with unchanged requests and no new services. |
+
+Rebuilding CSS picked up a Python comment as a DaisyUI utility. Rewording
+it kept the bundle change to underline spacing. Ruff and Pyright passed.
+The full check still stops at the Pillow 13.0.0 audit.

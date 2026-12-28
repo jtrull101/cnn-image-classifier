@@ -142,3 +142,25 @@ def test_mobile_hamburger_toggles_menu(page: Page, live_server_url: str) -> None
     # Close menu
     hamburger.click()
     expect(mobile_menu).to_be_hidden()
+
+
+@pytest.mark.parametrize(
+    "path", ["/", "/predict", "/models-ui", "/train", "/datasets-ui", "/compare"]
+)
+def test_current_page_in_each_menu(page: Page, live_server_url: str, path: str) -> None:
+    """Only the destination matching the current page is announced in either layout."""
+    _stub_models_empty(page)
+    page.goto(f"{live_server_url}{path}?view=nav")
+    current = page.locator('nav a[aria-current="page"]:visible')
+    expect(current).to_have_attribute("href", path)
+    expect(current).to_have_css("text-decoration-line", "underline")
+    page.set_viewport_size({"width": 375, "height": 812})
+    toggle = page.get_by_role("button", name="Toggle navigation menu")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    toggle.press("Enter")
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(current).to_have_attribute("href", path)
+    expect(current).to_have_css("text-decoration-line", "underline")
+    expect(page.locator("#mobile-menu").get_by_text("Active Model", exact=True)).to_have_class(
+        re.compile(r"\btext-base-content(?!/)\b")
+    )

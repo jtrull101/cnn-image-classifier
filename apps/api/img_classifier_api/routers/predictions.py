@@ -269,7 +269,7 @@ async def batch_predict(
             logger.warning(failure_message(idx, refusal))
             errors.append(BatchPredictionError(filename=file.filename, error=refusal.detail))
         except Exception as e:
-            # Preserve stack locations without exposing upload names in exception text.
+            # Preserve traceback locations without exposing upload names in exception text.
             logger.warning(
                 failure_message(idx, e),
                 exc_info=RuntimeError(_PREDICTION_FAILED).with_traceback(e.__traceback__),
