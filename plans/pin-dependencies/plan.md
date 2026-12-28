@@ -64,3 +64,21 @@ with the assets when updating dependencies.
 The ordinary host-network run failed on pass five. The ten successful
 runs used isolated loopback. CI namespace availability is unverified.
 The full check stopped at the Pillow 13.0.0 advisory before the test stage.
+
+### Parallel browser startup
+
+- [x] Restore the shared pytest worker settings without changing the 120 s deadline.
+- [x] Bind one loopback listener per worker and hand it directly to Uvicorn.
+  A single health request waits for startup on that same listener.
+- [x] Verify the reserved port at startup and closure at teardown.
+- [ ] Verify sustained throughput and the full stability sequence.
+
+The Makefile regression failed on the xdist override. The integration
+regression failed because Uvicorn received no reserved listener. With
+the fix a competing bind failed with EADDRINUSE and shutdown closed the
+socket. All 194 Makefile cases and the real listener test passed. The
+shared browser cache lacked revision 1255. A private installation of the
+pinned Chromium shell passed 60 cases on isolated loopback with four
+workers, including 100 cold navigations and the offline script check.
+Ruff, Pyright and gitleaks passed. The full check stopped at the Pillow
+advisory. No production code changed. Fixture mutation remains unverified.

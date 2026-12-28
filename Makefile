@@ -267,8 +267,6 @@ test-e2e: ## Run Playwright browser tests
 	@echo "Running browser E2E tests (Playwright)..."
 	@LD_LIBRARY_PATH=$(PLAYWRIGHT_LIBS):$$LD_LIBRARY_PATH \
 		uv run pytest -c pyproject.toml --rootdir . apps/api/tests/e2e -v \
-		--override-ini="addopts=" \
-		-p no:xdist \
 		-m "e2e" \
 		--timeout=120 \
 		--tb=short \
