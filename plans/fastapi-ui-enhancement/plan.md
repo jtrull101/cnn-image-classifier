@@ -313,3 +313,13 @@ including fragments. Fish parsed the example and delivered the synthetic
 bearer header to a local stand-in for curl. No live credentials were used.
 Stress, chaos, load and mutation do not apply to prose changes. The full
 check stopped at the Pillow audit.
+
+### Isolate analytics startup
+
+- [x] Reproduce three analytics setup failures in the parallel dashboard tests.
+- [x] Use the fixture's private SQLite engine for startup and requests.
+
+The request dependency override alone left Alembic opening a shared file.
+Workers reported a locked or inaccessible database. Both parallel reruns
+passed the analytics cases. The final selection passed 183 tests. This
+changes only the unit fixture. No production database or migration changed.
