@@ -280,4 +280,23 @@ killed all 30 mutants. Stryker killed 109 and detected one timeout. The JSON
 report identified the timeout as removal of the whole inventory loop body,
 which leaves a nonempty cursor unchanged. No survivors or exclusions.
 Formatting, lint and types passed. The full check stopped at CVE-2026-137940.
-Download and training stream work remains on the separate ui-audit branch.
+Download stream work remains on the separate ui-audit branch.
+
+### Training stream integration
+
+- [x] Reproduce missing recovery with the offline dashboard.
+- [x] Subscribe to queued and running jobs, preserve terminal updates and close stale streams.
+- [x] Verify disconnects, malformed frames, rapid changes, live cancellation and mutation.
+
+Adapted ce92e951 and 2a5432f7 to the offline dashboard at 711600e1.
+The three disconnect tests initially failed because the resume button was
+missing. After integration, all 89 isolated Chromium cases passed, including
+an actual queued job cancelled over the API. The three intercepted streams
+resumed without a second submission or a status read. All 23 Node tests
+passed, including invalid frames, stale list responses and 5,000 subscription
+switches under one second. All 68 training mutants were killed. Across the
+dashboard Stryker killed 177 and detected one inventory timeout.
+
+All 650 focused Python checks, formatting, lint and types passed. A fresh
+asset build matched the tracked output and npm audit was clean. The full
+check stopped at Pillow CVE-2026-137940 before the wider Python suite.

@@ -105,13 +105,14 @@
       "apps/api/tests/e2e/test_compare_page.py::test_comparison_inventory",
       "apps/api/tests/e2e/test_model_inventory.py",
       "apps/api/tests/e2e/test_dataset_inventory.py",
+      "apps/api/tests/e2e/test_training_events.py",
       "apps/api/tests/e2e/test_predict_page.py::test_pending_prediction_inputs",
       "apps/api/tests/e2e/test_predict_page.py::test_preview_order",
       "apps/api/tests/e2e/test_predict_page.py::test_failed_preview",
       "make chart-test",
       "make chart-mutation"
     ],
-    "notes": "Offline dashboard verified with complete inventories. Changing comparison models clears stale scores and errors. Replacing an upload discards stale previews and releases comparison blob URLs. Failed image reads allow reselection. Retries hide stale scores and replace charts. Batch, history and analytics pages remain pending."
+    "notes": "Offline dashboard verified with complete inventories and resumable training events. Changing comparison models clears stale scores and errors. Replacing an upload discards stale previews and releases comparison blob URLs. Failed image reads allow reselection. Retries hide stale scores and replace charts. Batch, history and analytics pages remain pending."
   },
   {
     "id": "fix-api-training-model-path",
