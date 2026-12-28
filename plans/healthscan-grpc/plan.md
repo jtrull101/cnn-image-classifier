@@ -885,3 +885,16 @@ Keep the default executor. One worker improved synthetic client throughput
 but raised authentication p95 at 16 and 64 callers. These measurements do
 not establish Java client performance or justify relaxing key rotation,
 per-call verification or any adoption gate.
+
+### Hosted transport verification
+
+- [x] Verify all 19 operations against classifier fa014a82 in the
+  [HealthScanAI c0d164b transport job](https://github.com/jtrull101/health-scan-ai/actions/runs/52393594648/job/162064055403).
+  ClassifierRpcCoverage compares inbound messages with the full service
+  descriptor, including both streams. HTTP rollback expects an empty set.
+  The proto files at classifier ad039b5f and HealthScanAI c4e93fb match byte for byte.
+- [ ] Verify hosted mutation and account latency gates after the account repair.
+  The hosted credentials constructor mutation timed out. Local c4e93fb
+  killed 956/956 classifier mutations and passed all 34 load cases.
+- [ ] Repeat the paired performance trial on a quiet host. Keep HTTP as default.
+  The seven timed operations do not measure latency for all 19 RPCs.

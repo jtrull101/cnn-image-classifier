@@ -28,7 +28,7 @@
     "status": "in_progress",
     "plan": "plans/ci-branch-pushes/plan.md",
     "tests": ["tests/unit/test_workflows.py::test_pipeline_triggers"],
-    "notes": "Verify automatic runs on nested feature branches."
+    "notes": "Dashboard push 04c09186 triggered CI. Verify the gRPC branch after publication."
   },
   {
     "id": "ci-log-trace",
@@ -315,7 +315,7 @@
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Bytecode and font image tests passed 5/5. Six matched startup pairs cut median time to both probes from 12.07 to 9.08 seconds. Authenticated health timing still misses adoption gates. A stalled signing-key refresh delayed cached-key calls in four probes. All recovered. At 9d79bd11 ten eight-worker pytest runs passed 2,571 cases each. Browser instability tracked separately. At c598e1a7 all 27 live cases and seven cache tests passed, including concurrent startup. Request-scoped comparison decoding passed 111 focused tests and 39 targeted mutations. All 27 live tests passed at 84d46fe9. Health missed timing in all four pairs. Pillow 13.0.0 audit blocks make check (CVE-2026-137940). Single-image batch inference passed live parity, chaos and load at ec19ba0a. Three pairs missed relative timing. Single-scan discovery passed focused tests and awaits paired verification. Java mutation gaps resolved. HTTP remains default."
+    "notes": "HealthScanAI c0d164b passed all 19 RPCs against fa014a82. Bytecode and font image tests passed 5/5. Six matched startup pairs cut median time to both probes from 12.07 to 9.08 seconds. Authenticated health timing still misses adoption gates. A stalled signing-key refresh delayed cached-key calls in four probes. All recovered. At 9d79bd11 ten eight-worker pytest runs passed 2,571 cases each. Browser instability tracked separately. At c598e1a7 all 27 live cases and seven cache tests passed, including concurrent startup. Request-scoped comparison decoding passed 111 focused tests and 39 targeted mutations. All 27 live tests passed at 84d46fe9. Health missed timing in all four pairs. Pillow 13.0.0 audit blocks make check (CVE-2026-137940). Single-image batch inference passed live parity, chaos and load at ec19ba0a. Three pairs missed relative timing. Single-scan discovery passed focused tests and awaits paired verification. Java mutation gaps resolved. HTTP remains default."
   },
   {
     "id": "hide-internal-errors",
