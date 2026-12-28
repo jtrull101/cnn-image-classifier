@@ -99,6 +99,8 @@
     "status": "in_progress",
     "plan": "plans/fastapi-ui-enhancement/plan.md",
     "tests": [
+      "tests/unit/test_docs_nav.py",
+      "make docs",
       "apps/api/tests/e2e/test_compare_page.py",
       "apps/api/tests/e2e/test_compare_page.py::test_comparison_preview_lifetime",
       "apps/api/tests/e2e/test_compare_page.py::test_comparison_selection",
@@ -112,7 +114,7 @@
       "make chart-test",
       "make chart-mutation"
     ],
-    "notes": "Offline dashboard verified with complete inventories and resumable training events. Changing comparison models clears stale scores and errors. Replacing an upload discards stale previews and releases comparison blob URLs. Failed image reads allow reselection. Retries hide stale scores and replace charts. Batch, history and analytics pages remain pending."
+    "notes": "Guide covers all 35 OpenAPI operations. Offline dashboard verified with complete inventories and resumable training events. Changing comparison models clears stale scores and errors. Replacing an upload discards stale previews and releases comparison blob URLs. Failed image reads allow reselection. Retries hide stale scores and replace charts. Batch, history and analytics pages remain pending."
   },
   {
     "id": "fix-api-training-model-path",

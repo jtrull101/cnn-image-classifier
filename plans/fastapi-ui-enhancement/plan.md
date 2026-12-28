@@ -300,3 +300,16 @@ dashboard Stryker killed 177 and detected one inventory timeout.
 All 650 focused Python checks, formatting, lint and types passed. A fresh
 asset build matched the tracked output and npm audit was clean. The full
 check stopped at Pillow CVE-2026-137940 before the wider Python suite.
+
+### Feature 6.4 on the integrated dashboard
+
+- [x] Replace the duplicate README usage heading and broken code block.
+- [x] Adapt the browser and API guide from 085ed4e3 to include live training recovery.
+- [x] Verify all 35 documented HTTP operations against OpenAPI, including six browser routes.
+
+Two regression cases failed before integration. All three navigation tests passed
+afterwards. The strict build passed and 56 rendered local links resolved,
+including fragments. Fish parsed the example and delivered the synthetic
+bearer header to a local stand-in for curl. No live credentials were used.
+Stress, chaos, load and mutation do not apply to prose changes. The full
+check stopped at the Pillow audit.

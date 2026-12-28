@@ -1,5 +1,7 @@
 """Every page under docs/ is reachable from the documentation site's navigation."""
 
+import json
+import re
 from pathlib import Path
 
 import pytest
@@ -41,3 +43,26 @@ def test_every_page_is_in_the_navigation() -> None:
     existing = {path.relative_to(_DOCS).as_posix() for path in _DOCS.rglob("*.md")}
 
     assert existing - listed == set()
+
+
+def test_ui_guide_covers_the_published_http_operations() -> None:
+    """Catch missing, renamed and stale method/path pairs in the browser guide."""
+    spec = json.loads((_ROOT / "apps/api/openapi.json").read_text("utf-8"))
+    expected = {
+        f"{method.upper()} {path}"
+        for path, operations in spec["paths"].items()
+        for method, operation in operations.items()
+        if isinstance(operation, dict) and "responses" in operation
+    }
+    guide = (_DOCS / "UI.md").read_text("utf-8")
+    documented = set(re.findall(r"`([A-Z]+ /[^`\s]*)`", guide))
+    assert documented == expected
+
+
+def test_readme_usage_links_to_the_dashboard_guide() -> None:
+    """The web app instructions must render as prose outside the code blocks."""
+    readme = (_ROOT / "README.md").read_text(encoding="utf-8")
+    assert readme.count("\n## Usage\n") == 1
+    usage = readme.split("\n## Usage\n")[1].split("### Training")[0]
+    assert "(docs/UI.md)" in usage
+    assert "```" not in usage
