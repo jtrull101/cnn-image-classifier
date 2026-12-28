@@ -29,6 +29,20 @@ def test_coverage_comment_can_write_to_the_pull_request() -> None:
     assert permissions == {"contents": "read", "pull-requests": "write"}
 
 
+@pytest.mark.parametrize(
+    ("event", "filters"),
+    [
+        pytest.param("push", {"branches": ["**"]}, id="all-branches-without-tags"),
+        pytest.param("pull_request", {"branches": ["main", "develop"]}, id="pr-targets"),
+        pytest.param("workflow_dispatch", None, id="manual-full-suite"),
+    ],
+)
+def test_pipeline_triggers(event: str, filters: dict[str, list[str]] | None) -> None:
+    """Cover nested branches while keeping release tags out of branch CI."""
+    workflow = yaml.safe_load((_WORKFLOWS[0].parent / "ci-pipeline.yml").read_text("utf-8"))
+    assert workflow[True][event] == filters
+
+
 def test_pipeline_runs_the_security_scan() -> None:
     """Secrets, vulnerable dependencies and insecure code fail the build, not just local checks."""
     pipeline = yaml.safe_load((_WORKFLOWS[0].parent / "ci-pipeline.yml").read_text("utf-8"))
