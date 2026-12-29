@@ -30,6 +30,9 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         """Answer one request."""
+        if self.path.startswith("/signed") and self.path != "/signed?signature=test-value":
+            self.send_error(403)
+            return
         if self.path == "/moved":
             self.send_response(302)
             self.send_header("Location", "/data")
@@ -89,7 +92,7 @@ def _network(server: _Server) -> Network:
     )
 
 
-@pytest.mark.parametrize("path", ["/data", "/moved"])
+@pytest.mark.parametrize("path", ["/data", "/moved", "/signed?signature=test-value#local"])
 def test_downloads_through_the_pinned_address(server: _Server, tmp_path: Path, path: str) -> None:
     """Connecting by IP still verifies the host name, directly and after a redirect."""
     url = f"https://{_HOST}:{server.port}{path}"

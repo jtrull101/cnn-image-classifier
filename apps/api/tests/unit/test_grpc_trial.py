@@ -1373,3 +1373,41 @@ def test_comparison_reuses_decoded_pixels(monkeypatch: pytest.MonkeyPatch, valid
         encoded, mode = decode.call_args.args
         np.testing.assert_array_equal(encoded, np.arange(16, dtype=np.uint8), strict=True)
         assert mode == cv2.IMREAD_COLOR
+
+
+@pytest.mark.parametrize("failure", [False, True], ids=["success", "origin-error"])
+async def test_signed_download_privacy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, failure: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A signed fetch must expose no credentials in HTTP, gRPC or streamed status."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    app = FastAPI()
+    app.state.idempotency = IdempotencyStore()
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    url = "https://example.com/sample.zip?signature=private-value#secret-fragment"
+    origin = Mock(side_effect=RuntimeError(url) if failure else None)
+    monkeypatch.setattr(datasets, "_download_file", origin)
+    monkeypatch.setattr(datasets, "_datasets_dir", lambda: tmp_path)
+    monkeypatch.setattr(datasets, "download_jobs", JobStore())
+    token = signer.token(CREATOR_ROLE)
+    async with service.workers:
+        job = await service.StartDownload(
+            rpc.StartDownloadRequest(url=url, extract=False), _context(token)
+        )
+    origin.assert_called_once_with(url, tmp_path / "sample.zip", {})
+    http = await datasets.get_download_status(job.job_id)
+    response = await service.GetDownloadStatus(
+        rpc.GetDownloadStatusRequest(job_id=job.job_id), _context(token)
+    )
+    read = response.snapshot
+    events = service.WatchDownload(WatchDownloadRequest(job_id=job.job_id), _context(token))
+    assert [event async for event in events] == [read]
+    assert read.status == http.status == ("failed" if failure else "completed")
+    if not failure:
+        assert read.dataset_name == http.dataset_name == "sample"
+        assert read.dataset_path == http.dataset_path == str(tmp_path / "sample.zip")
+    for secret in ("private-value", "secret-fragment"):
+        assert secret not in http.model_dump_json()
+        assert secret not in str(read)
+        assert secret not in caplog.text

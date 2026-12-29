@@ -143,6 +143,13 @@ class TestListDatasets:
 
 
 class TestDownloadDatasetFromUrl:
+    @pytest.mark.parametrize("suffix", ["", "/", "/?signature=private-value#section"])
+    def test_host_only_download(self, suffix: str) -> None:
+        """A URL without a filename retains the host as its safe local default."""
+        url = f"https://example.com{suffix}"
+        assert datasets_module._url_filename(url) == "example.com"
+        assert _dataset_name_from_url(url, None) == "example.com"
+
     def test_queues_job(self, client):
         with patch("img_classifier_api.routers.datasets._run_url_download"):
             response = client.post(
@@ -342,7 +349,16 @@ class TestDeleteDataset:
 
 
 class TestRunUrlDownload:
-    async def test_marks_completed_on_success(self, tmp_path):
+    @pytest.mark.parametrize(
+        "suffix",
+        [
+            pytest.param("", id="plain"),
+            pytest.param("?signature=private-value", id="signed"),
+            pytest.param("?key=private/path#section", id="query-with-slash"),
+        ],
+    )
+    async def test_marks_completed_on_success(self, tmp_path, suffix):
+        """Fetch the signed URL intact without persisting its query or fragment."""
         job_id = "url-ok"
         datasets_module.download_jobs.add(
             job_id,
@@ -369,11 +385,13 @@ class TestRunUrlDownload:
 
         datasets_dir = tmp_path / "datasets"
         datasets_dir.mkdir()
-        request = DownloadUrlRequest(url="https://example.com/data.zip")
+        request = DownloadUrlRequest(url=f"https://example.com/data.zip{suffix}")
 
         def fake_download(url: str, dest: Path, headers: dict) -> None:
             import shutil
 
+            assert url == request.url
+            assert dest == datasets_dir / "data.zip"
             shutil.copy(zip_src, dest)
 
         with (
@@ -385,9 +403,11 @@ class TestRunUrlDownload:
         job = datasets_module.download_jobs.get(job_id)
         assert job.status == "completed"
         assert job.dataset_name == "data"
+        assert job.dataset_path == str(datasets_dir / "data")
         assert job.completed_at is not None
 
-    async def test_marks_failed_on_exception(self, tmp_path):
+    async def test_marks_failed_on_exception(self, tmp_path, caplog):
+        """Origin exceptions can contain signed URLs and must stay out of logs."""
         job_id = "url-fail"
         datasets_module.download_jobs.add(
             job_id,
@@ -411,7 +431,7 @@ class TestRunUrlDownload:
             patch("img_classifier_api.routers.datasets._datasets_dir", return_value=tmp_path),
             patch(
                 "img_classifier_api.routers.datasets._download_file",
-                side_effect=RuntimeError("network error"),
+                side_effect=RuntimeError("https://example.com/data.zip?signature=private-value"),
             ),
         ):
             await datasets_module._run_url_download(job_id, request)
@@ -419,6 +439,8 @@ class TestRunUrlDownload:
         job = datasets_module.download_jobs.get(job_id)
         assert job.status == "failed"
         assert job.error == "Download failed"
+        assert "private-value" not in caplog.text
+        assert "RuntimeError" in caplog.text
         assert job.completed_at is not None
 
     async def test_skips_extraction_when_extract_false(self, tmp_path):

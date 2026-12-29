@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi import BackgroundTasks, FastAPI
 from fastapi.testclient import TestClient
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, MockTransport, Response
 from starlette.types import Receive, Scope, Send
 
 from img_classifier_api.logging_setup import (
@@ -278,3 +278,25 @@ async def _no_receive() -> dict[str, object]:
 
 async def _no_send(message: dict[str, object]) -> None:
     return None
+
+
+@pytest.mark.parametrize("status", [200, 403])
+async def test_outbound_signed_url_logs(caplog: pytest.LogCaptureFixture, status: int) -> None:
+    """Keep the HTTP outcome while removing credentials from actual HTTPX log records."""
+    with caplog.at_level(logging.INFO, logger="httpx"):
+        async with AsyncClient(transport=MockTransport(lambda _: Response(status))) as client:
+            await client.get(f"https://example.com/archive.zip?sig={_SECRET}#fragment")
+    record = next(item for item in caplog.records if item.name == "httpx")
+    rendered = JsonFormatter().format(record)
+    assert _SECRET not in rendered
+    assert "fragment" not in rendered
+    assert "/archive.zip" in rendered
+    assert str(status) in rendered
+
+
+def test_named_log_parameters_keep_their_mapping() -> None:
+    """Formatting a mapping must not replace its names with positional arguments."""
+    record = logging.LogRecord(
+        "demo", logging.INFO, __file__, 1, "%(count)d", ({"count": 3},), None
+    )
+    assert _line(record)["message"] == "3"

@@ -15,6 +15,7 @@ from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import UTC, datetime
 
+from httpx import URL
 from opentelemetry import trace
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -36,6 +37,15 @@ _STANDARD_FIELDS = frozenset(
 access_log = logging.getLogger(_ACCESS_LOGGER)
 
 
+def _safe_message(record: logging.LogRecord) -> str:
+    """Render HTTPX URL arguments as paths before interpolation can expose signed queries."""
+    if isinstance(record.args, tuple) and record.args:
+        return str(record.msg) % tuple(
+            value.path if isinstance(value, URL) else value for value in record.args
+        )
+    return record.getMessage()
+
+
 class JsonFormatter(logging.Formatter):
     """Writes each record as one JSON object on one line."""
 
@@ -45,7 +55,7 @@ class JsonFormatter(logging.Formatter):
             "timestamp": datetime.fromtimestamp(record.created, UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "message": record.getMessage(),
+            "message": _safe_message(record),
             "trace_id": trace_id_var.get(),
         }
         line.update(

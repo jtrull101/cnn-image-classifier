@@ -1080,3 +1080,26 @@ comparisons with four clients, both named scores per response, probabilities
 and p95 below two seconds. Teardown unloaded the alias and verified the
 original inventory. No production code or performance limits changed.
 The Pillow audit still blocks make check.
+
+### Signed download URL privacy
+
+- [x] Reproduce query and fragment exposure in names, job receipts and structured logs.
+- [x] Preserve signed requests for the origin while separating local path and logging decisions.
+- [x] Verify successful and failed jobs, URL edge cases and outbound log rendering.
+
+Review on f919b42e found query credentials in default dataset names and
+origin logs. Five tests reproduced the exposure. Removing the whole URL from
+name derivation also revealed three host-only regressions, now covered.
+The origin still receives the signature. JSON logs render HTTPX URL arguments
+as paths. Failed downloads log the exception type and frames without retaining
+the exception message or chain.
+
+| Scope | Result |
+| --- | --- |
+| Unit, positive and negative | Success and origin failure passed through the HTTP status handler, gRPC read and gRPC stream. Host defaults, query slashes and fragments covered. |
+| Integration and chaos | A local TLS origin required the signature. Redirect and certificate refusal cases passed. 248 focused cases passed overall. |
+| Mutation | All 127 logging mutations killed. Reverting the filename and error handling exposed the original failures. |
+| Stress and load | Full verification pending on a fresh image. |
+
+The broader run on f919b42e ended with 2,624 passes and three nginx fixture
+errors after Docker socket timeouts. The Pillow audit blocks make check.

@@ -19,6 +19,7 @@ from contextlib import aclosing
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.sse import EventSourceResponse
@@ -80,8 +81,9 @@ def _safe_dataset_path(datasets_dir: Path, dataset_name: str) -> Path:
 
 
 def _url_filename(url: str) -> str:
-    """The last segment of the download URL, used as the local file name."""
-    return url.rstrip("/").split("/")[-1]
+    """Use the validated URL's final path segment or host, never query or fragment."""
+    parsed = urlsplit(url)
+    return parsed.path.rstrip("/").split("/")[-1] or parsed.netloc
 
 
 def _download_file(url: str, destination: Path, headers: dict[str, str]) -> None:
@@ -106,7 +108,7 @@ def _dataset_name_from_url(url: str, override: str | None) -> str:
     """Derive a dataset directory name from the download URL or user override."""
     if override:
         return override
-    filename = url.rstrip("/").split("/")[-1]
+    filename = _url_filename(url)
     # Strip common archive extensions to form a clean folder name
     for ext in (".zip", ".tar.gz", ".tgz", ".tar.bz2", ".tar.xz"):
         if filename.lower().endswith(ext):
@@ -417,7 +419,9 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
         publish_download_status(job_id)
 
     except Exception as exc:
-        logger.exception("URL download job %s failed", job_id)
+        # HTTP errors may embed signed URLs. Retain the frames without the message or cause.
+        failure = RuntimeError(type(exc).__name__).with_traceback(exc.__traceback__)
+        logger.exception("URL download job %s failed", job_id, exc_info=failure)
         download_jobs.update(
             job_id,
             status=DownloadJobStatus.FAILED,
