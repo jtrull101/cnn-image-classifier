@@ -1221,3 +1221,12 @@ stopped at the Pillow 13.0.0 audit (CVE-2026-137940).
 On 3b1f6c2d, both 19-operation transport tests passed against HealthScanAI
 c4e93fb3. Three other cases timed out before Uvicorn readiness during
 TensorFlow startup. That run did not reach chaos or load.
+
+### Isolated verification of b9076b20
+
+- [x] Against HealthScanAI c4e93fb3, all five parity cases (including both
+  19-operation exercises), 16 chaos cases and six load cases passed.
+- [x] The same image passed five Keycloak checks for blank aliases, model
+  lifecycle and path confinement.
+- [ ] Measure paired performance before any rollout. These suites do not
+  establish the adoption thresholds or exercise the later trace change.
