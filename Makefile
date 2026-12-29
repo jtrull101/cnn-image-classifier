@@ -235,7 +235,7 @@ chart-test: ## Verify comparison and prediction previews and chart rendering
 	cd scripts/ui && mkdir -p build
 	cd scripts/ui && { echo 'export default {'; sed -n '/^        setFile(file) {/,/^        },/p; /^        clearFile() {/,/^        },/p; /^        renderChart() {/,/^        },/p' "$(abspath apps/api/img_classifier_api/templates/predict.html)"; echo '};'; } > build/chart.mjs
 	cd scripts/ui && { echo 'export default {'; sed -n '/^        async init() {/,/^        },/p; /^        async loadModels() {/,/^        },/p; /^        setFile(file) {/,/^        top3(/ { /^        top3(/!p; }' "$(abspath apps/api/img_classifier_api/templates/compare.html)"; echo '};'; } > build/comparison.mjs
-	cd scripts/ui && { echo 'export default {'; sed -n '/^    async modelInventory() {/,/^    },/p; /^    async datasetInventory() {/,/^    },/p; /^    async inventory(endpoint, key) {/,/^    },/p' "$(abspath apps/api/img_classifier_api/static/js/utils.js)"; echo '};'; } > build/inventory.mjs
+	cd scripts/ui && { echo 'export default {'; sed -n '/^    modelPath(name) {/,/^    },/p; /^    async modelInventory() {/,/^    },/p; /^    async datasetInventory() {/,/^    },/p; /^    async inventory(endpoint, key) {/,/^    },/p' "$(abspath apps/api/img_classifier_api/static/js/utils.js)"; echo '};'; } > build/inventory.mjs
 	cd scripts/ui && { echo 'export default {'; sed -n '/^        get isTraining() {/,/^        destroy() {/p; /^        destroy() {/,/^        },/ { /^        destroy() {/!p; }' "$(abspath apps/api/img_classifier_api/templates/training.html)"; echo '};'; } > build/training.mjs
 	node --test scripts/ui/chart.test.mjs
 

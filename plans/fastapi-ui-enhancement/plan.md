@@ -465,3 +465,22 @@ checks idle progress and advances beyond the old timer during a pending
 second request. All 22 prediction browser cases passed, including success and
 503 recovery. The old timer failed both checks. The change adds no requests
 or backend work. The Pillow audit blocks make check.
+
+### Model action path identity
+
+- [x] Reproduce truncated model names during activation and unload with a
+  prefix collision and intercepted browser requests.
+- [x] Encode a model name once as one path segment in every selector.
+- [ ] Verify unit, browser, negative collision and mutation cases. Check
+  normal names and transport compatibility. No new dependency or I/O.
+
+Chromium reproduced DELETE /models/brain for brain#2. Activation and
+unload also changed aliases containing question marks or percent escapes.
+All four callers now encode the segment once through the shared modelPath
+helper. The intercepted requests cannot modify real models. All 35
+dashboard and model browser tests and 35 JavaScript cases passed.
+Stryker killed 197 mutants with no survivors. One timeout removes the
+entire inventory pagination loop body, preventing the cursor advancing.
+The JSON report confirmed every mutation of modelPath was killed.
+A live test loads an alias over RPC and uses HTTP to activate and unload
+it, then checks the complete registry against its original state.

@@ -149,6 +149,11 @@ const storage = {
 
 // API helpers
 const api = {
+    /** Preserve the exact registry name as one URL segment for model actions. */
+    modelPath(name) {
+        return `/api/v1/models/${encodeURIComponent(name)}`;
+    },
+
     /** Return the first active name and publish models only after the last page. */
     async modelInventory() {
         const { items, first } = await this.inventory("/api/v1/models", "models");

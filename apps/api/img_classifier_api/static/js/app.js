@@ -340,7 +340,7 @@ function modelSelectorComponent() {
             if (modelName === this.currentModel) return;
 
             try {
-                await window.utils.api.post(`/api/v1/models/${modelName}/activate`);
+                await window.utils.api.post(`${window.utils.api.modelPath(modelName)}/activate`);
                 this.currentModel = modelName;
                 Alpine.store('app').setActiveModel(modelName);
                 window.showToast(`Switched to model: ${modelName}`, 'success');

@@ -185,3 +185,42 @@ def test_cancel_button_dismisses_unload_dialog(page: Page, live_server_url: str)
 
     page.locator("button:has-text('Cancel')").click()
     expect(page.locator("text=Unload Model?")).to_be_hidden(timeout=4_000)
+
+
+@pytest.mark.parametrize("action", ["unload", "activate", "dashboard", "selector"])
+@pytest.mark.parametrize(
+    ("alias", "segment"),
+    [("brain#2", "brain%232"), ("brain?2", "brain%3F2"), ("brain%232", "brain%25232")],
+)
+def test_model_action_preserves_alias(
+    page: Page, live_server_url: str, action: str, alias: str, segment: str
+) -> None:
+    """The selected alias must never address its prefix or a decoded sibling."""
+    model = MODELS_ONE_LOADED["models"][0]
+    inventory = {
+        "current_model": "brain",
+        "models": [dict(model, name=name) for name in ("brain", alias)],
+    }
+    page.route("**/api/v1/models/**", lambda route: route.fulfill(json={"message": "ok"}))
+    if action == "dashboard":
+        page.route("**/api/v1/models", lambda route: route.fulfill(json=inventory))
+        page.goto(live_server_url)
+    else:
+        _goto_models(page, live_server_url, inventory)
+    card = page.locator(".model-card").filter(has_text=alias)
+    expect(card).to_be_visible()
+    method = "DELETE" if action == "unload" else "POST"
+    with page.expect_request(lambda request: request.method == method) as sent:
+        if action == "unload":
+            card.get_by_role("button", name="Unload").click()
+            dialog = page.locator('[x-show="confirmUnloadName"]')
+            expect(dialog.locator("strong")).to_have_text(alias)
+            dialog.get_by_role("button", name="Unload", exact=True).click()
+        elif action == "activate":
+            card.get_by_role("button", name="Activate").click()
+        elif action == "dashboard":
+            card.click()
+        else:
+            page.evaluate("name => modelSelector().activateModel(name)", alias)
+    suffix = "" if action == "unload" else "/activate"
+    assert sent.value.url == f"{live_server_url}/api/v1/models/{segment}{suffix}"

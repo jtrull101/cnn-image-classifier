@@ -23,7 +23,7 @@ from html import unescape
 from pathlib import Path
 from threading import Barrier
 from typing import Self
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import grpc
 import httpx
@@ -1119,6 +1119,42 @@ def test_unusable_model_alias_rejected_by_both_transports(stack: _Stack, alias: 
         assert (
             stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT) == before
         )
+
+
+def test_http_actions_preserve_rpc_alias(stack: _Stack) -> None:
+    """An alias with a reserved suffix must not change the model sharing its prefix."""
+    metadata = _metadata(stack)
+    url = stack.reach("https://localhost/api/v1/models")
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+
+        def inventory() -> rpc.ListModelsResponse:
+            """Read the shared registry through the RPC listener."""
+            return stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
+
+        original = inventory()
+        assert original.HasField("current_model")
+        prefix = original.current_model
+        alias = f"{prefix}#2?%23"
+        segment = quote(alias, safe="")
+        files = stub.DiscoverModels(
+            rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
+        )
+        stub.LoadModel(
+            rpc.LoadModelRequest(model_path=files.model_files[0], model_name=alias),
+            metadata=metadata,
+            timeout=_TIMEOUT,
+        )
+        try:
+            client.post(f"{url}/{segment}/activate", headers=dict(metadata)).raise_for_status()
+            assert inventory().current_model == alias
+            client.delete(f"{url}/{segment}", headers=dict(metadata)).raise_for_status()
+            assert inventory() == original
+        finally:
+            if any(model.name == alias for model in inventory().models):
+                stub.UnloadModel(
+                    rpc.UnloadModelRequest(model_name=alias), metadata=metadata, timeout=_TIMEOUT
+                )
 
 
 def test_model_lifecycle_across_transports(stack: _Stack) -> None:

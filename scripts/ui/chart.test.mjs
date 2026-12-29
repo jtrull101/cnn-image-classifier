@@ -506,3 +506,15 @@ for (const status of ["completed", "failed", "cancelled"]) {
     assert.equal(state.isTraining, false);
   });
 }
+
+for (const [alias, segment] of [
+  ["brain", "brain"],
+  ["brain#2", "brain%232"],
+  ["brain?2", "brain%3F2"],
+  ["brain%232", "brain%25232"],
+  ["café scan", "caf%C3%A9%20scan"],
+]) {
+  test(`model path preserves ${alias} as one segment`, () => {
+    assert.equal(inventory.modelPath(alias), `/api/v1/models/${segment}`);
+  });
+}
