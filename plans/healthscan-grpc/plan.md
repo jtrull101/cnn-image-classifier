@@ -1103,3 +1103,17 @@ the exception message or chain.
 
 The broader run on f919b42e ended with 2,624 passes and three nginx fixture
 errors after Docker socket timeouts. The Pillow audit blocks make check.
+
+### Cancellation before training dispatch
+
+- [x] Reproduce a cancelled queued job reaching dataset setup.
+- [x] Only launch jobs still queued on dispatch, including duplicate dispatch protection.
+- [x] Verify cancellation, normal training and job event paths.
+
+Five cases reached dataset setup after removal or in a non-queued state.
+The callback now checks the record and advances the status on the same
+event-loop turn before the first await. This does not interrupt TensorFlow
+work that already began. All 154 training, event, privacy and RPC tests
+passed. A burst of 100 callbacks scheduled the worker exactly once.
+The original unguarded code failed all five negative cases. Container
+verification remains pending and the Pillow audit blocks the full check.

@@ -1,5 +1,6 @@
 """Unit tests for the training router."""
 
+import asyncio
 from collections.abc import Generator
 from datetime import datetime
 from pathlib import Path
@@ -281,6 +282,26 @@ class TestCancelTrainingJob:
             ),
         )
 
+    @pytest.mark.parametrize("state", ["removed", "running", "cancelled", "completed", "failed"])
+    async def test_only_queued_jobs_can_start(self, state: str) -> None:
+        """A delayed callback cannot train after cancellation or dispatch a job twice."""
+        job_id = "late-worker"
+        self._insert_job(job_id)
+        if state == "removed":
+            await training_module.cancel_training_job(job_id)
+        else:
+            training_module.training_jobs.update(job_id, status=JobStatus(state))
+        original = training_module.training_jobs.get(job_id)
+        request = TrainingJobRequest(dataset_path="/unused", project_name="test")
+        with (
+            patch.object(training_module, "DatasetDetector", side_effect=RuntimeError) as detector,
+            patch.object(training_module, "publish_training_status") as publish,
+        ):
+            await training_module.run_training_job(job_id, request)
+        detector.assert_not_called()
+        publish.assert_not_called()
+        assert training_module.training_jobs.get(job_id) == original
+
     def test_removes_job(self, client):
         self._insert_job("del-me")
         response = client.delete("/api/v1/training/jobs/del-me")
@@ -340,8 +361,9 @@ class TestRunTrainingJobBackground:
         assert job.error is not None
         assert job.completed_at is not None
 
-    async def test_marks_job_completed_on_success(self, tmp_path):
-        """run_training_job sets status=completed when orchestrator succeeds."""
+    @pytest.mark.parametrize("callbacks", [1, 100], ids=["single", "duplicate-burst"])
+    async def test_marks_job_completed_on_success(self, tmp_path: Path, callbacks: int) -> None:
+        """Even a burst of duplicate callbacks starts training and stores results once."""
         job_id = "bg-ok"
         training_module.training_jobs.add(
             job_id,
@@ -388,7 +410,10 @@ class TestRunTrainingJobBackground:
             mock_detector.return_value.create_config.return_value = fake_config
             mock_thread.return_value = fake_results
 
-            await training_module.run_training_job(job_id, request)
+            await asyncio.gather(
+                *(training_module.run_training_job(job_id, request) for _ in range(callbacks))
+            )
+            mock_thread.assert_awaited_once()
 
         job = training_module.training_jobs.get(job_id)
         assert job.status == JobStatus.COMPLETED

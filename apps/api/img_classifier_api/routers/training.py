@@ -560,7 +560,10 @@ async def run_training_job(job_id: str, request: TrainingJobRequest) -> None:
         request: Training job request parameters
     """
     try:
-        # Update status to running
+        # Cancellation can remove a queued job before its background callback starts.
+        job = training_jobs.get(job_id)
+        if job is None or job.status != JobStatus.QUEUED:
+            return
         training_jobs.update(job_id, status=JobStatus.RUNNING, started_at=datetime.now(UTC))
         publish_training_status(job_id)
 
