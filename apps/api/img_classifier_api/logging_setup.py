@@ -53,6 +53,14 @@ def _protect_httpx_record(record: logging.LogRecord) -> bool:
     return True
 
 
+def _active_trace_id() -> str | None:
+    """Return the trace shared by the current transport span and its child tasks."""
+    span_context = trace.get_current_span().get_span_context()
+    if span_context.is_valid:
+        return format(span_context.trace_id, "032x")
+    return None
+
+
 class JsonFormatter(logging.Formatter):
     """Writes each record as one JSON object on one line."""
 
@@ -63,7 +71,7 @@ class JsonFormatter(logging.Formatter):
             "level": record.levelname,
             "logger": record.name,
             "message": _safe_message(record),
-            "trace_id": trace_id_var.get(),
+            "trace_id": _active_trace_id() or trace_id_var.get(),
         }
         line.update(
             {key: value for key, value in record.__dict__.items() if key not in _STANDARD_FIELDS}
@@ -95,9 +103,8 @@ def _trace_from(scope: Scope) -> str:
     An active span (see telemetry.py) already applied the W3C rules, so its id is the one the
     exported spans carry. ASGI header names are lower-case bytes, so they are compared as they come.
     """
-    span_context = trace.get_current_span().get_span_context()
-    if span_context.is_valid:
-        return format(span_context.trace_id, "032x")
+    if active := _active_trace_id():
+        return active
     for name, value in scope["headers"]:
         if name == b"traceparent":
             match = _TRACEPARENT.fullmatch(value)

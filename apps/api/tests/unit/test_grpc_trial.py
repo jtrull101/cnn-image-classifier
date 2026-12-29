@@ -2,6 +2,9 @@
 
 import asyncio
 import hashlib
+import io
+import json
+import logging
 import uuid
 from collections.abc import AsyncGenerator, Iterator
 from contextlib import aclosing, nullcontext
@@ -39,6 +42,7 @@ from img_classifier_api.compute_device import DeviceKind
 from img_classifier_api.grpc_trial import ClassifierService, bearer_token, grpc_address
 from img_classifier_api.idempotency import IdempotencyStore, StoredResponse
 from img_classifier_api.job_store import JobStore
+from img_classifier_api.logging_setup import JsonFormatter
 from img_classifier_api.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, encode_cursor
 from img_classifier_api.routers import datasets, training
 from img_classifier_api.routers.datasets import (
@@ -461,9 +465,20 @@ async def test_internal_error_hides_cause(
     signer.trust(monkeypatch)
     context = _context(signer.token(USER_ROLE))
     health = AsyncMock(side_effect=ValueError("sentinel-secret"))
-    service = ClassifierService(FastAPI(), health, Telemetry(MagicMock(), Mock()))
-    with pytest.raises(aio.AbortError):
-        await service.GetHealth(GetHealthRequest(), context)
+    tracer = TracerProvider()
+    service = ClassifierService(FastAPI(), health, Telemetry(tracer, Mock()))
+    output = io.StringIO()
+    handler = logging.StreamHandler(output)
+    handler.setFormatter(JsonFormatter())
+    grpc_trial.logger.addHandler(handler)
+    try:
+        with pytest.raises(aio.AbortError):
+            await service.GetHealth(GetHealthRequest(), context)
+    finally:
+        grpc_trial.logger.removeHandler(handler)
+        tracer.shutdown()
+    assert json.loads(output.getvalue())["trace_id"] == "1234567890abcdef1234567890abcdef"
+    assert not get_current_span().get_span_context().is_valid
     context.abort.assert_awaited_once_with(StatusCode.INTERNAL, "Classifier request failed")
     assert "gRPC GetHealth failed" in caplog.text
     assert "sentinel-secret" not in caplog.text

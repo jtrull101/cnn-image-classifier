@@ -1205,3 +1205,19 @@ filename stem. The shared validation maps to HTTP 400 and INVALID_ARGUMENT.
 - All 238 gRPC service mutations were killed.
 - New live alias checks require the next image. Full load, fault and stress
   checks remain pending. The Pillow audit still blocks make check.
+
+### RPC log correlation
+
+- [x] Reproduce a missing trace ID on a failed authenticated GetHealth call.
+- [x] Prefer the active span and retain HTTP context outside a span.
+- [ ] Verify the updated image under concurrent client traffic.
+
+Unit, positive and negative cases passed across 128 logging and gRPC tests.
+The real SDK propagated the parent ID and restored context after the abort.
+All 47 targeted formatter and trace mutations were killed. Integration,
+stress, chaos and load remain unverified on this change. The full check
+stopped at the Pillow 13.0.0 audit (CVE-2026-137940).
+
+On 3b1f6c2d, both 19-operation transport tests passed against HealthScanAI
+c4e93fb3. Three other cases timed out before Uvicorn readiness during
+TensorFlow startup. That run did not reach chaos or load.
