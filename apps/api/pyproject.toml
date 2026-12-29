@@ -92,6 +92,7 @@ only_mutate = [
     "img_classifier_api/dataset_paths.py",
     "img_classifier_api/crud/history_sync.py",
     "img_classifier_api/idempotency.py",
+    "img_classifier_api/job_dispatch.py",
     "img_classifier_api/job_events.py",
     "img_classifier_api/logging_setup.py",
     "img_classifier_api/model_paths.py",

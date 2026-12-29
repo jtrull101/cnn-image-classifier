@@ -2,6 +2,8 @@
 
 import asyncio
 from datetime import UTC, datetime
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
@@ -11,7 +13,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from starlette.types import Message, Receive, Scope, Send
 
-from img_classifier_api.grpc_jobs import start_download
+from img_classifier_api.grpc_jobs import start_download, start_training
 from img_classifier_api.idempotency import (
     IDEMPOTENCY_KEY_HEADER,
     REPLAYED_HEADER,
@@ -22,7 +24,10 @@ from img_classifier_api.idempotency import (
     idempotency,
     install,
 )
+from img_classifier_api.job_store import JobStore
+from img_classifier_api.openbao import KaggleCredentials
 from img_classifier_api.problem import install as install_problem_errors
+from img_classifier_api.routers import datasets, training
 from img_classifier_api.routers.datasets import DownloadJobResponse, DownloadJobStatus
 
 pytestmark = pytest.mark.unit
@@ -378,3 +383,87 @@ async def test_interrupted_receipt_releases_key(final: bool) -> None:
     with pytest.raises(ConnectionError, match="failed send" if final else "incomplete body"):
         await IdempotencyMiddleware(raw)({"type": "http"}, receive, send)
     assert isinstance(store.begin(slot, "body"), Reservation)
+
+
+@pytest.mark.parametrize("key", [None, "retry-1"], ids=["unkeyed", "keyed"])
+@pytest.mark.parametrize(
+    ("route", "body"),
+    [
+        pytest.param(
+            "/training/start", {"dataset_path": "mine", "project_name": "trial"}, id="training"
+        ),
+        pytest.param("/datasets/download/url", {"url": "https://example.test/data.zip"}, id="url"),
+        pytest.param("/datasets/download/kaggle", {"dataset": "owner/data"}, id="kaggle"),
+    ],
+)
+async def test_failed_send_does_not_publish_job(
+    monkeypatch: pytest.MonkeyPatch, route: str, body: dict[str, str], key: str | None
+) -> None:
+    """A lost HTTP receipt leaves only the retry visible and runnable."""
+    app = FastAPI()
+    store = IdempotencyStore()
+    install(app, store)
+    app.include_router(training.router, prefix="/api/v1")
+    app.include_router(datasets.router, prefix="/api/v1")
+    runner = AsyncMock()
+    monkeypatch.setattr(training, "training_jobs", JobStore())
+    monkeypatch.setattr(datasets, "download_jobs", JobStore())
+    monkeypatch.setattr(training, "run_training_job", runner)
+    monkeypatch.setattr(datasets, "_run_url_download", runner)
+    monkeypatch.setattr(datasets, "_run_kaggle_download", runner)
+    monkeypatch.setattr(training, "_confined_dataset_path", Mock(return_value=Path("/mine")))
+    monkeypatch.setattr(Path, "exists", lambda self: True)
+    monkeypatch.setattr(datasets, "_datasets_dir", Mock(return_value=Path("/datasets")))
+    monkeypatch.setattr(datasets, "_safe_dataset_path", Mock())
+    monkeypatch.setattr(
+        datasets,
+        "fetch_kaggle_credentials",
+        AsyncMock(return_value=KaggleCredentials(username="user", key="key")),
+    )
+
+    async def disconnect(scope: Scope, receive: Receive, send: Send) -> None:
+        """Drop the receipt only after the real route produced a success response."""
+
+        async def interrupted(message: Message) -> None:
+            """Accept headers and reject the body."""
+            if message["type"] == "http.response.body":
+                raise ConnectionError("client disconnected")
+            assert message["status"] == 200
+            await send(message)
+
+        await app(scope, receive, interrupted)
+
+    headers = {IDEMPOTENCY_KEY_HEADER: key} if key else {}
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=disconnect), base_url="http://test"
+    ) as client:
+        with pytest.raises(ConnectionError, match="client disconnected"):
+            await client.post("/api/v1" + route, json=body, headers=headers)
+    runner.assert_not_awaited()
+    assert len(training.training_jobs) == len(datasets.download_jobs) == 0
+
+    async with asyncio.TaskGroup() as workers:
+        if "url" in body:
+            download = rpc.StartDownloadRequest(url=body["url"], idempotency_key=key)
+            job_id = (await start_download(workers, store, download)).job_id
+            job = datasets.download_jobs.get(job_id)
+        elif "project_name" in body:
+            request = rpc.StartTrainingRequest(
+                dataset_path=body["dataset_path"],
+                project_name=body["project_name"],
+                idempotency_key=key,
+            )
+            job_id = (await start_training(workers, store, request)).job_id
+            job = training.training_jobs.get(job_id)
+        else:
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                response = await client.post("/api/v1" + route, json=body, headers=headers)
+            job_id = response.json()["job_id"]
+            job = datasets.download_jobs.get(job_id)
+        assert job is not None
+        assert job.job_id == job_id
+        assert job.status.value == "queued"
+    runner.assert_awaited_once()
+    assert len(training.training_jobs) + len(datasets.download_jobs) == 1

@@ -1312,3 +1312,34 @@ The three new response declarations change contract metadata only. The
 live runs predate this metadata edit. No runtime capacity or dependency
 changed. Each declaration is covered by a failing-before-fix test.
 The full check stopped at Pillow 13.0.0 (CVE-2026-137940).
+
+### Failed HTTP job dispatch
+
+- [x] Reproduce orphaned queued training, URL and Kaggle jobs when sending
+  an HTTP receipt fails, with and without an idempotency key.
+- [x] Publish HTTP jobs at dispatch and preserve immediate RPC visibility.
+- [ ] Verify retry isolation, successful dispatch and mutation sensitivity,
+  then run the image, stress, chaos and load suites.
+
+### Review of 8c94b0bd against 6128425b
+
+1. Typed model lookup, activation and unload errors passed review. The
+   three HTTP 404s use Problem and RPC writes map to NOT_FOUND.
+2. Binding generation passed. The contract script compares the packaged
+   wheel and sources JAR with fresh output. No stubs are tracked.
+3. Replay failed. A failed HTTP send released the key but left a queued
+   record for a worker that would never start. Reset the review streak.
+4. Stream cleanup passed. Job events subscribe before the snapshot and
+   remove bounded queues on exit.
+5. Browser routes and assets matched. The chart bundle references a
+   missing developer source map, pending separate asset review.
+
+All six keyed and unkeyed HTTP failures reproduced before the change.
+Starlette now registers the record in the first background task. RPCs
+publish immediately after worker scheduling, before returning a receipt.
+The retry cases use RPC for training and URL jobs and HTTP for Kaggle.
+All 226 focused tests passed. A mutation storing None survived the first
+run. Requiring the full queued record killed all 129 dispatch and RPC job
+mutations. All 34 HTTP idempotency tests passed after that assertion.
+Formatting, lint and type checks passed. The full check stopped on the
+Pillow audit. Image verification of this revision is pending.

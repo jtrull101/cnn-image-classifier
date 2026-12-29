@@ -33,6 +33,7 @@ from img_classifier_api.dataset_inventory import ListDatasetsResponse, dataset_p
 from img_classifier_api.dataset_paths import confine, deletion_target
 from img_classifier_api.dataset_paths import datasets_dir as _datasets_dir
 from img_classifier_api.idempotency import IDEMPOTENCY_RESPONSES, idempotency
+from img_classifier_api.job_dispatch import stage_job
 from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.job_store import JobStore
 from img_classifier_api.openbao import (
@@ -280,7 +281,9 @@ async def download_dataset_from_url(
 
     job_id = str(uuid.uuid4())
     created_at = datetime.now(UTC)
-    download_jobs.add(
+    stage_job(
+        background_tasks,
+        download_jobs,
         job_id,
         DownloadStatusResponse(
             job_id=job_id,
@@ -335,7 +338,9 @@ async def download_dataset_from_kaggle(
 
     job_id = str(uuid.uuid4())
     created_at = datetime.now(UTC)
-    download_jobs.add(
+    stage_job(
+        background_tasks,
+        download_jobs,
         job_id,
         DownloadStatusResponse(
             job_id=job_id,

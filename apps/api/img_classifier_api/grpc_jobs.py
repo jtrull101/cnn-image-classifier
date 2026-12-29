@@ -9,6 +9,7 @@ from google.protobuf.json_format import MessageToDict
 from pydantic import BaseModel, ValidationError
 
 from img_classifier_api.idempotency import IdempotencyStore, StoredResponse, reserve
+from img_classifier_api.job_dispatch import WorkerTasks
 from img_classifier_api.routers import datasets, training
 
 _DOWNLOAD_PATH = "/api/v1/datasets/download/url"
@@ -33,9 +34,11 @@ async def _submit[Body: BaseModel, Receipt: BaseModel](
             return receipt.model_validate_json(reservation.body), True
 
     try:
-        tasks = BackgroundTasks()
+        tasks = WorkerTasks()
         result = await enqueue(body, tasks)
         workers.create_task(tasks())
+        for register in tasks.registrations:
+            register()
         if reservation is not None:
             reservation.complete(
                 StoredResponse(200, result.model_dump_json().encode(), "application/json")

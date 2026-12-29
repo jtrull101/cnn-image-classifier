@@ -19,6 +19,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from img_classifier_api.dataset_paths import confine, datasets_dir, validate_project_name
 from img_classifier_api.idempotency import IDEMPOTENCY_RESPONSES, idempotency
+from img_classifier_api.job_dispatch import stage_job
 from img_classifier_api.job_events import JobEventHub, stream_job_events
 from img_classifier_api.job_store import JobStore
 from img_classifier_api.pagination import (
@@ -356,7 +357,9 @@ async def start_training_job(
     created_at = datetime.now(UTC)
 
     # Initialize job status
-    training_jobs.add(
+    stage_job(
+        background_tasks,
+        training_jobs,
         job_id,
         TrainingStatusResponse(
             job_id=job_id,
