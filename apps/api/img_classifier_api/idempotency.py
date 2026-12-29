@@ -229,28 +229,28 @@ class IdempotencyMiddleware:
         status = 500
         media_type = ""
         chunks: list[bytes] = []
-        finished = False
 
         async def capture(message: Message) -> None:
-            nonlocal status, media_type, finished
-            if _reservation(scope) is not None:
-                if message["type"] == "http.response.start":
-                    status = message["status"]
-                    media_type = _content_type(message)
-                elif message["type"] == "http.response.body":
-                    chunks.append(message.get("body", b""))
-                    finished = not message.get("more_body", False)
+            """Publish a delivered receipt before Starlette starts the background job."""
+            nonlocal status, media_type
             await send(message)
+            reservation = _reservation(scope)
+            if reservation is None:
+                return
+            if message["type"] == "http.response.start":
+                status = message["status"]
+                media_type = _content_type(message)
+            elif message["type"] == "http.response.body" and status in _SUCCESS:
+                chunks.append(message.get("body", b""))
+                if not message.get("more_body", False):
+                    reservation.complete(StoredResponse(status, b"".join(chunks), media_type))
 
         try:
             await self.app(scope, receive, capture)
         finally:
             reservation = _reservation(scope)
             if reservation is not None:
-                if finished and status in _SUCCESS:
-                    reservation.complete(StoredResponse(status, b"".join(chunks), media_type))
-                else:
-                    reservation.release()
+                reservation.release()
 
 
 def _reservation(scope: Scope) -> Reservation | None:

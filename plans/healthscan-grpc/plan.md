@@ -1004,3 +1004,29 @@ cases. Image b34eef2f346d passed 113 tests including duplicate and partial
 comparisons, authenticated load and concurrent retries. No comparison
 or gRPC transport mutant survived or timed out. This image also contains
 the HTTP receipt fix described separately.
+
+### Replay accepted HTTP jobs while background work runs
+
+- [x] Hold the background job after the HTTP receipt and reproduce a rejected RPC retry.
+- [x] Complete the reservation after the final successful send and release incomplete responses.
+- [ ] Verify retries, partial sends, failed sends, concurrent replay and mutation coverage.
+
+
+The HTTP-first test received 409 while a background task held the job.
+The failed-send test also found an undelivered receipt in the cache.
+Record a successful response after the final ASGI send returns. The store
+only releases unfinished reservations. A retry inside the background task
+now checks the receipt directly so a missing task fails without waiting.
+
+The rebuilt image passed all 113 cases. The first separate Python suite
+hit a Docker socket timeout while removing nginx during image export.
+With the build finished, 2,633 cases passed at 96.93% coverage. This count
+includes file checks over local mutation output. All 28 HTTP idempotency
+cases passed. Concurrent requests and both transport orders passed on the
+live stack. The full mutation gate reported 2,007 API kills and 15 timeouts,
+including seven in idempotency. There were no survivors or uncovered mutants.
+
+- [ ] Resolve equivalent status, media type and final-frame mutations after
+  approval and strengthen malformed-state coverage. Leave the gate unchanged.
+- [ ] Restart the review streak on the resulting head. The 327920ae reviews
+  found issues in comparison, replay and build verification.

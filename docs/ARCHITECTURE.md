@@ -327,6 +327,8 @@ before removal on both transports.
 name, extraction preference, origin credential and idempotency key. Extraction
 defaults to enabled. The origin credential is separate from the RPC bearer token.
 A retry with the same key returns the original queued receipt with `replayed` set.
+HTTP makes the receipt available after its final successful send, even while
+the background job is running. An incomplete response releases the key.
 The HTTP and RPC listeners share a key store for 24 hours. HTTP request bytes must
 match the compact JSON encoding of supplied fields in schema order for replay
 across transports. A different body returns `ALREADY_EXISTS` and an outstanding

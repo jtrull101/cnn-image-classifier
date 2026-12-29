@@ -1,14 +1,17 @@
 """``Idempotency-Key`` makes a retried job-starting request run once."""
 
 import asyncio
+from datetime import UTC, datetime
 
 import httpx
 import pytest
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Response
+from classifier.v1 import classifier_pb2 as rpc
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Response
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from starlette.types import Message, Receive, Scope, Send
 
+from img_classifier_api.grpc_jobs import start_download
 from img_classifier_api.idempotency import (
     IDEMPOTENCY_KEY_HEADER,
     REPLAYED_HEADER,
@@ -20,6 +23,7 @@ from img_classifier_api.idempotency import (
     install,
 )
 from img_classifier_api.problem import install as install_problem_errors
+from img_classifier_api.routers.datasets import DownloadJobResponse, DownloadJobStatus
 
 pytestmark = pytest.mark.unit
 
@@ -308,3 +312,69 @@ def test_the_middleware_passes_other_scopes_through() -> None:
 
     asyncio.run(IdempotencyMiddleware(inner)({"type": "websocket"}, no_receive, no_send))
     assert seen == ["websocket"]
+
+
+async def test_grpc_replays_http_receipt_while_work_runs() -> None:
+    """A sent receipt is available to another transport before background work finishes."""
+    store = IdempotencyStore()
+    app = FastAPI()
+    install(app, store)
+    url = "https://example.test/archive.zip"
+    replays: list[rpc.StartDownloadResponse] = []
+
+    async def download() -> None:
+        """Retry inside the background task, after the final send but before app return."""
+        request = rpc.StartDownloadRequest(url=url, idempotency_key=_KEY[IDEMPOTENCY_KEY_HEADER])
+        async with asyncio.TaskGroup() as workers:
+            replays.append(await start_download(workers, store, request))
+
+    @app.post("/api/v1/datasets/download/url", dependencies=[Depends(idempotency)])
+    async def enqueue(tasks: BackgroundTasks) -> DownloadJobResponse:
+        """Start the controlled job through Starlette's normal response lifecycle."""
+        tasks.add_task(download)
+        return DownloadJobResponse(
+            job_id="job-1",
+            status=DownloadJobStatus.QUEUED,
+            message="queued",
+            created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/datasets/download/url", json={"url": url}, headers=_KEY
+        )
+    (replay,) = replays
+    assert replay.replayed
+    assert replay.job_id == "job-1"
+    assert response.status_code == 200
+    assert response.json()["job_id"] == replay.job_id
+
+
+@pytest.mark.parametrize("final", [False, True], ids=["partial-body", "failed-final-send"])
+async def test_interrupted_receipt_releases_key(final: bool) -> None:
+    """Never cache an incomplete receipt, even when sending its final chunk failed."""
+    store = IdempotencyStore()
+    slot = ("POST", "/interrupted", "key")
+    reservation = store.begin(slot, "body")
+    assert isinstance(reservation, Reservation)
+
+    async def raw(scope: Scope, receive: Receive, send: Send) -> None:
+        """Emit a partial or final success frame before the disconnect."""
+        scope["state"] = {"idempotency": reservation}
+        await send({"type": "http.response.start", "status": 200})
+        await send({"type": "http.response.body", "body": b"part", "more_body": not final})
+        raise ConnectionError("incomplete body")
+
+    async def receive() -> Message:
+        """Reject unexpected body reads."""
+        raise AssertionError("unexpected read")
+
+    async def send(message: Message) -> None:
+        """Fail at the last write before accepting the frame."""
+        if final and message["type"] == "http.response.body":
+            raise ConnectionError("failed send")
+
+    with pytest.raises(ConnectionError, match="failed send" if final else "incomplete body"):
+        await IdempotencyMiddleware(raw)({"type": "http"}, receive, send)
+    assert isinstance(store.begin(slot, "body"), Reservation)
