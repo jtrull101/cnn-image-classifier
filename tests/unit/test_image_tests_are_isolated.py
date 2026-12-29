@@ -133,3 +133,15 @@ def test_image_fixtures_reuse_the_smoke_tested_build() -> None:
     tag = build["with"]["tags"]
     assert smoke["run"].split()[-1] == tag
     assert suite.get("env", {}).get("CLASSIFIER_CHECK_IMAGE") == tag
+
+
+def test_manual_full_suite_prebuilds_the_image_before_pytest() -> None:
+    """Manual runs must never build a cold image during parallel container startup."""
+    job = _workflow("ci-pipeline.yml")["jobs"]["full-test"]
+    commands = _run_commands(job)
+    suite = next(command for command in commands if "--cov=packages" in command)
+    assert "-m " not in suite
+    assert (
+        'make test-image TEST_IMAGE="$CLASSIFIER_CHECK_IMAGE"' in commands[: commands.index(suite)]
+    )
+    assert job["env"]["CLASSIFIER_CHECK_IMAGE"] == "cnn-image-classifier:ci"

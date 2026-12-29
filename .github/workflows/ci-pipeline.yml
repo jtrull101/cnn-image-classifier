@@ -373,6 +373,8 @@ jobs:
 
   full-test:
     name: Full Test Suite (Manual)
+    env:
+      CLASSIFIER_CHECK_IMAGE: cnn-image-classifier:ci
     runs-on: ubuntu-24.04
     if: github.event_name == 'workflow_dispatch'
 
@@ -405,6 +407,12 @@ jobs:
 
     - name: Install gitleaks
       run: bash scripts/install_gitleaks.sh
+
+    - name: Build the shared image before parallel container startup
+      run: make test-image TEST_IMAGE="$CLASSIFIER_CHECK_IMAGE"
+
+    - name: Verify the runner has the image
+      run: docker image inspect --format '{{.Id}}' "$CLASSIFIER_CHECK_IMAGE"
 
     - name: Run full test suite with coverage
       run: uv run pytest -v --maxfail=3 --cov=packages --cov=apps --cov-report=xml --cov-report=term-missing

@@ -29,9 +29,10 @@
     "plan": "plans/ci-branch-pushes/plan.md",
     "tests": [
       "tests/unit/test_workflows.py::test_pipeline_triggers",
+      "tests/unit/test_image_tests_are_isolated.py::test_manual_full_suite_prebuilds_the_image_before_pytest",
       "tests/unit/test_workflows.py::test_pipeline_scopes_cancellation_to_one_pull_request"
     ],
-    "notes": "Cancellation scoped to PR number. Dashboard push 04c09186 triggered CI. Verify the gRPC branch after publication."
+    "notes": "Manual suite prebuilds its shared image. Cancellation scoped to PR number. Dashboard push 04c09186 triggered CI. Verify the gRPC branch after publication."
   },
   {
     "id": "ci-log-trace",

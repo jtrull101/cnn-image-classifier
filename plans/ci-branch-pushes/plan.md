@@ -33,3 +33,17 @@ in different forks. PR numbers distinguish contributors. Event names prevent
 a run ID colliding with a PR number. The workflow test rejected substitutions
 of head_ref, a push ref, and disabled cancellation. Hosted execution remains
 pending publication.
+
+### Manual runner image reuse
+
+- [x] Reproduce the missing prebuilt classifier image in the manual full suite.
+- [x] Build once before starting pytest and pass the same runner-local image
+  to all fixtures without changing test selection or coverage.
+- [ ] Verify workflow structure, actionlint, and runner behavior.
+
+The new manual workflow test failed without the prebuild. The manual
+job now runs make test-image, verifies the image exists and shares it
+through CLASSIFIER_CHECK_IMAGE. This retains all tests in the single
+coverage report. The Make dry run resolved the same tag. Actionlint
+and 282 workflow, isolation and Make tests passed. Hosted verification
+is pending publication. No runtime load, stress or chaos behavior changed.
