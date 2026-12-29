@@ -230,3 +230,15 @@ def test_browser_suite_inherits_parallel_workers() -> None:
     assert "--timeout=120" in commands
     assert "no:xdist" not in commands
     assert "addopts=" not in commands
+
+
+def test_gpu_stress_target() -> None:
+    """Keep the GPU preflight and both real workloads on the pooled allocator."""
+    commands = subprocess.run(
+        ["make", "-n", "test-gpu-stress"], cwd=_ROOT, check=True, capture_output=True, text=True
+    ).stdout
+    assert "export TF_GPU_ALLOCATOR=cuda_malloc_async" in commands
+    assert 'list_physical_devices("GPU") or sys.exit' in commands
+    assert "pytest -n 8" in commands
+    assert "packages/models/tests/unit/test_models.py" in commands
+    assert "tests/integration/test_training_workflow.py" in commands

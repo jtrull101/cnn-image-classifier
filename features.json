@@ -291,6 +291,17 @@
     "notes": "The web UI sends no key on any request, so it only works with authentication off."
   },
   {
+    "id": "gpu-worker-memory",
+    "title": "Share GPU memory across parallel training tests",
+    "status": "blocked",
+    "plan": "plans/gpu-worker-memory/plan.md",
+    "tests": [
+      "tests/unit/test_makefile.py::test_gpu_stress_target",
+      "make test-gpu-stress"
+    ],
+    "notes": "Ten eight-worker GPU stress runs passed using CUDA memory pools. Pillow blocks make check. Full-suite streak pending."
+  },
+  {
     "id": "harden-containers",
     "title": "Harden the compose containers",
     "status": "done",

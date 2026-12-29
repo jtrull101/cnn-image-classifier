@@ -77,6 +77,13 @@ test-parallel: test-image ## Run tests with terminal coverage report
 	@echo "Running tests in parallel with custom workers..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . -v --maxfail=3 --cov=packages --cov=apps --cov-report=term-missing
 
+# CUDA memory pools let workers return temporary allocations to the device.
+.PHONY: test-gpu-stress
+test-gpu-stress: ## Exercise training on eight workers sharing a CUDA memory-pool capable GPU
+	@export TF_GPU_ALLOCATOR=cuda_malloc_async; \
+	uv run python -c 'import sys; import tensorflow as tf; tf.config.list_physical_devices("GPU") or sys.exit("A visible GPU is required")' && \
+	uv run pytest -n 8 packages/models/tests/unit/test_models.py tests/integration/test_training_workflow.py
+
 # Test unit tests only (fast)
 test-unit: ## Run tests marked unit
 	@echo "Running unit tests only..."
