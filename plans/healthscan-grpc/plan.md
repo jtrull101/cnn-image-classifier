@@ -697,7 +697,8 @@ Classifier make check stopped on Pillow 13.0.0 CVE-2026-137940.
 
 - [x] Verify one scan per distinct root with mixed formats, missing paths and 1,024 repeats.
 - [x] Check mutations and measure discovery with synthetic directories.
-- [ ] Repeat live parity, fault injection, load and paired timings before rollout.
+- [x] Repeat live parity, fault injection and load against aec1dd68.
+- [ ] Repeat paired timings before rollout.
 
 Against 56e12213, median microseconds per call over five repeats dropped
 from 37.8 to 12.8 (one file), 106.0 to 51.3 (30) and 1890.2 to 1214.3
@@ -1030,3 +1031,26 @@ including seven in idempotency. There were no survivors or uncovered mutants.
   approval and strengthen malformed-state coverage. Leave the gate unchanged.
 - [ ] Restart the review streak on the resulting head. The 327920ae reviews
   found issues in comparison, replay and build verification.
+
+### Candidate verification on aec1dd68
+
+- [x] Verify the local candidate with the Java client and exercise both event streams.
+- [x] Check HTTP rollback, certificate rotation, dependency failures and load.
+- [x] Pass all 114 classifier image integration tests on the same immutable image.
+- [ ] Repeat the paired comparison on a quiet host before changing the default.
+
+An isolated archive of HealthScanAI c4e93fb used the classifier aec1dd68
+commit for both contract references and the OpenAPI file. Only the history
+sync description changed in OpenAPI since fa014a82. Protobuf was unchanged.
+The contract check compared both files against the candidate before building
+image `sha256:218f86a5b06c7a18ad9706895e0faf40b7464ae22b5ea8f7e6c23c0ae1800bc1`.
+
+| HealthScanAI suite | Result |
+| --- | --- |
+| cnn-grpc-parity | 5 passed. Observed all 19 generated operations, including both streams, and zero gRPC messages in HTTP rollback. |
+| cnn-grpc-chaos | 16 passed with isolated dependency faults and recovery. |
+| cnn-grpc-load | 6 passed under the existing load and burst budgets. |
+
+The load suite checks absolute budgets. Relative p95, throughput, CPU and
+memory still need the paired trial. Host I/O pressure exceeded 40% over the
+minute after the run. Keep HTTP as default and the published pin at fa014a82.
