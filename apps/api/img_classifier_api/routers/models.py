@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from img_classifier_api.model_paths import is_addressable_model_name
+from img_classifier_api.model_paths import DISCOVERY_SEGMENT, is_addressable_model_name
 from img_classifier_api.pagination import (
     DEFAULT_PAGE_SIZE,
     MAX_NAME_BYTES,
@@ -97,7 +97,7 @@ def model_page(
     )
 
 
-@router.get("/models/discover", response_model=DiscoveredModelsResponse)
+@router.get(f"/models/{DISCOVERY_SEGMENT}", response_model=DiscoveredModelsResponse)
 async def discover_models(request: Request) -> DiscoveredModelsResponse:
     """Re-scan for available model files in default directories.
 

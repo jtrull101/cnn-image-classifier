@@ -4,10 +4,12 @@ import os
 from collections.abc import Iterable
 from pathlib import Path
 
+DISCOVERY_SEGMENT = "discover"
+
 
 def is_addressable_model_name(name: str) -> bool:
     """Require a nonblank name that survives HTTP routing as one literal path segment."""
-    return bool(name.strip()) and "/" not in name and name not in {".", ".."}
+    return bool(name.strip()) and "/" not in name and name not in {".", "..", DISCOVERY_SEGMENT}
 
 
 def discover_files(directories: Iterable[Path]) -> list[Path]:

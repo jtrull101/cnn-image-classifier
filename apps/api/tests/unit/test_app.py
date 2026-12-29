@@ -120,7 +120,7 @@ class TestModelManager:
 
         assert len(models) == 2
 
-    @pytest.mark.parametrize("alias", [" ", ".", "..", "team/model"])
+    @pytest.mark.parametrize("alias", [" ", ".", "..", "team/model", "discover"])
     def test_registry_rejects_unusable_alias(self, manager: ModelManager, alias: str) -> None:
         """Reject names before deserializing a model, even outside a request."""
         with (
@@ -131,11 +131,12 @@ class TestModelManager:
             manager.load_model(Path("model.keras"), alias)
         load.assert_not_called()
 
-    def test_auto_load_skips_blank_stem(self, manager: ModelManager) -> None:
-        """Continue to a usable fallback after an unnamed file."""
+    @pytest.mark.parametrize("filename", ["  .keras", "discover.keras"])
+    def test_auto_load_skips_unusable_stem(self, manager: ModelManager, filename: str) -> None:
+        """Continue to a usable fallback after a file with an unusable stem."""
         valid = Path("model.keras")
         with (
-            patch.object(manager, "discover_models", return_value=[Path("  .keras"), valid]),
+            patch.object(manager, "discover_models", return_value=[Path(filename), valid]),
             patch.object(manager, "load_model") as load,
         ):
             manager.auto_load_best_model()
@@ -147,7 +148,8 @@ class TestModelManager:
             manager.load_model(Path("/nonexistent/model.keras"))
 
     @patch("tensorflow.keras.models.load_model")
-    def test_load_model_success(self, mock_load, manager, tmp_path):
+    @pytest.mark.parametrize("alias", ["test_model", "Discover", "load", "discover-v2"])
+    def test_load_model_success(self, mock_load, manager, tmp_path, alias):
         """Test load_model successfully loads a model."""
         # Create mock model
         mock_model = Mock()
@@ -160,12 +162,12 @@ class TestModelManager:
         model_path.touch()
 
         # Load model
-        name = manager.load_model(model_path, "test_model")
+        name = manager.load_model(model_path, alias)
 
-        assert name == "test_model"
-        assert "test_model" in manager.models
-        assert "test_model" in manager.model_info
-        assert manager.current_model_name == "test_model"
+        assert name == alias
+        assert alias in manager.models
+        assert alias in manager.model_info
+        assert manager.current_model_name == alias
 
     @pytest.mark.parametrize("xla", [False, True], ids=["xla-off", "xla-on"])
     @patch("tensorflow.keras.models.load_model")
@@ -767,6 +769,8 @@ class TestApiEndpoints:
     @pytest.mark.parametrize(
         ("path", "alias"),
         [
+            pytest.param("/models/example.keras", "discover", id="reserved-alias"),
+            pytest.param("/models/discover.keras", None, id="reserved-stem"),
             pytest.param("/models/example.keras", "team/model", id="multiple-segments"),
             pytest.param("/models/example.keras", ".", id="current-directory"),
             pytest.param("/models/example.keras", "..", id="parent-directory"),

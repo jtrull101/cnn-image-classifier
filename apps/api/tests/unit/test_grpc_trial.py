@@ -227,12 +227,12 @@ async def test_download_stream_releases_subscription(
     assert download_events.subscriber_count(job_id) == 0
 
 
-def _context(token: str) -> Mock:
+def _context(token: str, trace_id: str = "1234567890abcdef1234567890abcdef") -> Mock:
     """Build a call with a real trace parent and a bounded deadline."""
     context = Mock(spec=aio.ServicerContext)
     context.invocation_metadata.return_value = (
         ("authorization", f"Bearer {token}"),
-        ("traceparent", "00-1234567890abcdef1234567890abcdef-1122334455667788-01"),
+        ("traceparent", f"00-{trace_id}-1122334455667788-01"),
         ("foo-bin", b"bytes"),
     )
     context.time_remaining.return_value = 10
@@ -455,6 +455,45 @@ async def test_listener_configuration_and_drain(monkeypatch: pytest.MonkeyPatch)
     register.assert_called_once_with(ANY, server)
     service = register.call_args.args[0]
     assert service.app is app and service.health is health
+
+
+async def test_concurrent_worker_trace_ids(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the originating RPC trace on each worker even when two calls overlap."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    token = signer.token(USER_ROLE)
+    parents = ("1" * 32, "2" * 32)
+    barrier = asyncio.Barrier(len(parents))
+    tracer = TracerProvider()
+
+    async def invoke(parent: str) -> None:
+        """Emit a worker log while both RPC spans are active."""
+
+        async def health() -> HealthCheckResponse:
+            """Collect the formatted record on a worker before returning the snapshot."""
+            await barrier.wait()
+            record = logging.makeLogRecord({"msg": "worker"})
+            line = await asyncio.to_thread(JsonFormatter().format, record)
+            assert json.loads(line)["trace_id"] == parent
+            return HealthCheckResponse(
+                status="healthy",
+                models_loaded=0,
+                current_model=None,
+                websocket_connections=0,
+                compute_device=DeviceKind.CPU,
+                gpu_count=0,
+            )
+
+        service = ClassifierService(FastAPI(), health, Telemetry(tracer, Mock()))
+        await service.GetHealth(GetHealthRequest(), _context(token, parent))
+        assert not get_current_span().get_span_context().is_valid
+
+    try:
+        async with asyncio.TaskGroup() as group:
+            for parent in parents:
+                group.create_task(invoke(parent))
+    finally:
+        tracer.shutdown()
 
 
 async def test_internal_error_hides_cause(
@@ -828,6 +867,8 @@ async def test_model_registry_operations(monkeypatch: pytest.MonkeyPatch, name: 
 @pytest.mark.parametrize(
     ("operation", "name"),
     [
+        ("load", "discover"),
+        ("stem", "discover.keras"),
         ("load", "team/model"),
         ("load", "."),
         ("load", ".."),

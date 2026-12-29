@@ -1242,3 +1242,18 @@ Eleven regression cases failed before the fix. All 205 focused tests
 passed afterward, including valid aliases, invalid names and fallback
 selection. All eight validator mutations were killed. Formatting, lint
 and Pyright passed. The Pillow audit still blocks the full check.
+
+### Review of f20f8736 against 6128425b
+
+1. Model addressability failed. The static discovery route shadows metadata
+   for the exact name discover. Reset the streak. Six cases failed before
+   reserving the route segment for aliases and stems. Case variants,
+   prefixes and load remain usable.
+2. Trace propagation passed inspection of the logging formatter and RPC
+   scope. Added an overlapping two-parent worker test for isolation.
+3. Package generation passed inspection of the Hatch hook, contract script
+   and CI steps. The contract check built and verified fresh packages.
+
+All 241 focused tests including OpenAPI passed. All eight validator
+mutations were killed. The full check still stops at the Pillow audit.
+Live verification of the discovery collision is pending a fresh image.
