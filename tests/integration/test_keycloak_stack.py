@@ -1207,6 +1207,10 @@ def test_model_lifecycle_across_transports(stack: _Stack) -> None:
     [
         pytest.param("/tmp/private.keras", grpc.StatusCode.PERMISSION_DENIED, id="outside"),
         pytest.param(
+            "/tmp/discover.keras", grpc.StatusCode.PERMISSION_DENIED, id="outside-reserved"
+        ),
+        pytest.param("/tmp/  .keras", grpc.StatusCode.PERMISSION_DENIED, id="outside-blank"),
+        pytest.param(
             "/app/apps/api/img_classifier_api/static/private.keras",
             grpc.StatusCode.NOT_FOUND,
             id="missing",

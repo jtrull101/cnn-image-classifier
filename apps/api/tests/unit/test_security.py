@@ -66,6 +66,8 @@ class TestPathTraversal:
             "../../../../etc/hosts",
             "/root/.ssh/id_rsa",
             "/tmp/../etc/passwd",
+            pytest.param("/outside/discover.keras", id="forbidden-reserved-stem"),
+            pytest.param("/outside/  .keras", id="forbidden-blank-stem"),
             # URL-encoded variants (must be caught if path is decoded before the guard)
             "..%2Fetc%2Fpasswd",
             "%2e%2e%2fetc%2fpasswd",

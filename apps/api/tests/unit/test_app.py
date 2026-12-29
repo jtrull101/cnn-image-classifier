@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from img_classifier_api.app import ModelManager, app
+from img_classifier_api.model_paths import model_load_name
 from img_classifier_api.schemas import PredictionResponse
 
 pytestmark = pytest.mark.unit
@@ -34,6 +35,28 @@ class TestSmoke:
 
 class TestModelManager:
     """Test the ModelManager class."""
+
+    @pytest.mark.parametrize(
+        ("path", "alias", "expected"),
+        [
+            pytest.param("/models/a.keras", None, "a", id="derive-stem"),
+            pytest.param("/models/discover.keras", "b", "b", id="alias-replaces-reserved"),
+            pytest.param("/models/discover.keras", None, ValueError, id="reserved-stem"),
+            pytest.param("/outside/a.keras", "b", PermissionError, id="alias-cannot-bypass-root"),
+            pytest.param("/outside/discover.keras", None, PermissionError, id="deny-before-stem"),
+            pytest.param("/outside/a.keras", "", ValueError, id="explicit-blank"),
+        ],
+    )
+    def test_model_load_name(
+        self, path: str, alias: str | None, expected: str | type[Exception]
+    ) -> None:
+        """Distinguish explicit input errors from inferred names outside the allowed roots."""
+        directories = (Path("/other"), Path("/models"))
+        if isinstance(expected, str):
+            assert model_load_name(Path(path), alias, directories) == expected
+        else:
+            with pytest.raises(expected):
+                model_load_name(Path(path), alias, directories)
 
     @pytest.fixture
     def manager(self) -> ModelManager:

@@ -1501,3 +1501,29 @@ async def test_signed_download_privacy(
         assert secret not in http.model_dump_json()
         assert secret not in str(read)
         assert secret not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        pytest.param("discover.keras", id="reserved-stem"),
+        pytest.param("  .keras", id="blank-stem"),
+        pytest.param("model.keras", id="valid-stem"),
+    ],
+)
+async def test_forbidden_model_path_precedes_stem_validation(
+    monkeypatch: pytest.MonkeyPatch, filename: str
+) -> None:
+    """Deny loading outside the configured roots regardless of the inferred alias."""
+    signer = Signer.generate()
+    signer.trust(monkeypatch)
+    context = _context(signer.token(CREATOR_ROLE))
+    context.code.return_value = StatusCode.PERMISSION_DENIED
+    app = FastAPI()
+    manager = app.state.model_manager = Mock()
+    service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
+    monkeypatch.setattr(grpc_trial.models, "_get_allowed_model_dirs", lambda: [Path("/models")])
+    with pytest.raises(aio.AbortError):
+        await service.LoadModel(rpc.LoadModelRequest(model_path=f"/outside/{filename}"), context)
+    context.abort.assert_awaited_once_with(StatusCode.PERMISSION_DENIED, ANY)
+    assert not manager.mock_calls

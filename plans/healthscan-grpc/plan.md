@@ -1480,3 +1480,22 @@ repeatability must run on the repaired revision.
 A clean mutmut run killed all four startup helper mutants. The existing
 incremental cache missed their test mapping. Format, lint and type checks
 passed. The dependency audit still fails on Pillow CVE-2026-137940.
+
+### Model path rejection order
+
+- [x] Reproduce forbidden paths being treated as invalid filename stems.
+- [x] Check confinement before deriving names on HTTP and gRPC.
+- [x] Verify allowed invalid stems, outside paths and valid model loading.
+
+HealthScanAI 0720655 passed five parity, 16 chaos and six load cases on
+2f24005b. Its first eight-worker Python suite failed on one forbidden
+path. Python 3.13 inferred a dot stem and returned 400 before checking
+confinement. Five HTTP and RPC cases reproduced the error. Explicit
+aliases still validate at the boundary. Only allowed paths supply stems.
+
+After the repair all 206 focused cases, 2,757 Python tests and 137 browser
+tests passed. Mutmut killed all ten model_load_name mutants. Formatting,
+lint and types passed. The Pillow audit still blocks make check.
+
+- [ ] Run the two new live denied-path cases and repeat the full suites
+  including stress, load and chaos on the combined revision.

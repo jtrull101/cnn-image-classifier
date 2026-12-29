@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from img_classifier_api.model_paths import DISCOVERY_SEGMENT, is_addressable_model_name
+from img_classifier_api.model_paths import DISCOVERY_SEGMENT, model_load_name
 from img_classifier_api.pagination import (
     DEFAULT_PAGE_SIZE,
     MAX_NAME_BYTES,
@@ -167,11 +167,14 @@ async def load_model_file(app: FastAPI, request_body: LoadModelRequest) -> LoadM
     model_manager = app.state.model_manager
     try:
         safe_path = Path(request_body.model_path).resolve()
-        name = safe_path.stem if request_body.model_name is None else request_body.model_name
-        if not request_body.model_path.strip() or not is_addressable_model_name(name):
+        if not request_body.model_path.strip():
             raise HTTPException(400, "Invalid model path or name")
         allowed_dirs = _get_allowed_model_dirs()
-        if not any(safe_path.is_relative_to(allowed) for allowed in allowed_dirs):
+        try:
+            name = model_load_name(safe_path, request_body.model_name, allowed_dirs)
+        except ValueError as error:
+            raise HTTPException(400, "Invalid model path or name") from error
+        except PermissionError:
             logger.warning(
                 "Refused model path %s; allowed directories: %s",
                 safe_path,
