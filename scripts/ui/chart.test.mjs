@@ -2,6 +2,7 @@
 import { resolveObjectURL } from "node:buffer";
 import training from "./build/training.mjs";
 import inventory from "./build/inventory.mjs";
+import models from "./build/models.mjs";
 import comparison from "./build/comparison.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -516,5 +517,55 @@ for (const [alias, segment] of [
 ]) {
   test(`model path preserves ${alias} as one segment`, () => {
     assert.equal(inventory.modelPath(alias), `/api/v1/models/${segment}`);
+  });
+}
+
+for (const [scenario, current, refused] of [
+  ["active", "middle", false],
+  ["inactive", "zulu", false],
+  ["refused", "middle", true],
+]) {
+  test(`model unload: ${scenario}`, async () => {
+    const events = [];
+    const state = {
+      ...models,
+      models: ["alpha", "middle", "zulu"].map(name => ({ name })),
+      currentModel: current,
+      confirmUnloadName: "middle",
+      /** Record the state visible until the server reports the next active name. */
+      async fetchModels() {
+        events.push(["refresh", this.currentModel, this.unloading]);
+        this.currentModel = "zulu";
+      },
+    };
+    globalThis.window = {
+      utils: { api: { ...inventory,
+        /** Capture dispatch before the API responds. */
+        async delete(path) {
+          events.push([path, state.confirmUnloadName, state.unloading]);
+          if (refused) throw new Error("unavailable");
+        },
+      } },
+      /** Capture user-visible outcomes. */
+      showToast(message, kind) { events.push([message, kind]); },
+    };
+    globalThis.Alpine = {
+      /** Record the selected global store and model. */
+      store(key) { return { setActiveModel: name => events.push([key, name]) }; },
+    };
+    try {
+      await state.unloadModel("middle");
+      assert.deepEqual(events, [
+        ["/api/v1/models/middle", null, "middle"],
+        ...(scenario === "active" ? [["app", null], ["refresh", null, "middle"]] : []),
+        refused ? ["Failed to unload middle", "error"] : ["Unloaded: middle", "success"],
+      ]);
+      assert.equal(state.unloading, null);
+      assert.equal(state.currentModel, refused ? current : "zulu");
+      assert.deepEqual(state.models.map(m => m.name), refused ? ["alpha", "middle", "zulu"] : ["alpha", "zulu"]);
+    } finally {
+      delete globalThis.Alpine;
+      delete globalThis.window;
+    }
   });
 }

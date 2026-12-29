@@ -224,3 +224,47 @@ def test_model_action_preserves_alias(
             page.evaluate("name => modelSelector().activateModel(name)", alias)
     suffix = "" if action == "unload" else "/activate"
     assert sent.value.url == f"{live_server_url}/api/v1/models/{segment}{suffix}"
+
+
+@pytest.mark.parametrize(
+    ("delete_status", "refresh_status", "expected"),
+    [
+        pytest.param(200, 200, "zulu", id="registration-order"),
+        pytest.param(200, 503, None, id="refresh-unavailable"),
+        pytest.param(503, 200, "middle", id="delete-refused"),
+    ],
+)
+def test_unload_uses_authoritative_selection(
+    page: Page, live_server_url: str, delete_status: int, refresh_status: int, expected: str | None
+) -> None:
+    """Never guess the active model from a sorted list after deleting the current one."""
+    model = MODELS_ONE_LOADED["models"][0]
+    first, active, last = [dict(model, name=name) for name in ("alpha", "middle", "zulu")]
+    _goto_models(
+        page, live_server_url, {"models": [first, active, last], "current_model": "middle"}
+    )
+    page.route(
+        "**/api/v1/models",
+        lambda route: route.fulfill(
+            status=refresh_status, json={"models": [first, last], "current_model": "zulu"}
+        ),
+    )
+    page.route(
+        "**/api/v1/models/middle",
+        lambda route: route.fulfill(status=delete_status, json={"message": "unload"}),
+    )
+    cards = page.locator(".model-card")
+    selected = cards.filter(has_text="middle")
+    selected.get_by_role("button", name="Unload").click()
+    dialog = page.locator('[x-show="confirmUnloadName"]')
+    with page.expect_response(lambda res: res.request.method == "DELETE"):
+        dialog.get_by_role("button", name="Unload", exact=True).click()
+    if delete_status != 200:
+        expect(page.get_by_text("Failed to unload middle", exact=True)).to_be_visible()
+    expect(selected).to_have_count(int(delete_status != 200))
+    if expected is None:
+        expect(page.locator(".model-card-active")).to_have_count(0)
+        expect(page.get_by_text("Failed to load models", exact=True)).to_be_visible()
+    else:
+        expect(page.locator(".model-card-active h3")).to_have_text(expected)
+    assert page.evaluate('Alpine.store("app").activeModel') == expected

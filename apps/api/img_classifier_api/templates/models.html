@@ -381,8 +381,10 @@ function modelManagerPage() {
                 await window.utils.api.delete(window.utils.api.modelPath(modelName));
                 this.models = this.models.filter(m => m.name !== modelName);
                 if (this.currentModel === modelName) {
-                    this.currentModel = this.models.length > 0 ? this.models[0].name : null;
-                    Alpine.store("app").setActiveModel(this.currentModel);
+                    // The registry chooses by registration order, but the inventory is sorted.
+                    this.currentModel = null;
+                    Alpine.store("app").setActiveModel(null);
+                    await this.fetchModels();
                 }
                 window.showToast(`Unloaded: ${modelName}`, "success");
             } catch (e) {

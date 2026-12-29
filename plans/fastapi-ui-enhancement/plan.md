@@ -484,3 +484,19 @@ entire inventory pagination loop body, preventing the cursor advancing.
 The JSON report confirmed every mutation of modelPath was killed.
 A live test loads an alias over RPC and uses HTTP to activate and unload
 it, then checks the complete registry against its original state.
+
+### Active model after unload
+
+- [x] Reproduce incorrect active selection with two surviving models whose
+  alphabetical order differs from registration order.
+- [x] Refresh the server selection after unloading the active model.
+- [x] Verify success, failed refresh and failed deletion without guessing
+  which surviving model is active.
+
+Review of 25957e1a found the selection bug. The history and prediction
+reviews found no further issues. The review streak restarts with the fix.
+Browser tests reproduced both wrong selections before the change. All 38
+browser and 38 JavaScript cases now pass, including a refused delete and a
+failed inventory refresh. Stryker killed all 19 unload mutants. Across the
+suite it killed 216 and timed out on one inventory mutant. Live integration,
+stress and load checks on this revision remain outstanding.
