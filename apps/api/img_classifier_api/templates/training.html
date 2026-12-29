@@ -645,6 +645,13 @@ function trainingPage() {
                 }
             }
             this.jobs = rows.map(job => finished.get(job.job_id) || job);
+            for (const job of this.jobs) {
+                if (job.job_id === this.interruptedJob &&
+                    ["completed", "failed", "cancelled"].includes(job.status)) {
+                    this.currentJob = job;
+                    this.interruptedJob = null;
+                }
+            }
         },
 
         /** Release the subscription when leaving the page. */

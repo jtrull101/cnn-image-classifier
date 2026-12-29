@@ -468,6 +468,7 @@ test("repeated interruptions release every stream within the update budget", () 
     stream.send("running");
     stream.onerror();
     state.dismissInterruption();
+    state.mergeJobs([{ job_id: "a/b", status: "completed" }]);
     stream.send("completed");
     assert.equal(state.isTraining, false);
     assert.equal(state.currentJob, null);
@@ -476,3 +477,32 @@ test("repeated interruptions release every stream within the update budget", () 
   assert.equal(state.opened.length, cycles);
   assert.ok(performance.now() - start < budgetMs);
 });
+
+for (const status of ["completed", "failed", "cancelled"]) {
+  test(`refresh resolves a disconnected job on ${status} only for the same selection`, () => {
+    const state = trainingState();
+    state.selectJob("a/b");
+    state.stream.send("running");
+    state.stream.onerror();
+    const final = { job_id: "a/b", status };
+    const other = { job_id: "other", status };
+    for (const rows of [[], [other], [{ job_id: "a/b", status: "running" }]]) {
+      state.mergeJobs(rows);
+      assert.equal(state.currentJob.status, "running");
+      assert.equal(state.interruptedJob, "a/b");
+    }
+    state.mergeJobs([other, final]);
+    assert.equal(state.currentJob, final);
+    assert.equal(state.interruptedJob, null);
+    assert.equal(state.isTraining, false);
+    state.selectJob("other");
+    state.mergeJobs([final, other]);
+    assert.equal(state.currentJob, null);
+    assert.equal(state.isTraining, true);
+    state.stream.onerror();
+    state.dismissInterruption();
+    state.mergeJobs([other]);
+    assert.equal(state.currentJob, null);
+    assert.equal(state.isTraining, false);
+  });
+}

@@ -432,3 +432,24 @@ cancelling, polling, resubmitting or assuming the job ended.
 Axe found low contrast during button color transitions. Both actions now
 change immediately. Axe and overflow checks passed at 320, 375 and 1280 pixels
 for both errors. The Pillow audit still blocks the full check.
+
+### Refresh after a training disconnect
+
+- [x] Reproduce an interrupted selection remaining locked after a terminal refresh.
+- [x] Reconcile only matching terminal updates and protect later selections.
+- [x] Verify success, failure, cancellation, stale lists and mutations.
+
+Review of 61491c50 found that a final list snapshot left the interrupted
+selection locked. Three unit cases failed before the fix. A refresh now
+resolves the matching selection on completion, failure or cancellation.
+A missing row, running job or different ID cannot release it.
+
+| Scope | Result |
+| --- | --- |
+| Unit and positive | All three terminal states passed. |
+| Integration and chaos | 12 Chromium cases passed, including refresh after stream loss and live cancellation. |
+| Negative | Stale responses left dismissed and replacement selections alone. |
+| Load and stress | 5,000 interruption cycles including stale list delivery passed in one second. |
+| Mutation | Killed 86 training mutations. One unrelated inventory timeout. |
+
+The finding resets the review streak. The full check stopped at the Pillow audit.

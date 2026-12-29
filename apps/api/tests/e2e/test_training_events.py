@@ -11,10 +11,12 @@ pytestmark = pytest.mark.e2e
 
 
 @pytest.mark.parametrize("terminal", ["completed", "failed", "cancelled"])
-def test_training_events(page: Page, live_server_url: str, terminal: str) -> None:
-    """Resume an interrupted training stream without submitting or polling twice."""
+@pytest.mark.parametrize("recovery", ["resume", "refresh"])
+def test_training_events(page: Page, live_server_url: str, terminal: str, recovery: str) -> None:
+    """Recover an interrupted training stream without submitting or polling twice."""
     requests: list[str] = []
     refresh = False
+    terminal_list = False
     job = {"job_id": "trial", "status": "queued", "created_at": "2026-01-01T00:00:00Z"}
 
     def serve(route: Route) -> None:
@@ -25,6 +27,8 @@ def test_training_events(page: Page, live_server_url: str, terminal: str) -> Non
             route.fulfill(json=job)
         elif path == "jobs?limit=10":
             jobs = [job] if "start" in requests else []
+            if terminal_list:
+                jobs = [{**job, "status": terminal}]
             if refresh:
                 jobs.append({**job, "job_id": "another"})
             route.fulfill(json={"jobs": jobs})
@@ -44,17 +48,22 @@ def test_training_events(page: Page, live_server_url: str, terminal: str) -> Non
     expect(resume).to_be_visible()
     status = page.locator('[x-text^="currentJob?.status"]')
     expect(status).to_have_text("running")
-    resume.click()
+    if recovery == "refresh":
+        terminal_list = True
+        page.get_by_role("button", name="Refresh", exact=True).click()
+    else:
+        resume.click()
     expect(status).to_have_text(terminal)
     expect(page.get_by_role("button", name="Start Training", exact=True)).to_be_enabled()
     expect(resume).to_have_count(0)
+    terminal_list = False
     refresh = True
     page.get_by_role("button", name="Refresh", exact=True).click()
     recent = page.locator('[x-text="job.status"]')
     expect(recent).to_have_count(2)
     expect(recent.first).to_have_text(terminal)
     assert requests.count("start") == 1
-    assert requests.count("jobs/trial/events") == 2
+    assert requests.count("jobs/trial/events") == (2 if recovery == "resume" else 1)
     assert not any(path.startswith("status/") for path in requests)
 
 
