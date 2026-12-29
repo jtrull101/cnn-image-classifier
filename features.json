@@ -128,7 +128,7 @@
       "make chart-test",
       "make chart-mutation"
     ],
-    "notes": "Training teardown discards late submissions. Both menus identify the current page on six routes and fit eight widths with long model names. Batch progress and warnings omit filenames. Verified 400 signed-in deliveries. Batch page pending. Analytics startup now uses the test session database. Guide covers all 35 OpenAPI operations. Offline dashboard verified with complete inventories and resumable training events. Changing comparison models clears stale scores and errors. Replacing an upload discards stale previews and releases comparison blob URLs. Failed image reads allow reselection. Retries hide stale scores and replace charts. Batch, history and analytics pages remain pending."
+    "notes": "Interrupted training updates can be dismissed without cancellation. Training teardown discards late submissions. Both menus identify the current page on six routes and fit eight widths with long model names. Batch progress and warnings omit filenames. Verified 400 signed-in deliveries. Batch page pending. Analytics startup now uses the test session database. Guide covers all 35 OpenAPI operations. Offline dashboard verified with complete inventories and resumable training events. Changing comparison models clears stale scores and errors. Replacing an upload discards stale previews and releases comparison blob URLs. Failed image reads allow reselection. Retries hide stale scores and replace charts. Batch, history and analytics pages remain pending."
   },
   {
     "id": "fix-api-training-model-path",

@@ -317,9 +317,11 @@
         <div class="space-y-6">
             <template x-if="interruptedJob">
                 <div role="alert" class="alert bg-base-100 text-base-content border-error">
-                    <span>Training updates disconnected.</span>
-                    <button type="button" class="btn btn-sm btn-outline"
+                    <span>Training updates disconnected. Stopping updates does not cancel training.</span>
+                    <button type="button" class="btn transition-none btn-sm btn-outline"
                             @click="selectJob(interruptedJob)">Resume training updates</button>
+                    <button type="button" class="btn transition-none btn-sm btn-outline"
+                            @click="dismissInterruption()">Stop watching</button>
                 </div>
             </template>
             <!-- Current Job Status -->
@@ -589,6 +591,13 @@ function trainingPage() {
         /** Keep submission locked while a job is active or awaiting reconnection. */
         get isTraining() {
             return Boolean(this.submitting || this.stream || this.interruptedJob);
+        },
+
+        /** Release a disconnected selection without changing the job on the server. */
+        dismissInterruption() {
+            if (!this.interruptedJob) return;
+            this.interruptedJob = null;
+            this.currentJob = null;
         },
 
         /** Watch one job at a time and retain its last snapshot across disconnects. */

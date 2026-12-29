@@ -131,3 +131,47 @@ def test_training_teardown_during_submission(
         }"""
     )
     assert result == [True, True, True, None, []]
+
+
+@pytest.mark.parametrize("status", [404, 503])
+def test_dismiss_interrupted_training(page: Page, live_server_url: str, status: int) -> None:
+    """Release a disconnected selection without assuming the underlying job stopped."""
+    requests: list[str] = []
+
+    def serve(route: Route) -> None:
+        """Lose the connection before a cancellation or temporary outage."""
+        path = route.request.url.split("/training/")[1]
+        requests.append(path)
+        if path == "start":
+            route.fulfill(json={"job_id": "trial"})
+        elif path == "jobs?limit=10":
+            route.fulfill(json={"jobs": []})
+        elif path == "jobs/trial/events" and requests.count(path) == 1:
+            data = json.dumps({"job_id": "trial", "status": "running"})
+            route.fulfill(content_type="text/event-stream", body=f"data: {data}\n\n")
+        else:
+            route.fulfill(status=status)
+
+    page.route("**/api/v1/training/**", serve)
+    page.goto(f"{live_server_url}/train")
+    page.locator('[x-model="form.dataset_path"]').fill("sample")
+    page.locator('[x-model="form.project_name"]').fill("trial")
+    start = page.get_by_role("button", name="Start Training", exact=True)
+    start.click()
+    resume = page.get_by_role("button", name="Resume training updates")
+    resume.click()
+    expect(resume).to_be_visible()
+    expect(page.get_by_role("button", name="Training in Progress")).to_be_disabled()
+    dismiss = page.get_by_role("button", name="Stop watching")
+    assert dismiss.count() == 1
+    for action in (resume, dismiss):
+        assert action.evaluate("el => getComputedStyle(el).transitionProperty") == "none"
+    dismiss.click()
+    expect(resume).to_have_count(0)
+    expect(start).to_be_enabled()
+    expect(page.get_by_role("heading", name="Training Status")).to_be_hidden()
+    assert [path for path in requests if path != "jobs?limit=10"] == [
+        "start",
+        "jobs/trial/events",
+        "jobs/trial/events",
+    ]

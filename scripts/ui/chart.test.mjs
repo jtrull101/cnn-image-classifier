@@ -432,3 +432,47 @@ for (const active of [false, true]) {
     if (active) assert.equal(state.opened[0].closed, 1);
   });
 }
+
+test("dismiss interrupted updates without cancelling or losing a later stream", () => {
+  const state = trainingState();
+  state.selectJob("a/b");
+  const [first] = state.opened;
+  first.send("running");
+  state.dismissInterruption();
+  assert.equal(state.currentJob.status, "running");
+  first.onerror();
+  state.selectJob(state.interruptedJob);
+  const retry = state.stream;
+  retry.onerror();
+  state.dismissInterruption();
+  assert.equal(state.interruptedJob, null);
+  assert.equal(state.currentJob, null);
+  assert.equal(state.isTraining, false);
+  assert.equal(state.opened.length, 2);
+  state.selectJob("other");
+  retry.send("completed");
+  first.onerror();
+  assert.equal(state.interruptedJob, null);
+  assert.equal(state.currentJob, null);
+  assert.equal(state.stream, state.opened[2]);
+});
+
+test("repeated interruptions release every stream within the update budget", () => {
+  const cycles = 5000;
+  const budgetMs = 1000;
+  const state = trainingState();
+  const start = performance.now();
+  for (let index = 0; index < cycles; index++) {
+    state.selectJob("a/b");
+    const stream = state.stream;
+    stream.send("running");
+    stream.onerror();
+    state.dismissInterruption();
+    stream.send("completed");
+    assert.equal(state.isTraining, false);
+    assert.equal(state.currentJob, null);
+    assert.equal(stream.closed, 1);
+  }
+  assert.equal(state.opened.length, cycles);
+  assert.ok(performance.now() - start < budgetMs);
+});

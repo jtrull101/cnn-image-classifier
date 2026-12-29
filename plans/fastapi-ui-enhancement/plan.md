@@ -410,3 +410,25 @@ Rapid switching and sustained updates passed in the chart suite. Stryker killed
 all 71 training mutations in the extracted subscription logic. The submission
 handler itself has browser coverage only. One inventory mutation timed out.
 The Pillow audit still blocks the full check.
+
+### Recover from a missed cancellation
+
+EventSource hides HTTP status from the page. A disconnected job may have been
+removed or may still be running. Let the user stop watching explicitly without
+cancelling, polling, resubmitting or assuming the job ended.
+
+- [x] Reproduce a failed reconnect after cancellation and test the release action.
+- [x] Preserve resume on transient errors and prevent stale events from changing a new job.
+- [x] Verify unit, browser, success, rejection, repeated disconnects, load and mutations.
+
+| Coverage | Result |
+| --- | --- |
+| Unit and positive | Passed dismissal, stale callbacks and normal resume in 27 UI tests. |
+| Browser integration | Nine Chromium cases passed, including a live cancellation. |
+| Negative and chaos | Injected 404 and 503 after disconnect. Both recovered without another submission. |
+| Stress and load | 5,000 disconnect and dismissal cycles passed within one second. |
+| Mutation | All 75 training mutants killed. One unrelated inventory timeout. |
+
+Axe found low contrast during button color transitions. Both actions now
+change immediately. Axe and overflow checks passed at 320, 375 and 1280 pixels
+for both errors. The Pillow audit still blocks the full check.
