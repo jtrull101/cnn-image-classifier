@@ -1161,3 +1161,27 @@ This predates download staging and the logger change.
 
 The published pin and HTTP default remain unchanged. No timeouts or load
 thresholds changed. The host remained under heavy I/O pressure.
+
+### Redirect failures and archive publication
+
+- [x] Reproduce signed Kaggle redirect leakage and verify both logging formats.
+- [x] Check visibility and deletion while an archive is still extracting.
+- [x] Keep incomplete files private and publish only the finished directory without replacement.
+
+Review of 60990eec exposed an HTTP 403 signed redirect in the Kaggle
+exception log and a partially extracted directory in the inventory. Both
+download paths now log only error type and traceback frames. Archive workers
+extract beside the datasets root and publish with an exclusive directory
+rename. This needs a writable parent on the same filesystem. An unsupported
+move fails the job without publishing a partial dataset.
+
+| Scope | Evidence |
+| --- | --- |
+| Unit, positive and negative | 295 focused cases passed, including JSON and plain logs and refusal to replace existing directories. |
+| Integration and chaos | Linux filesystem tests held extraction open through listing and deletion. A simulated disk failure preserved a competing replacement. Local TLS cases passed. |
+| Stress | Eight contenders produced one owner. All eight lost to an existing empty directory. |
+| Mutation | Restoring raw exceptions and removing the no-replace flag failed four cases. |
+| Load | Real client checks on the new revision remain pending. |
+
+Linux exercised renameat2. Windows and macOS call selection used mocks.
+The Pillow audit blocks make check. No timeouts or coverage limits changed.

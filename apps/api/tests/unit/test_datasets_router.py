@@ -1,17 +1,20 @@
 """Unit tests for the datasets router."""
 
 import asyncio
+import logging
 import zipfile
 from datetime import datetime
 from pathlib import Path
-from threading import Barrier
+from threading import Barrier, Event
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from img_classifier_api.app import app
+from img_classifier_api.logging_setup import JsonFormatter
 from img_classifier_api.openbao import (
     KaggleCredentials,
     SecretStoreError,
@@ -763,3 +766,154 @@ async def test_download_cannot_replace_an_existing_archive(
     assert sample.read_bytes() == b"first"
     assert (await datasets_module.get_download_status(queued.job_id)).status == "failed"
     assert list(tmp_path.iterdir()) == [original]
+
+
+@pytest.mark.parametrize("source", ["url", "kaggle"])
+async def test_redirect_failures_keep_signed_queries_private(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, source: str
+) -> None:
+    """Log the HTTP error type and frames without leaking redirected query credentials."""
+    token = "private-redirect-value"
+    signed = httpx.Request("GET", f"https://cdn.example.com/archive.zip?signature={token}")
+
+    def reject(url: str, destination: Path, headers: dict[str, str]) -> None:
+        """Use the actual exception HTTPX raises after following a signed link."""
+        httpx.Response(403, request=signed).raise_for_status()
+
+    monkeypatch.setattr(datasets_module, "_download_file", reject)
+    monkeypatch.setattr(datasets_module, "_datasets_dir", lambda: tmp_path)
+    tasks = datasets_module.BackgroundTasks()
+    if source == "url":
+        queued = await datasets_module.download_dataset_from_url(
+            DownloadUrlRequest(url="https://example.com/archive.zip"), tasks
+        )
+    else:
+        with _vault_returns():
+            queued = await datasets_module.download_dataset_from_kaggle(
+                KaggleDownloadRequest(dataset="owner/images"), tasks
+            )
+    await tasks()
+    job = await datasets_module.get_download_status(queued.job_id)
+    assert job.status == "failed"
+    assert job.error == "Download failed"
+    assert token not in job.model_dump_json()
+    record = next(item for item in caplog.records if item.name == datasets_module.__name__)
+    for formatter in (logging.Formatter(), JsonFormatter()):
+        line = formatter.format(record)
+        assert "HTTPStatusError" in line
+        assert queued.job_id in line
+        assert token not in line
+
+
+@pytest.mark.parametrize("failure", [False, True], ids=["complete", "disk-error"])
+async def test_archive_stays_private_until_complete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: bool
+) -> None:
+    """Incomplete files cannot be listed or deleted and a failed job cannot erase a new one."""
+    root = tmp_path / "datasets"
+    root.mkdir()
+    destination = root / "images"
+    loop = asyncio.get_running_loop()
+    started = asyncio.Event()
+    resume = Event()
+
+    def origin(url: str, path: Path, headers: dict[str, str]) -> None:
+        """Supply a real ZIP to the normal download worker."""
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("image.jpg", b"first")
+
+    def extract(archive: zipfile.ZipFile, path: Path) -> None:
+        """Hold a partially written archive open during listing and deletion."""
+        (path / "partial").write_bytes(b"incomplete")
+        loop.call_soon_threadsafe(started.set)
+        assert resume.wait(timeout=10)
+        if failure:
+            raise OSError("disk error")
+        (path / "partial").unlink()
+        archive.extract("image.jpg", path)
+
+    monkeypatch.setattr(datasets_module, "_download_file", origin)
+    monkeypatch.setattr(datasets_module, "_datasets_dir", lambda: root)
+    monkeypatch.setattr(zipfile.ZipFile, "extractall", extract)
+    tasks = datasets_module.BackgroundTasks()
+    queued = await datasets_module.download_dataset_from_url(
+        DownloadUrlRequest(url="https://example.com/images.zip"), tasks
+    )
+    worker = asyncio.create_task(tasks())
+    try:
+        await asyncio.wait_for(started.wait(), timeout=10)
+        listing = datasets_module.dataset_page(root, 10, None, 0)
+        assert listing.total == 0
+        assert not destination.exists()
+        with pytest.raises(HTTPException) as missing:
+            await datasets_module.delete_dataset("images")
+        assert missing.value.status_code == 404
+        if failure:
+            destination.mkdir()
+            (destination / "image.jpg").write_bytes(b"replacement")
+    finally:
+        resume.set()
+        await worker
+    job = await datasets_module.get_download_status(queued.job_id)
+    assert job.status == ("failed" if failure else "completed")
+    assert (destination / "image.jpg").read_bytes() == (b"replacement" if failure else b"first")
+    assert list(tmp_path.iterdir()) == [root]
+    assert list(root.iterdir()) == [destination]
+
+
+@pytest.mark.parametrize("reserved", [False, True], ids=["competing-jobs", "empty-reservation"])
+async def test_archive_publication_preserves_first_owner(tmp_path: Path, reserved: bool) -> None:
+    """Concurrent publishers cannot combine files or replace even an empty directory."""
+    destination = tmp_path / "dataset"
+    if reserved:
+        destination.mkdir()
+    publishers = 8
+    ready = asyncio.Barrier(publishers)
+
+    async def publish(index: int) -> bool:
+        """Try to publish one distinguishable directory once all contenders are ready."""
+        staged = tmp_path / str(index)
+        staged.mkdir()
+        (staged / str(index)).write_text(str(index))
+        await ready.wait()
+        try:
+            await asyncio.to_thread(datasets_module._publish_directory, staged, destination)
+        except FileExistsError:
+            assert (staged / str(index)).read_text() == str(index)
+            return False
+        return True
+
+    winners = await asyncio.gather(*(publish(index) for index in range(publishers)))
+    if reserved:
+        assert not any(winners)
+        assert list(destination.iterdir()) == []
+    else:
+        assert sum(winners) == 1
+        winner = str(winners.index(True))
+        assert list(destination.iterdir()) == [destination / winner]
+        assert (destination / winner).read_text() == winner
+
+
+@pytest.mark.parametrize("platform", ["win32", "darwin", "linux"])
+def test_publish_directory_uses_native_no_replace(platform: str) -> None:
+    """Select an exclusive move even on platforms where a plain rename overwrites."""
+    source, target = Path("source"), Path("target")
+    with (
+        patch("sys.platform", platform),
+        patch.object(Path, "rename", autospec=True) as rename,
+        patch.object(datasets_module.ctypes, "CDLL") as load,
+    ):
+        libc = load.return_value
+        libc.renamex_np.return_value = 0
+        libc.renameat2.return_value = 0
+        datasets_module._publish_directory(source, target)
+    if platform == "win32":
+        rename.assert_called_once_with(source, target)
+        load.assert_not_called()
+    else:
+        rename.assert_not_called()
+        load.assert_called_once_with(None, use_errno=True)
+        if platform == "darwin":
+            libc.renamex_np.assert_called_once_with(b"source", b"target", 4)
+        else:
+            libc.renameat2.assert_called_once_with(-100, b"source", -100, b"target", 1)

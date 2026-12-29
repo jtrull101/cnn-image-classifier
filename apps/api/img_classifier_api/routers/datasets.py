@@ -9,9 +9,12 @@ Downloaded archives (ZIP) are automatically extracted.
 
 import asyncio
 import base64
+import ctypes
 import logging
+import os
 import re
 import shutil
+import sys
 import uuid
 import zipfile
 from collections.abc import AsyncGenerator
@@ -19,7 +22,7 @@ from contextlib import aclosing
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
@@ -55,6 +58,9 @@ logger = logging.getLogger(__name__)
 _KAGGLE_DATASET = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 _DOWNLOAD_FAILED = "Download failed"
+_AT_FDCWD = -100
+_RENAME_NOREPLACE = 1
+_RENAME_EXCL = 4
 
 router = APIRouter()
 
@@ -92,9 +98,39 @@ def _download_file(url: str, destination: Path, headers: dict[str, str]) -> None
     download(url, destination, headers)
 
 
+def _download_traceback(exc: Exception) -> RuntimeError:
+    """Keep the failure type and frames without the signed redirect URL or cause chain."""
+    return RuntimeError(type(exc).__name__).with_traceback(exc.__traceback__)
+
+
 def _failure_message(exc: Exception) -> str:
     """What a failed job tells the client: a refusal's own message, otherwise a fixed one."""
     return str(exc) if isinstance(exc, DownloadRefused) else _DOWNLOAD_FAILED
+
+
+def _publish_directory(staged: Path, destination: Path) -> None:
+    """Rename a complete dataset without replacing even an empty competing directory."""
+    if sys.platform == "win32":
+        staged.rename(destination)
+        return
+    # POSIX rename alone can replace an empty directory between an existence check and rename.
+    libc = ctypes.CDLL(None, use_errno=True)
+    source, target = os.fsencode(staged), os.fsencode(destination)
+    if sys.platform == "darwin":
+        result = libc.renamex_np(source, target, _RENAME_EXCL)
+    else:
+        result = libc.renameat2(_AT_FDCWD, source, _AT_FDCWD, target, _RENAME_NOREPLACE)
+    if result:
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), destination)
+
+
+def _publish_archive(archive: Path, destination: Path) -> None:
+    """Extract outside the dataset inventory, then publish on the same volume."""
+    with TemporaryDirectory(dir=archive.parent.parent) as private:
+        staged = Path(private) / "contents"
+        extract_zip(archive, staged, ExtractionLimits.from_environment(), exclusive=True)
+        _publish_directory(staged, destination)
 
 
 def _publish_download(
@@ -106,7 +142,7 @@ def _publish_download(
     try:
         _download_file(url, staging, headers)
         if extract_to is not None and zipfile.is_zipfile(staging):
-            extract_zip(staging, extract_to, ExtractionLimits.from_environment(), exclusive=True)
+            _publish_archive(staging, extract_to)
             return extract_to
         try:
             target.hardlink_to(staging)
@@ -430,9 +466,7 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
         publish_download_status(job_id)
 
     except Exception as exc:
-        # HTTP errors may embed signed URLs. Retain the frames without the message or cause.
-        failure = RuntimeError(type(exc).__name__).with_traceback(exc.__traceback__)
-        logger.exception("URL download job %s failed", job_id, exc_info=failure)
+        logger.exception("URL download job %s failed", job_id, exc_info=_download_traceback(exc))
         download_jobs.update(
             job_id,
             status=DownloadJobStatus.FAILED,
@@ -484,7 +518,7 @@ async def _run_kaggle_download(
         publish_download_status(job_id)
 
     except Exception as exc:
-        logger.exception("Kaggle download job %s failed", job_id)
+        logger.exception("Kaggle download job %s failed", job_id, exc_info=_download_traceback(exc))
         download_jobs.update(
             job_id,
             status=DownloadJobStatus.FAILED,
