@@ -95,3 +95,39 @@ def test_live_training_events(page: Page, live_server_url: str) -> None:
     finally:
         if job_id in training_jobs:
             training_jobs.remove(job_id)
+
+
+@pytest.mark.parametrize("outcome", ["success", "rejected", "disconnected"])
+def test_training_teardown_during_submission(
+    page: Page, live_server_url: str, outcome: str
+) -> None:
+    """Do not refresh jobs or signal success to a page removed during submission."""
+
+    def respond(route: Route) -> None:
+        """Resolve the outstanding submission after component removal."""
+        if outcome == "disconnected":
+            route.abort()
+        elif outcome == "rejected":
+            route.fulfill(status=400, json={"detail": "invalid"})
+        else:
+            route.fulfill(json={"job_id": "late"})
+
+    page.route("**/api/v1/training/start", respond)
+    page.goto(f"{live_server_url}/train")
+    page.locator('[x-model="form.dataset_path"]').fill("sample")
+    page.locator('[x-model="form.project_name"]').fill("trial")
+    result = page.evaluate(
+        """async () => {
+            const root = document.querySelector('[x-data="trainingPage()"]');
+            const state = Alpine.$data(root);
+            const effects = [];
+            window.showToast = () => effects.push("toast");
+            state.loadJobs = () => effects.push("refresh");
+            const response = state.startTraining();
+            const submitted = state.submitting;
+            root.remove();
+            await response;
+            return [submitted, state.destroyed, state.stream === null, state.error, effects];
+        }"""
+    )
+    assert result == [True, True, True, None, []]

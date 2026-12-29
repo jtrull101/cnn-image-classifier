@@ -395,3 +395,18 @@ below the brand at tablet widths and names break inside their status area.
 | Chaos and load | Inapplicable to layout styles with unchanged network and request behavior. |
 
 Pyright and lint passed. The full check stopped at the Pillow audit.
+
+### Training subscription teardown
+
+- [x] Reproduce a delayed training response reopening a subscription after teardown.
+- [x] Guard job selection after teardown while preserving normal resume.
+- [x] Verify unit, browser, positive resume, negative late selection, rapid switching,
+      interrupted streams, sustained events and mutation coverage.
+
+Two unit tests reproduced late subscriptions. A browser test then caught stale
+notifications and refreshes. Seven browser cases passed, including interrupted
+streams, resume, cancellation and late success, rejection and disconnection.
+Rapid switching and sustained updates passed in the chart suite. Stryker killed
+all 71 training mutations in the extracted subscription logic. The submission
+handler itself has browser coverage only. One inventory mutation timed out.
+The Pillow audit still blocks the full check.

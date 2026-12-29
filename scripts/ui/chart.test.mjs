@@ -418,3 +418,17 @@ for (const status of ["completed", "failed", "cancelled"]) {
     assert.deepEqual(state.jobs, [latest, previous, newer]);
   });
 }
+
+for (const active of [false, true]) {
+  test(`late training response after teardown with active stream ${active}`, async () => {
+    const state = trainingState();
+    state.submitting = true;
+    if (active) state.selectJob("other");
+    const pending = Promise.resolve("a/b").then(jobId => state.selectJob(jobId));
+    state.destroy();
+    await pending;
+    assert.equal(state.opened.length, Number(active));
+    assert.equal(state.stream, null);
+    if (active) assert.equal(state.opened[0].closed, 1);
+  });
+}

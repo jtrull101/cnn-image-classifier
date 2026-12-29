@@ -501,6 +501,7 @@ function trainingPage() {
         datasetInfo: null,
         isAnalyzing: false,
         submitting: false,
+        destroyed: false,
         showAdvanced: false,
         error: null,
         currentJob: null,
@@ -565,17 +566,18 @@ function trainingPage() {
                     body: JSON.stringify(this.form)
                 });
 
+                const data = await res.json();
+                if (this.destroyed) return;
                 if (res.ok) {
-                    const data = await res.json();
                     window.showToast('Training job started!', 'success');
                     this.selectJob(data.job_id);
                     this.loadJobs();
                 } else {
-                    const errorData = await res.json();
-                    this.error = errorData.detail || 'Failed to start training';
+                    this.error = data.detail || 'Failed to start training';
                     window.showToast('Failed to start training', 'error');
                 }
             } catch (err) {
+                if (this.destroyed) return;
                 this.error = 'Failed to connect to server';
                 console.error('Training start error:', err);
                 window.showToast('Failed to start training', 'error');
@@ -591,6 +593,7 @@ function trainingPage() {
 
         /** Watch one job at a time and retain its last snapshot across disconnects. */
         selectJob(jobId) {
+            if (this.destroyed) return;
             this.stream?.close();
             if (this.currentJob?.job_id !== jobId) this.currentJob = null;
             this.interruptedJob = null;
@@ -637,6 +640,7 @@ function trainingPage() {
 
         /** Release the subscription when leaving the page. */
         destroy() {
+            this.destroyed = true;
             this.stream?.close();
             this.stream = null;
         },
