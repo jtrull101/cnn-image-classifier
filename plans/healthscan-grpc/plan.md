@@ -1066,3 +1066,17 @@ The regression failed with a missing tag. Reapplied the image handoff from
 edd4051d. All 72 workflow and image isolation checks passed. The test caught
 mismatched suite and build tags and a disabled local load. CI still needs a
 hosted run. No latency or throughput budgets changed.
+
+### Multi-model load fidelity
+
+- [x] Demonstrate that an implicit selection can exercise just one model.
+- [x] Compare the active model and a test-specific loaded alias on every call.
+- [x] Require both predictions and retain four clients, 100 calls and the original p95 budget.
+
+At 7c3a4396 the live test returned only one prediction when required to
+produce two. A separate model instance loaded from a discovered file under a
+unique name now joins the original selection. The isolated stack passed 100
+comparisons with four clients, both named scores per response, probabilities
+and p95 below two seconds. Teardown unloaded the alias and verified the
+original inventory. No production code or performance limits changed.
+The Pillow audit still blocks make check.

@@ -63,6 +63,7 @@ _STACK_UPLOAD_BYTES = 5 * 1024 * 1024
 _REFUSED_URL = "https://127.0.0.1/sample.zip"
 _LOAD_REQUESTS, _LOAD_CLIENTS, _P95_BUDGET_SECONDS = 400, 20, 2.0
 _COMPARISON_REQUESTS, _COMPARISON_CLIENTS = 100, 4
+_COMPARISON_MODELS = 2
 _PORTS_OVERRIDE = """
 services:
   api:
@@ -1183,10 +1184,40 @@ def test_grpc_comparison_parity(stack: _Stack, selection: str) -> None:
             assert actual.predictions["unknown-model"].class_name == "ERROR"
 
 
-def test_grpc_comparison_load(stack: _Stack) -> None:
+@pytest.fixture
+def comparison_models(stack: _Stack) -> Generator[tuple[str, str]]:
+    """Load a separate model instance and restore the registry even if the workload fails."""
+    metadata = _metadata(stack)
+    alias = f"comparison-{uuid.uuid4().hex}"
+    with _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        original = stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
+        assert original.HasField("current_model")
+        files = stub.DiscoverModels(
+            rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
+        )
+        loaded = stub.LoadModel(
+            rpc.LoadModelRequest(model_path=files.model_files[0], model_name=alias),
+            metadata=metadata,
+            timeout=_TIMEOUT,
+        )
+        try:
+            assert loaded.model_name == alias
+            yield original.current_model, alias
+        finally:
+            stub.UnloadModel(
+                rpc.UnloadModelRequest(model_name=alias), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert (
+                stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
+                == original
+            )
+
+
+def test_grpc_comparison_load(stack: _Stack, comparison_models: tuple[str, str]) -> None:
     """Require successful multi-model inference under the trial's four-client workload."""
     metadata = _metadata(stack)
-    request = rpc.ComparePredictionsRequest(image=_sample_image())
+    request = rpc.ComparePredictionsRequest(image=_sample_image(), model_names=comparison_models)
     with _channel(stack) as channel, ThreadPoolExecutor(_COMPARISON_CLIENTS) as pool:
         stub = _warm_stub(channel, metadata)
 
@@ -1194,7 +1225,8 @@ def test_grpc_comparison_load(stack: _Stack) -> None:
             """Time one comparison and require a real prediction for every model."""
             start = time.monotonic()
             scores = stub.ComparePredictions(request, metadata=metadata, timeout=_TIMEOUT)
-            assert scores.predictions
+            assert len(scores.predictions) == _COMPARISON_MODELS
+            assert set(scores.predictions) == set(comparison_models)
             for result in scores.predictions.values():
                 assert result.class_name != "ERROR"
                 assert result.probabilities
