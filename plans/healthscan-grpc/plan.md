@@ -1446,3 +1446,37 @@ before repeatability testing. All seven new contract cases failed before
 regeneration. All 160 prediction, RPC and specification cases passed
 afterward. The SDK matched fresh generation and API compatibility passed.
 The audit still reports CVE-2026-137940 with no fix version.
+
+### Interrupted listener startup
+
+- [x] Reproduce failed and cancelled startup after secure binding.
+- [x] Register shutdown before starting the listener and verify normal drain.
+- [x] Verify release with a real server, lifecycle tests and mutation checks.
+
+Review of 8afaa147 found that the stop callback was missing during startup.
+
+#### Review of 8afaa147 against 6128425b
+
+| Pass | Evidence | Result |
+| --- | --- | --- |
+| 1 | models.html refreshes registry selection and preserves it on refusal | Clean |
+| 2 | grpc-contract.sh compares independently generated Python and Java sources with packages | Clean |
+| 3 | Both watches close nested streams and training publishes cancellation before removal | Clean |
+| 4 | All 19 calls authenticate, eight check creator privileges, reconnects revalidate tokens | Clean |
+| 5 | ci-pipeline.yml isolates PR cancellation from push and dispatch runs | Clean |
+| 6 | grpc_jobs.py registers accepted jobs before storing shared replay receipts | Clean |
+| 7 | history_sync.py batches by the active SQLite limit and rechecks after flush | Clean |
+| 8 | Both prediction endpoints declare typed 413 responses and enforce upload limits | Clean |
+| 9 | safe_download.py revalidates each redirect and strips cross-origin credentials | Clean |
+| 10 | grpc_listener registered shutdown after awaiting startup | Finding, reset streak |
+
+The startup failure and cancellation tests both observed zero stop calls before
+the fix. The running listener case passed. All 105 RPC unit tests passed after
+the change. A local probe interrupted 16 real TLS listeners before start returned
+and rebound every port while retaining the server objects. This probe used a
+fault injection hook. Container integration, shared chaos, stress, load and
+repeatability must run on the repaired revision.
+
+A clean mutmut run killed all four startup helper mutants. The existing
+incremental cache missed their test mapping. Format, lint and type checks
+passed. The dependency audit still fails on Pillow CVE-2026-137940.

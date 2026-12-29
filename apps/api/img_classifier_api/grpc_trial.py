@@ -522,6 +522,12 @@ class ClassifierService(services.ClassifierServiceServicer):
                 await context.abort(StatusCode.NOT_FOUND, "Download not found")
 
 
+async def _start_listener(server: aio.Server, drains: AsyncExitStack) -> None:
+    """Register cleanup before starting because the secure socket is already bound."""
+    drains.push_async_callback(server.stop, _DRAIN_SECONDS)
+    await server.start()
+
+
 @asynccontextmanager
 async def grpc_listener(
     app: FastAPI, health: Health, telemetry: Telemetry
@@ -551,8 +557,7 @@ async def grpc_listener(
     drains = AsyncExitStack()
     await drains.enter_async_context(service.workers)
     try:
-        await server.start()
-        drains.push_async_callback(server.stop, _DRAIN_SECONDS)
+        await _start_listener(server, drains)
         yield port
     finally:
         await drains.aclose()

@@ -423,7 +423,17 @@ async def test_listener_requires_tls(monkeypatch: pytest.MonkeyPatch) -> None:
             pytest.fail("Listener started without mTLS")
 
 
-async def test_listener_configuration_and_drain(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "startup_error",
+    [
+        pytest.param(None, id="running-lifespan-interrupted"),
+        pytest.param(RuntimeError, id="startup-failed"),
+        pytest.param(asyncio.CancelledError, id="startup-cancelled"),
+    ],
+)
+async def test_listener_configuration_and_drain(
+    monkeypatch: pytest.MonkeyPatch, startup_error: type[BaseException] | None
+) -> None:
     """Apply the message limit, certificate roles and secure shutdown on exceptional exit."""
     Signer.generate().trust(monkeypatch)
     monkeypatch.setenv("IMG_CLASSIFIER_GRPC_ADDRESS", " localhost:0 ")
@@ -437,11 +447,14 @@ async def test_listener_configuration_and_drain(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(grpc, "ssl_server_credentials", credentials)
     monkeypatch.setattr(grpc_trial.services, "add_ClassifierServiceServicer_to_server", register)
     app, health, telemetry = FastAPI(), AsyncMock(), Telemetry(Mock(), Mock())
-    with pytest.raises(RuntimeError, match="lifespan interrupted"):
+    if startup_error is not None:
+        server.start.side_effect = startup_error("lifespan interrupted")
+    with pytest.raises(startup_error or RuntimeError, match="lifespan interrupted"):
         async with grpc_trial.grpc_listener(app, health, telemetry) as port:
+            assert startup_error is None
             assert port == 50051
-            server.start.assert_awaited_once_with()
             raise RuntimeError("lifespan interrupted")
+    server.start.assert_awaited_once_with()
     server.stop.assert_awaited_once_with(5)
     create.assert_called_once_with(
         options=(("grpc.max_receive_message_length", 8448), ("grpc.so_reuseport", 0))
