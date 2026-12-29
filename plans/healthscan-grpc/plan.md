@@ -947,3 +947,28 @@ mutation targets are unchanged. The Pillow audit still blocks make check.
   partial comparison failure.
 - [ ] Clear the Pillow audit and verify all remaining checks before merge.
   The five live cases do not replace the full chaos or mutation suites.
+
+### Combined suite verification on b4fba57a
+
+- [x] Compare 63 Python, template, JavaScript and CSS files in image
+  338466d15541 with the clean worktree before running the full image suite.
+- [x] Pass all 112 image cases, including 55 Keycloak stack cases covering
+  both transports, concurrent retries, stream expiry and issuer recovery.
+  The earlier five focused cases are part of this count.
+- [x] Pass 2,488 non-image, non-browser Python cases at 96.88% coverage
+  and 111 browser cases. The 2,384 unit cases are included in the Python total.
+- [x] Run the combined make mutation target. No survivors or uncovered
+  mutants were reported. The gate counts timeouts as detected.
+
+| Target | Killed | Timed out |
+| --- | ---: | ---: |
+| API | 2,004 | 21 |
+| Models | 281 | 14 |
+| UI integrity | 30 | 0 |
+| Dashboard scripts | 177 | 1 |
+
+The timeouts were in event delivery, downloads, HTTP idempotency middleware
+and reservation lookup, model sizing and the dashboard inventory loop.
+No gRPC adapter mutant timed out. The Pillow audit, hosted verification,
+review and repeated concurrency checks remain open. These local checks do
+not establish the HealthScanAI performance criteria.
