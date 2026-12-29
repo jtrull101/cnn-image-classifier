@@ -24,13 +24,14 @@ from img_classifier_api.comparison import (
 )
 from img_classifier_api.crud.predictions import create_prediction
 from img_classifier_api.database import get_db
-from img_classifier_api.schemas import PredictionResponse
+from img_classifier_api.schemas import PredictionResponse, error_response
 from img_classifier_api.upload_limit import max_upload_bytes, read_comparison_image
 
 logger = logging.getLogger(__name__)
 
 _THUMBNAIL_SIZE = (100, 100)
 _MAX_BATCH_FILES = 100
+_UPLOAD_TOO_LARGE = "The image exceeds the configured upload limit"
 
 
 class BatchPredictionResult(BaseModel):
@@ -151,7 +152,16 @@ async def predict_bytes(
 # ---------------------------------------------------------------------------
 
 
-@router.post("/predict", response_model=PredictionResponse)
+@router.post(
+    "/predict",
+    response_model=PredictionResponse,
+    responses={
+        400: error_response("The upload is empty or is not a decodable image"),
+        404: error_response("The requested or active model is unavailable"),
+        413: error_response(_UPLOAD_TOO_LARGE),
+        500: error_response(PREDICTION_FAILED),
+    },
+)
 async def predict_image(
     request: Request,
     *,
@@ -205,7 +215,10 @@ async def predict_image(
     return result
 
 
-@router.post("/predict/batch")
+@router.post(
+    "/predict/batch",
+    responses={400: error_response(f"The batch contains more than {_MAX_BATCH_FILES} files")},
+)
 async def batch_predict(
     request: Request,
     *,
@@ -293,7 +306,14 @@ async def batch_predict(
     )
 
 
-@router.post("/predict/compare", response_model=ComparePredictionResponse)
+@router.post(
+    "/predict/compare",
+    response_model=ComparePredictionResponse,
+    responses={
+        400: error_response("No models are available for comparison"),
+        413: error_response(_UPLOAD_TOO_LARGE),
+    },
+)
 async def compare_predictions(
     request: Request,
     *,

@@ -1419,3 +1419,30 @@ With the 15b42b45 image, HealthScanAI 0720655 passed five parity cases,
 290 focused tests passed on eight workers with the updated tests.
 The parser killed 17 of 17 targeted mutations. Existing cleanup mutation
 decisions remain pending. The Pillow audit still blocks make check.
+
+### Prediction problem responses
+
+- [x] Reproduce missing typed HTTP errors on the prediction operations.
+- [x] Document request-level failures, keeping per-model and per-file
+  results distinct from request rejection.
+- [ ] Verify the regenerated spec, client and live upload boundaries.
+
+### Review of 11b985f1 against 6128425b
+
+1. Watch renewal uses actual cancellation and retained terminal snapshots.
+2. Cleanup fault injection detaches the temporary directory finalizer.
+3. The 19 RPCs build from the packaged schema without tracked bindings.
+4. The listener requires a client certificate and authenticates every RPC.
+5. HTTP registration follows delivery and the RPC dispatcher registers
+   accepted work before returning the receipt.
+6. Branch pushes and manual dispatch each reuse a runner-local image.
+7. The comparison and prediction 413 responses were missing. Reset the
+   streak. Seven missing request-level errors now have typed responses.
+8. A single history query exceeded SQLite's bind limit. See b259e781.
+9. Dashboard aliases could address a different model. See 5ea8f3eb.
+
+The old head passed five parity, 16 chaos and six load cases but changed
+before repeatability testing. All seven new contract cases failed before
+regeneration. All 160 prediction, RPC and specification cases passed
+afterward. The SDK matched fresh generation and API compatibility passed.
+The audit still reports CVE-2026-137940 with no fix version.

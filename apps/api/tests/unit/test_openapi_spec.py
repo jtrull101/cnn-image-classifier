@@ -199,3 +199,23 @@ def test_unknown_model_problem(method: str, route: str) -> None:
     assert response["content"]["application/problem+json"]["schema"] == {
         "$ref": "#/components/schemas/Problem"
     }
+
+
+@pytest.mark.parametrize(
+    ("route", "code"),
+    [
+        pytest.param("/predict", "400", id="invalid-image"),
+        pytest.param("/predict", "404", id="unknown-model"),
+        pytest.param("/predict", "413", id="oversized-image"),
+        pytest.param("/predict", "500", id="inference-failure"),
+        pytest.param("/predict/batch", "400", id="too-many-files"),
+        pytest.param("/predict/compare", "400", id="no-models"),
+        pytest.param("/predict/compare", "413", id="oversized-comparison"),
+    ],
+)
+def test_prediction_problem_contract(route: str, code: str) -> None:
+    """Document request failures separately from per-file and per-model errors."""
+    response = app.openapi()["paths"][f"/api/v1{route}"]["post"]["responses"][code]
+    assert response["content"]["application/problem+json"]["schema"] == {
+        "$ref": "#/components/schemas/Problem"
+    }
