@@ -351,6 +351,30 @@ class TestHistory:
         assert archive["total"] == 1
         assert archive["predictions"][0]["image_name"] == f"first-{winner}.png"
 
+    def test_synced_unicode_receipt(self, client: httpx.Client) -> None:
+        """Preserve a valid sibling and return safe errors for malformed escaped strings."""
+        record = {
+            "image_name": "valid-🧠.jpg",
+            "image_hash": uuid.uuid4().hex,
+            "model_name": "sync-model",
+            "predicted_class": "cat",
+            "confidence": 1.0,
+            "probabilities": {"cat": 1.0},
+        }
+        batch = [dict(record, image_hash="\ud800"), record, dict(record, image_name="\udfff")]
+        for synced, skipped in ((1, 0), (0, 1)):
+            response = client.post(
+                "/api/v1/history/sync",
+                content=json.dumps({"predictions": batch}),
+                headers={"Content-Type": "application/json"},
+            )
+            receipt = response.raise_for_status().json()
+            assert (receipt["synced"], receipt["skipped"]) == (synced, skipped)
+            assert receipt["errors"] == [
+                {"prediction": record["image_name"], "error": "Could not be saved"},
+                {"prediction": "unknown", "error": "Could not be saved"},
+            ]
+
     def test_partial_history_sync_replay(self, client: httpx.Client) -> None:
         """Persist only the first valid copy and leave repeated uploads idempotent by hash."""
         session = uuid.uuid4().hex

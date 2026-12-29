@@ -22,6 +22,23 @@ def _storage_time(value: datetime) -> datetime:
         raise ValueError from error
 
 
+def _utf8(value: str) -> str:
+    """Reject unpaired surrogates before SQLite writes or JSON serialization."""
+    value.encode()
+    return value
+
+
+def import_text(value: object) -> str | None:
+    """Read a safe lookup key or error label before validating the complete row."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return _utf8(value)
+    except UnicodeEncodeError:
+        return None
+
+
+HistoryText = Annotated[StrictStr, AfterValidator(_utf8)]
 HistoryTimestamp = Annotated[UtcDatetime, AfterValidator(_storage_time)]
 
 
@@ -30,22 +47,20 @@ class ImportedPrediction(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    image_name: StrictStr
-    model_name: StrictStr
-    predicted_class: StrictStr
+    image_name: HistoryText
+    model_name: HistoryText
+    predicted_class: HistoryText
     confidence: FiniteFloat
-    probabilities: dict[str, FiniteFloat]
-    image_hash: StrictStr | None = None
-    user_session: StrictStr | None = None
-    image_thumbnail: StrictStr | None = None
+    probabilities: dict[HistoryText, FiniteFloat]
+    image_hash: HistoryText | None = None
+    user_session: HistoryText | None = None
+    image_thumbnail: HistoryText | None = None
     timestamp: HistoryTimestamp | None = None
 
 
 def stored_hashes(db: Session, entries: Sequence[Mapping[str, object]]) -> set[str]:
     """Read existing hashes once, leaving malformed entries for per-row validation."""
-    hashes = {
-        value for entry in entries if isinstance(value := entry.get("image_hash"), str) and value
-    }
+    hashes = {value for entry in entries if (value := import_text(entry.get("image_hash")))}
     if not hashes:
         return set()
     rows = db.query(PredictionHistory.image_hash).filter(PredictionHistory.image_hash.in_(hashes))

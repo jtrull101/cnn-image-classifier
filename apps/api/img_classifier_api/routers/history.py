@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from img_classifier_api.crud.history_sync import (
     HistoryTimestamp,
     ImportedPrediction,
+    import_text,
     save_once,
     stored_hashes,
 )
@@ -345,11 +346,9 @@ def sync_history(
                 if not synced:
                     db.rollback()
                 logger.warning("History item %d failed (%s)", position, type(failure).__name__)
-                name = raw.get("image_name")
+                name = import_text(raw.get("image_name"))
                 errors.append(
-                    SyncError(
-                        prediction=name if isinstance(name, str) else "unknown", error=_SYNC_ERROR
-                    )
+                    SyncError(prediction=name if name is not None else "unknown", error=_SYNC_ERROR)
                 )
         if synced:
             db.commit()

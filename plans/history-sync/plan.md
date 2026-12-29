@@ -94,3 +94,11 @@ This relies on SQLite writer serialization. Reassess for any other backend.
 | Mutation | All 31 history sync mutants killed. |
 
 The full check stopped at the Pillow 13.0.0 audit (CVE-2026-137940).
+
+### Partial imports containing malformed Unicode
+
+- [x] Reproduce an unencodable hash during lookup and a name that breaks the response after commit.
+- [x] Validate text at the boundary and preserve valid rows, including supplementary characters.
+- [x] Check response serialization, stored rows, mixed batches and mutation coverage.
+
+Six malformed Unicode cases failed before validation. All 69 history tests passed after the fix, and mutation testing killed all 36 sync mutants. Live Unicode replay passed in the 114-test image suite.

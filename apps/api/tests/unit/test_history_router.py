@@ -1,6 +1,7 @@
 """Unit tests for the history router."""
 
 import asyncio
+import json
 from collections.abc import Generator
 from datetime import UTC
 
@@ -635,3 +636,31 @@ def test_sync_rechecks_stale_hashes(db: Session, prior_count: int, has_writes: b
     db.commit()
     names = [row.image_name for row in db.query(PredictionHistory).order_by(PredictionHistory.id)]
     assert names == [*expected, "last.png"]
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid", "label"),
+    [
+        pytest.param("image_hash", "bad\ud800", "test.jpg", id="unpaired-high-hash"),
+        pytest.param("image_name", "bad\udfff", "unknown", id="unpaired-low-name"),
+        pytest.param("probabilities", {"\ud800": 1.0}, "test.jpg", id="unpaired-class"),
+    ],
+)
+@pytest.mark.parametrize("first", [True, False], ids=["before-valid", "after-valid"])
+def test_malformed_unicode_is_isolated(
+    client: TestClient, db: Session, field: str, invalid: object, label: str, first: bool
+) -> None:
+    """A malformed string cannot prevent lookup or poison a receipt after a valid insert."""
+    bad = _pred(**{field: invalid})
+    good = _pred(image_name="photo-🧠.jpg")
+    rows = [bad, good] if first else [good, bad]
+    response = client.post(
+        "/api/v1/history/sync",
+        content=json.dumps({"predictions": rows}),
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 200
+    receipt = response.json()
+    assert (receipt["synced"], receipt["skipped"], receipt["total_processed"]) == (1, 0, 2)
+    assert receipt["errors"] == [{"prediction": label, "error": "Could not be saved"}]
+    assert db.query(PredictionHistory).one().image_name == good["image_name"]

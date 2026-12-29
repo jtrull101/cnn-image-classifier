@@ -371,7 +371,7 @@
       "apps/api/tests/integration/test_live_api.py::TestHistory",
       "make mutation"
     ],
-    "notes": "Feature 5.3. SQLite concurrent sync saved one of 20 submissions. Recovery and 400 replays passed. Pillow audit blocks full verification."
+    "notes": "Feature 5.3. Reject malformed Unicode per row. Live Unicode replay passed. SQLite concurrent sync saved one of 20 submissions. Recovery and 400 replays passed. Pillow audit blocks full verification."
   },
   {
     "id": "idempotency-keys",
