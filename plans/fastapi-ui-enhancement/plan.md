@@ -522,3 +522,17 @@ JavaScript cases passed. Stryker killed eight selection mutants, 224 overall,
 with one inventory timeout. Formatting, lint and types passed. The Pillow
 audit blocks make check. Real stack integration, stress, chaos and load
 verification on the combined revision remain pending.
+
+### Startup selection callback coverage
+
+- [x] Exercise the served startup fetch and response callbacks alongside the store.
+- [x] Verify successful startup, explicit choices, missing Alpine and failed responses.
+- [x] Mutate the entire startup chain using Stryker.
+
+Review of cabdc9ae against 6128425b confirmed model path precedence and
+listener cleanup, but the startup callback was outside the extracted store
+methods. This reset the review count. Tests now exercise the fetch chain,
+including success, stale data after an explicit selection or clear, failed
+HTTP and network requests and unavailable Alpine. All 48 JavaScript cases
+passed. Stryker killed all 17 selection mutants and 233 overall. One inventory
+mutant timed out. The dependency audit still fails on CVE-2026-137940.

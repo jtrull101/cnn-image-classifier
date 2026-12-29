@@ -2,7 +2,7 @@
 import { resolveObjectURL } from "node:buffer";
 import training from "./build/training.mjs";
 import inventory from "./build/inventory.mjs";
-import selection from "./build/selection.mjs";
+import selection, { loadSelection } from "./build/selection.mjs";
 import models from "./build/models.mjs";
 import comparison from "./build/comparison.mjs";
 import assert from "node:assert/strict";
@@ -585,3 +585,52 @@ for (const [scenario, changes, expected] of [
     assert.equal(state.activeModel, expected);
   });
 }
+
+for (const [scenario, ok, available, explicit, expected] of [
+  ["initial response", true, true, undefined, "middle"],
+  ["new selection", true, true, "zulu", "zulu"],
+  ["cleared selection", true, true, null, null],
+  ["failed request", false, true, undefined, null],
+  ["Alpine unavailable", true, false, undefined, null],
+]) {
+  test(`startup inventory: ${scenario}`, async () => {
+    const events = [];
+    const state = { ...selection };
+    const alpine = {
+      /** Record which store receives the inventory. */
+      store(key) {
+        events.push(key);
+        return state;
+      },
+    };
+    /** Return the startup snapshot after the caller has a chance to change selection. */
+    async function fetch(url) {
+      events.push(url);
+      return {
+        ok,
+        /** Detect decoding of failed responses. */
+        json() {
+          events.push("json");
+          return { current_model: "middle" };
+        },
+      };
+    }
+    const startup = loadSelection(fetch, alpine, { Alpine: available });
+    if (explicit !== undefined) state.setActiveModel(explicit);
+    await startup;
+    assert.equal(state.activeModel, expected);
+    assert.deepEqual(events, [
+      "/api/v1/models",
+      ...(ok ? ["json"] : []),
+      ...(ok && available ? ["app"] : []),
+    ]);
+  });
+}
+
+test("startup inventory: network failure leaves selection untouched", async () => {
+  const state = { ...selection };
+  const alpine = { store: () => state };
+  state.setActiveModel("zulu");
+  await loadSelection(() => Promise.reject(new Error("offline")), alpine, { Alpine: alpine });
+  assert.equal(state.activeModel, "zulu");
+});

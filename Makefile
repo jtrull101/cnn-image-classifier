@@ -239,6 +239,7 @@ chart-test: ## Verify comparison and prediction previews and chart rendering
 	cd scripts/ui && { echo 'export default {'; sed -n '/^        get isTraining() {/,/^        destroy() {/p; /^        destroy() {/,/^        },/ { /^        destroy() {/!p; }' "$(abspath apps/api/img_classifier_api/templates/training.html)"; echo '};'; } > build/training.mjs
 	cd scripts/ui && { echo 'export default {'; sed -n '/^        async unloadModel(modelName) {/,/^        },/p' "$(abspath apps/api/img_classifier_api/templates/models.html)"; echo '};'; } > build/models.mjs
 	cd scripts/ui && { echo 'export default {'; sed -n '/^        activeModel:/p; /^        hasModelSelection:/p; /^        setActiveModel(name) {/,/^    });/ { /^    });/!p; }' "$(abspath apps/api/img_classifier_api/static/js/app.js)"; echo '};'; } > build/selection.mjs
+	cd scripts/ui && { echo 'export function loadSelection(fetch, Alpine, window) {'; sed -n "/^    fetch('\/api\/v1\/models')/,/^        \.catch(/ { s/^    fetch(/    return fetch(/; p; }" "$(abspath apps/api/img_classifier_api/static/js/app.js)"; echo '}'; } >> build/selection.mjs
 	node --test scripts/ui/chart.test.mjs
 
 chart-mutation: chart-test ## Mutation-test prediction previews and charts
