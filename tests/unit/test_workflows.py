@@ -187,3 +187,17 @@ def test_branch_build_verifies_rpc_artifacts_before_upload() -> None:
     )
     assert steps.index(verify) < steps.index(upload)
     assert verify["env"]["GRPC_DIST"] + "/" in upload["with"]["path"].splitlines()
+
+
+def test_pipeline_scopes_cancellation_to_one_pull_request() -> None:
+    """Two contributors can use the same branch name without cancelling each other's CI."""
+    workflow = yaml.safe_load(
+        (_WORKFLOWS[0].parent / "ci-pipeline.yml").read_text(encoding="utf-8")
+    )
+    assert workflow["concurrency"] == {
+        "group": (
+            "${{ github.workflow }}-${{ github.event_name }}-"
+            "${{ github.event.pull_request.number || github.run_id }}"
+        ),
+        "cancel-in-progress": True,
+    }

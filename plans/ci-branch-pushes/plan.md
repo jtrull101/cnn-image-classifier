@@ -21,3 +21,15 @@ manual dispatch stayed unchanged. No runtime service or capacity changed,
 so load, stress and fault injection do not apply. Restoring the original
 filter reproduces the failing test. The local full check still stops at
 the Pillow audit.
+
+### Fork concurrency
+
+- [x] Reproduce shared cancellation groups for distinct PRs with equal branch names.
+- [x] Scope PR cancellation by workflow, event type and PR number.
+- [x] Verify manual and push runs retain independent run IDs.
+
+The old group used head_ref, which is identical for same-named branches
+in different forks. PR numbers distinguish contributors. Event names prevent
+a run ID colliding with a PR number. The workflow test rejected substitutions
+of head_ref, a push ref, and disabled cancellation. Hosted execution remains
+pending publication.

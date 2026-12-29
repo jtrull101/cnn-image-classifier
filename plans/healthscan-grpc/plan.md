@@ -1054,3 +1054,15 @@ image `sha256:218f86a5b06c7a18ad9706895e0faf40b7464ae22b5ea8f7e6c23c0ae1800bc1`.
 The load suite checks absolute budgets. Relative p95, throughput, CPU and
 memory still need the paired trial. Host I/O pressure exceeded 40% over the
 minute after the run. Keep HTTP as default and the published pin at fa014a82.
+
+### Docker job image identity
+
+- [x] Reproduce the missing smoke-tested image handoff on a16924c5.
+- [x] Pass the loaded image to the API, Keycloak and GPU fixtures without rebuilding.
+- [ ] Verify the workflow and the image suite using one build.
+
+Review of a16924c5 found a missing CLASSIFIER_CHECK_IMAGE in the workflow.
+The regression failed with a missing tag. Reapplied the image handoff from
+edd4051d. All 72 workflow and image isolation checks passed. The test caught
+mismatched suite and build tags and a disabled local load. CI still needs a
+hosted run. No latency or throughput budgets changed.

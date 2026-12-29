@@ -12,7 +12,7 @@
 name: CI
 
 concurrency:
-  group: ${{ github.head_ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 on:
@@ -366,6 +366,8 @@ jobs:
       run: uv sync --all-groups --locked
 
     - name: Run the image tests
+      env:
+        CLASSIFIER_CHECK_IMAGE: cnn-image-classifier:ci
       run: uv run pytest -m image -n0 --no-cov --maxfail=10
       timeout-minutes: 40
 
