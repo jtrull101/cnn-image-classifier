@@ -135,7 +135,8 @@ async def test_a_slow_consumer_loses_old_events_but_never_the_terminal_one() -> 
     """A bounded queue drops the oldest events, so memory stays flat and the end still arrives."""
     hub = JobEventHub[str](queue_limit=_QUEUE_LIMIT)
     stream = stream_job_events(hub, "job", _snapshot("queued"), _is_terminal)
-    assert await anext(stream) == "queued"  # subscribed, now stops consuming
+    async with asyncio.timeout(_DELIVERY_DEADLINE_SECONDS):
+        assert await anext(stream) == "queued"  # subscribed, now stops consuming
 
     for number in range(10):
         hub.publish("job", f"running-{number}")

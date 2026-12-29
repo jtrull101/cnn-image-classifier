@@ -1630,3 +1630,28 @@ I/O pressure varied. Keep HTTP as default and the published pins unchanged.
 | 2 | 0.923 | 0.834 |
 | 3 | 0.960 | 0.959 |
 | 4 | 0.927 | 0.959 |
+
+### Cross-transport model cursors
+
+- [x] Review e08a603e. The unit case constructed the second cursor
+  manually, and slow-consumer coverage omitted the first delivery deadline.
+- [x] Use returned cursors across both listeners in both directions.
+- [x] Compare each page with the original registry and check stream timing.
+
+Review of e08a603e against 6128425b found no replay defect. The two
+test gaps above reset the review count. The live model lifecycle case
+now passes a real HTTP cursor to gRPC and the RPC cursor back to HTTP.
+Both pages must match the registry, including the final absent cursor.
+The slow-reader deadline now also covers the initial snapshot.
+
+On e08a603e, HealthScanAI 0720655 passed five parity, 16 chaos and six
+load cases with temporary pins. Classifier runs 1 through 10 each passed
+48 JavaScript, 2,759 Python, 137 browser and 125 image tests. Python,
+browser and image tests used eight workers with separate Docker phases.
+No deadlines were extended.
+
+After the additional test changes, 11 focused cases and 125 image cases
+passed using the unchanged e08a603e runtime. Mutmut killed all 51 selected
+cursor, paging and event mutations. Formatting, lint and types passed.
+The prior ten-run count applies only to e08a603e. The Pillow audit still
+blocks make check.

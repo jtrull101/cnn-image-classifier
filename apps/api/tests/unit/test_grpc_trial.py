@@ -25,7 +25,9 @@ from classifier.v1.classifier_pb2 import (
 )
 from fastapi import FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
+from google.protobuf.json_format import ParseDict
 from grpc import StatusCode, aio
+from httpx import ASGITransport, AsyncClient
 from img_classifier_config import ArchitectureComplexity
 from oidc_tokens import CREATOR_ROLE, USER_ROLE, Signer
 from opentelemetry.sdk.metrics import MeterProvider
@@ -699,7 +701,17 @@ async def test_model_cursor_crosses_transports(monkeypatch: pytest.MonkeyPatch) 
         current_model="b",
         next_cursor=encode_cursor("a"),
     )
-    last = await service.ListModels(rpc.ListModelsRequest(cursor=encode_cursor("a")), context)
+    app.include_router(grpc_trial.models.router)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        start = await client.get("/models", params={"limit": 1})
+        http_first = ParseDict(start.raise_for_status().json(), rpc.ListModelsResponse())
+        assert http_first == first
+        last = await service.ListModels(
+            rpc.ListModelsRequest(cursor=http_first.next_cursor), context
+        )
+        end = await client.get("/models", params={"cursor": first.next_cursor})
+        assert end.raise_for_status().json()["next_cursor"] is None
+        assert ParseDict(end.json(), rpc.ListModelsResponse()) == last
     assert [model.name for model in last.models] == ["b"]
     assert not last.models[0].HasField("accuracy")
     assert not last.HasField("next_cursor")

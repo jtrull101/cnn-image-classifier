@@ -1186,7 +1186,27 @@ def test_model_lifecycle_across_transports(stack: _Stack) -> None:
         )
         try:
             assert loaded.model_name == alias
-            assert inventory().total == original.total + 1
+            loaded_page = inventory()
+            assert loaded_page.total == original.total + 1
+            assert len(loaded_page.models) == loaded_page.total >= 2
+            first_http = client.get(url, params={"limit": 1}, headers=dict(metadata))
+            first = ParseDict(first_http.raise_for_status().json(), rpc.ListModelsResponse())
+            first_rpc = stub.ListModels(
+                rpc.ListModelsRequest(limit=1), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert first_rpc == first
+            assert first.HasField("next_cursor")
+            assert list(first.models) == list(loaded_page.models[:1])
+            last_http = client.get(
+                url, params={"cursor": first_rpc.next_cursor}, headers=dict(metadata)
+            )
+            last = ParseDict(last_http.raise_for_status().json(), rpc.ListModelsResponse())
+            last_rpc = stub.ListModels(
+                rpc.ListModelsRequest(cursor=first.next_cursor), metadata=metadata, timeout=_TIMEOUT
+            )
+            assert last_rpc == last
+            assert not last.HasField("next_cursor")
+            assert list(last.models) == list(loaded_page.models[1:])
             stub.ActivateModel(
                 rpc.ActivateModelRequest(model_name=alias), metadata=metadata, timeout=_TIMEOUT
             )
