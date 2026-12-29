@@ -1655,3 +1655,76 @@ passed using the unchanged e08a603e runtime. Mutmut killed all 51 selected
 cursor, paging and event mutations. Formatting, lint and types passed.
 The prior ten-run count applies only to e08a603e. The Pillow audit still
 blocks make check.
+
+### Verification at 42d1dd84 against 6128425b
+
+- [x] Exchange real model cursors between both listeners.
+- [x] Verify every RPC through the live client and check negative outcomes.
+- [x] Repeat the classifier suites ten times after the last test change.
+- [ ] Capture provisioning and import timings together during a cold failure.
+- [ ] Pass all adoption thresholds in both orders on an isolated quiet host.
+- [ ] Resolve the middleware mutation review and Pillow audit, then verify hosted CI.
+
+HealthScanAI 0720655 used temporary contract pins. The classifier image was
+`sha256:1d69d7f5aa6c5edcb52a6c2f79f70aaa82a5c5360436831f5360c9db0f7efb07`.
+A disposable client listener recorded method names and final status codes.
+Every method declared in classifier.proto returned OK and UNAUTHENTICATED
+in separate calls, including both streams. The parity suite separately
+checked application outcomes. The committed client pins remain unchanged.
+
+| Coverage | Evidence |
+| --- | --- |
+| Unit | Passed 48 JavaScript and 2,759 Python tests per run across the classifier suites. |
+| Integration | Passed 137 Chromium and 125 image cases per run. |
+| Positive | Passed five parity cases including HTTP rollback and live cursor handoff. |
+| Negative | All 19 methods rejected missing credentials. |
+| Stress | Concurrent inventory and stream delivery cases passed. Cold readiness remains open. |
+| Chaos | Passed 16 client cases. |
+| Load | Passed six client cases. The relative adoption benchmark failed. |
+| Mutation | 2,629 killed, no survivors. The gate counted 21 timeouts as detections, six API, 14 models and one JavaScript. |
+
+A browser run failed with ERR_NETWORK_CHANGED during host Docker network
+changes. The count restarted with make test-e2e-isolated. Runs 1 through
+10 passed with eight workers for Python, browser and image suites.
+All 51 selected cursor, paging and event mutations were killed.
+
+#### Channel comparison
+
+Each arm used four workers, one warmup and 100 calls per operation. The
+disposable variant disabled channel retries. Each cell lists HTTP then gRPC.
+
+| First transport | Channel | Health p95 (ms) | Health calls/s |
+| --- | --- | --- | --- |
+| HTTP | Stock | 3.91 / 9.71 | 1291 / 645 |
+| HTTP | Retries disabled | 3.10 / 11.66 | 1458 / 692 |
+| gRPC | Retries disabled | 4.55 / 9.44 | 1070 / 784 |
+| gRPC | Stock | 4.57 / 6.72 | 1265 / 911 |
+
+All four arms missed both health thresholds. HTTP health is public and
+gRPC health requires authentication. Keep HTTP as default and retain the
+existing channel settings. The third pair timed out before measurement.
+The fourth pair did not run.
+
+The failed launch took about 184 seconds from the Testcontainers start
+message to the first Uvicorn server log, including container provisioning.
+Model loading began later. A separate instrumented parity run passed all
+five cases within the existing readiness deadlines. Three concurrent
+launches spent 42.41–42.52 seconds importing the app, including 38.78–38.97
+seconds importing TensorFlow. Application startup took about three more
+seconds. This run did not reproduce the failure.
+
+#### Review record
+
+Ten scoped reviews passed on 42d1dd84 only. The Pillow audit failed on
+CVE-2026-137940 with no fixed version listed for Pillow 13.0.0.
+
+1. Cursor interoperability passed. test_grpc_trial.py:704–718 and test_keycloak_stack.py:1189–1209 exchange the actual cursors and compare registry slices.
+2. Stream delivery passed. test_job_events.py:37–54,120–147 checks initial delivery, overflow, cancellation and EOF.
+3. Replay passed. idempotency.py:233–259 ignores foreign state, releases interrupted receipts and publishes only after successful sends. grpc_jobs.py:29–49 checks replay before dispatch.
+4. Build generation passed. proto/hatch_build.py builds Python sources during packaging. scripts/grpc-contract.sh:24–63 checks generator hashes and compares the packaged Python and Java outputs.
+5. Registry identity passed. model_paths.py:15–25 confines paths before deriving names. utils.js:153–154 encodes aliases and app.js:29–45 protects explicit selections.
+6. Authorization and shutdown passed. grpc_trial.py gates all 19 calls, requires creator access on eight, verifies client certificates and registers shutdown before start.
+7. CI event isolation passed. ci-pipeline.yml:14–23,132–152,327–370 separates pushes from PRs, verifies RPC artifacts and builds local images. Existing publish.yml lacks an explicit triggering revision pin. Track separately.
+8. Redaction passed. safe_download.py:129–157 strips credentials across origins. logging_setup.py:41–54 clears URL arguments before propagation. test_structured_logging.py checks both handler paths.
+9. History writes passed. crud/history_sync.py:64–107 batches queries by the active SQLite limit and rechecks duplicates under the write lock.
+10. Prediction limits passed. upload_limit.py:33–38 rejects oversized comparisons before inference. openapi.json:3820,4079 declares both 413 responses and grpc_trial.py maps them to RESOURCE_EXHAUSTED.

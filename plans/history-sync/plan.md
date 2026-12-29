@@ -109,7 +109,7 @@ Six malformed Unicode cases failed before validation. All 69 history tests passe
   SQL variable limit, including replay of a previously successful batch.
 - [x] Bound each lookup by the actual SQLite connection limit, keeping the
   transaction, duplicate checks and per-row errors intact.
-- [ ] Verify at-limit, over-limit and multi-batch sync, mutation and live API.
+- [x] Verify at-limit, over-limit and multi-batch sync, mutation and live API.
 
 With a 32-variable connection limit the original handler returned 503 on
 33 and 97 distinct hashes and on replay of 32 with one new hash. Group
@@ -118,4 +118,13 @@ SQLITE_LIMIT_VARIABLE_NUMBER. Keep the single transaction and recheck
 for concurrent inserts. A detached driver or a zero bind limit follows
 the existing storage-unavailable path. All 74 history cases passed,
 including malformed rows, concurrency, rollback and multiple groups.
-All 44 history sync mutants were killed. Live image verification remains.
+All 44 history sync mutants were killed.
+
+At 42d1dd84 a disposable Testcontainers run started Uvicorn on loopback
+with external networking off and development authentication disabled.
+A SQLAlchemy connection listener set the variable limit to 32 on both
+SQLite connections. For each of 32, 33 and 97 distinct hashes, the first
+request saved all rows. A mixed replay saved one new row, skipped the
+original rows and one extra duplicate, and rejected one malformed row.
+Replaying all valid rows saved nothing. All nine requests returned 200
+with the expected counts. The Pillow audit still blocks the full check.
