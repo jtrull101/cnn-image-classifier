@@ -170,3 +170,20 @@ def test_full_suite_installs_gitleaks_before_hook_tests(workflow: str, job: str)
         i for i, step in enumerate(steps) if step.get("name") == "Run full test suite with coverage"
     )
     assert any(step.get("run") == "bash scripts/install_gitleaks.sh" for step in steps[:suite])
+
+
+def test_branch_build_verifies_rpc_artifacts_before_upload() -> None:
+    """Every push verifies against history and publishes only the checked RPC packages."""
+    pipeline = yaml.safe_load((_WORKFLOWS[0].parent / "ci-pipeline.yml").read_text("utf-8"))
+    steps = pipeline["jobs"]["build"]["steps"]
+    assert steps[0]["with"]["fetch-depth"] == 0
+    verify = next(step for step in steps if step.get("run") == "make grpc-check")
+    base = verify["env"]["GRPC_BASE"]
+    assert "github.event.pull_request.base.sha" in base
+    assert "github.event.before" in base
+    assert "github.event.repository.default_branch" in base
+    upload = next(
+        step for step in steps if step.get("uses", "").startswith("actions/upload-artifact@")
+    )
+    assert steps.index(verify) < steps.index(upload)
+    assert verify["env"]["GRPC_DIST"] + "/" in upload["with"]["path"].splitlines()

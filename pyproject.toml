@@ -41,6 +41,7 @@ dev = [
 grpc = [
     "grpcio-tools==1.76.0",
     "buf-bin==1.76.0",
+    "hatchling==1.33.0",
 ]
 
 e2e = [

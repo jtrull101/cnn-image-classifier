@@ -37,7 +37,7 @@ mkdir "$work/python" "$work/java"
 sources=(proto/classifier/v1/*.proto)
 python -m grpc_tools.protoc -Iproto --python_out="$work/python" --pyi_out="$work/python" \
     --grpc_python_out="$work/python" "${sources[@]}"
-uv build --directory proto --out-dir "$work/dist"
+bash scripts/build-rpc.sh "$work/dist"
 python -m zipfile -e "$work"/dist/*.whl "$work/wheel"
 diff -ru "$work/python/classifier" "$work/wheel/classifier"
 
@@ -57,7 +57,8 @@ java_package="$work/packaged/com/canyouhearme/healthscan/classifier/v1"
 test -s "$java_package/Classifier.java"
 test -s "$java_package/ClassifierServiceGrpc.java"
 diff -ru "$work/java/com" "$work/packaged/com"
-if [[ $1 == generate ]]; then
-    mkdir -p dist
-    cp "$work"/dist/*.whl "$work"/dist/*.tar.gz "$jar" dist/
+if [[ $1 == generate || -n ${GRPC_DIST:-} ]]; then
+    output=${GRPC_DIST:-dist}
+    mkdir -p "$output"
+    cp "$work"/dist/*.whl "$work"/dist/*.tar.gz "$jar" "$output/"
 fi

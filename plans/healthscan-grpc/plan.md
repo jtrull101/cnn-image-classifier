@@ -972,3 +972,19 @@ and reservation lookup, model sizing and the dashboard inventory loop.
 No gRPC adapter mutant timed out. The Pillow audit, hosted verification,
 review and repeated concurrency checks remain open. These local checks do
 not establish the HealthScanAI performance criteria.
+
+### Package verification on branch pushes
+
+- [x] Require branch CI to check the schema against fetched history and upload the verified bindings.
+- [x] Lock the RPC build dependencies, including Hatchling transitives, and verify package hashes.
+- [x] Check the built wheel, source distribution and Java sources JAR against fresh generation.
+
+The review of 327920ae found no stream authorization defect. It did find
+missing push coverage and missing Hatchling transitives. The two new
+regressions failed before the fix and 273 workflow, dependency and Makefile
+cases passed after it. The existing backend is now part of the locked grpc
+group. Both build-rpc and grpc-check require hashes for isolated builds.
+Changing only the trove-classifiers hashes caused the build to fail.
+Actionlint, docs, formatting, Pyright and the package comparison passed.
+Runtime stress, chaos and load do not apply to this build recipe. The
+Pillow audit still prevents delivery. Recheck on hosted CI after publication.

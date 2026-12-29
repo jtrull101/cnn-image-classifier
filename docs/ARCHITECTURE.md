@@ -417,3 +417,8 @@ compiler output from the checkout. Commit the schema only. CI rejects tracked
 Java bindings in `sdk/java` and generated Python modules and stubs in `proto/`.
 It checks compatibility with the schema in `origin/main` when
 present. Set `GRPC_BASE` to a different local Git revision to check another base.
+Branch CI compares feature pushes against the default branch, default-branch
+pushes against their previous revision and pull requests against their base.
+The RPC package build exports hashed constraints from the locked grpc group.
+CI sets `GRPC_DIST` to retain the checked wheel, source distribution and
+Java sources JAR together in the build artifacts.

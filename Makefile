@@ -116,7 +116,7 @@ clean: ## Remove build and test artifacts
 
 # Package-specific builds
 build-rpc: ## Build the Python classifier bindings from the schema
-	uv build --directory proto
+	bash scripts/build-rpc.sh "$(abspath proto/dist)"
 
 build-config: ## Build the config package
 	uv build --directory packages/config

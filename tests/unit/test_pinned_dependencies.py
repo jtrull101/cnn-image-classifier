@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import re
+import tomllib
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -174,3 +175,15 @@ def test_local_script_integrity(filename: str) -> None:
     ]
     assert len(scripts) == 1
     assert f'integrity="sha384-{digest}"' in scripts[0]
+
+
+def test_rpc_build_backend_is_locked() -> None:
+    """All direct requirements of the isolated RPC backend resolve to hashed workspace pins."""
+    lock = tomllib.loads((_ROOT / "uv.lock").read_text("utf-8"))
+    proto = tomllib.loads((_ROOT / "proto/pyproject.toml").read_text("utf-8"))
+    packages = {
+        f"{pkg['name']}=={pkg['version']}"
+        for pkg in lock["package"]
+        if pkg.get("wheels") and all(wheel["hash"].startswith("sha256:") for wheel in pkg["wheels"])
+    }
+    assert set(proto["build-system"]["requires"]) <= packages

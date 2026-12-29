@@ -3,7 +3,7 @@
 #
 # This workflow handles a UV-managed Python monorepo with:
 # - 6 packages under packages/* (config, data, models, training, utils, cli)
-# - 1 app under apps/* (api)
+# - 1 app under apps/* (api) and the RPC package in proto/
 #
 # Smoke tests run on every push/PR for fast feedback
 # Full test suite runs on manual trigger. There is deliberately no schedule: GitHub disables
@@ -95,6 +95,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
 
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -119,6 +121,17 @@ jobs:
     - name: Install dependencies
       run: uv sync --all-groups --locked
 
+    - name: Verify and package the classifier RPC bindings
+      env:
+        GRPC_BASE: >-
+          ${{ github.event.pull_request.base.sha ||
+              (github.ref_name == github.event.repository.default_branch &&
+               github.event.before != '0000000000000000000000000000000000000000' &&
+               github.event.before) ||
+              format('origin/{0}', github.event.repository.default_branch) }}
+        GRPC_DIST: dist/rpc
+      run: make grpc-check
+
     - name: Build all packages
       run: |
         uv build --package img-classifier-config
@@ -136,6 +149,7 @@ jobs:
         path: |
           packages/*/dist/
           apps/*/dist/
+          dist/rpc/
 
   mutation:
     name: Mutation Tests
