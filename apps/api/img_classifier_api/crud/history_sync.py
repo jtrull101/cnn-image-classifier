@@ -3,10 +3,13 @@
 from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
 from datetime import UTC, datetime
+from itertools import batched
+from sqlite3 import SQLITE_LIMIT_VARIABLE_NUMBER
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, FiniteFloat, StrictStr
 from sqlalchemy import exists, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from img_classifier_api.crud.predictions import prediction_record
@@ -59,12 +62,22 @@ class ImportedPrediction(BaseModel):
 
 
 def stored_hashes(db: Session, entries: Sequence[Mapping[str, object]]) -> set[str]:
-    """Read existing hashes once, leaving malformed entries for per-row validation."""
+    """Look up distinct hashes in groups that fit the connection's bind limit."""
     hashes = {value for entry in entries if (value := import_text(entry.get("image_hash")))}
     if not hashes:
         return set()
-    rows = db.query(PredictionHistory.image_hash).filter(PredictionHistory.image_hash.in_(hashes))
-    return {row[0] for row in rows}
+    connection = db.connection().connection.driver_connection
+    if connection is None:
+        raise SQLAlchemyError
+    limit = connection.getlimit(SQLITE_LIMIT_VARIABLE_NUMBER)
+    if not limit:
+        raise SQLAlchemyError
+    column = PredictionHistory.image_hash
+    return {
+        digest
+        for group in batched(hashes, limit)
+        for (digest,) in db.query(column).filter(column.in_(group))
+    }
 
 
 def save_once(db: Session, entry: ImportedPrediction, known: set[str], *, has_writes: bool) -> bool:

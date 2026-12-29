@@ -102,3 +102,20 @@ The full check stopped at the Pillow 13.0.0 audit (CVE-2026-137940).
 - [x] Check response serialization, stored rows, mixed batches and mutation coverage.
 
 Six malformed Unicode cases failed before validation. All 69 history tests passed after the fix, and mutation testing killed all 36 sync mutants. Live Unicode replay passed in the 114-test image suite.
+
+### SQLite parameter limits
+
+- [x] Reproduce failure when distinct incoming hashes exceed the connection's
+  SQL variable limit, including replay of a previously successful batch.
+- [x] Bound each lookup by the actual SQLite connection limit, keeping the
+  transaction, duplicate checks and per-row errors intact.
+- [ ] Verify at-limit, over-limit and multi-batch sync, mutation and live API.
+
+With a 32-variable connection limit the original handler returned 503 on
+33 and 97 distinct hashes and on replay of 32 with one new hash. Group
+the distinct lookup values with itertools.batched using the connection's
+SQLITE_LIMIT_VARIABLE_NUMBER. Keep the single transaction and recheck
+for concurrent inserts. A detached driver or a zero bind limit follows
+the existing storage-unavailable path. All 74 history cases passed,
+including malformed rows, concurrency, rollback and multiple groups.
+All 44 history sync mutants were killed. Live image verification remains.

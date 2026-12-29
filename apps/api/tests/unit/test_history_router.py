@@ -2,8 +2,10 @@
 
 import asyncio
 import json
+import sqlite3
 from collections.abc import Generator
 from datetime import UTC
+from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -664,3 +666,60 @@ def test_malformed_unicode_is_isolated(
     assert (receipt["synced"], receipt["skipped"], receipt["total_processed"]) == (1, 0, 2)
     assert receipt["errors"] == [{"prediction": label, "error": "Could not be saved"}]
     assert db.query(PredictionHistory).one().image_name == good["image_name"]
+
+
+@pytest.mark.parametrize(
+    "count",
+    [
+        pytest.param(32, id="at-limit"),
+        pytest.param(33, id="one-over"),
+        pytest.param(97, id="four-groups"),
+    ],
+)
+def test_sync_respects_sqlite_bind_limit(client: TestClient, db: Session, count: int) -> None:
+    """Read every existing hash across the bind boundary without losing new or invalid rows."""
+    limit = 32
+    connection = db.connection().connection.driver_connection
+    original = connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, limit)
+    rows = [_pred(image_hash=f"hash-{i}", image_name=f"item-{i}.jpg") for i in range(count)]
+    try:
+        first = client.post("/api/v1/history/sync", json={"predictions": rows})
+        assert first.status_code == 200
+        assert first.json()["synced"] == count
+        assert stored_hashes(db, rows) == {row["image_hash"] for row in rows}
+        mixed = [*rows, rows[0], _pred(image_hash="new"), {"image_name": "invalid"}]
+        replay = client.post("/api/v1/history/sync", json={"predictions": mixed})
+        assert replay.status_code == 200
+        receipt = replay.json()
+        assert receipt["synced"] == 1
+        assert receipt["skipped"] == count + 1
+        assert len(receipt["errors"]) == 1
+        assert db.query(PredictionHistory).count() == count + 1
+    finally:
+        connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, original)
+
+
+def test_sync_disconnected_driver_is_storage_failure(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A detached pooled connection must yield the same 503 as a failed query."""
+    detached = Mock()
+    detached.connection.driver_connection = None
+    monkeypatch.setattr(db, "connection", Mock(return_value=detached))
+    response = client.post("/api/v1/history/sync", json={"predictions": [_pred(image_hash="one")]})
+    assert response.status_code == 503
+    assert response.json()["detail"] == "History storage unavailable"
+
+
+def test_sync_no_sqlite_parameters_is_storage_failure(client: TestClient, db: Session) -> None:
+    """A connection refusing all binds cannot import rows and must not return a partial result."""
+    connection = db.connection().connection.driver_connection
+    original = connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 0)
+    try:
+        response = client.post(
+            "/api/v1/history/sync", json={"predictions": [_pred(image_hash="one")]}
+        )
+        assert response.status_code == 503
+        assert response.json()["detail"] == "History storage unavailable"
+    finally:
+        connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, original)
