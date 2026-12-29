@@ -194,7 +194,11 @@ async def load_model_file(app: FastAPI, request_body: LoadModelRequest) -> LoadM
         raise HTTPException(500, "Error loading model") from e
 
 
-@router.get("/models/{model_name}", response_model=ModelInfo)
+@router.get(
+    "/models/{model_name}",
+    response_model=ModelInfo,
+    responses={404: error_response("Model not found")},
+)
 async def get_model_info(model_name: str, request: Request) -> ModelInfo:
     """Get information about a specific loaded model.
 
@@ -218,6 +222,7 @@ async def get_model_info(model_name: str, request: Request) -> ModelInfo:
 @router.post(
     "/models/{model_name}/activate",
     response_model=MessageResponse,
+    responses={404: error_response("Model not found")},
 )
 async def activate_model(model_name: str, request: Request) -> MessageResponse:
     """Set a model as the current active model.
@@ -248,6 +253,7 @@ def activate_loaded_model(app: FastAPI, model_name: str) -> MessageResponse:
 @router.delete(
     "/models/{model_name}",
     response_model=MessageResponse,
+    responses={404: error_response("Model not found")},
 )
 async def unload_model(model_name: str, request: Request) -> MessageResponse:
     """Unload a model from memory.

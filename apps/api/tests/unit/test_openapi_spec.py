@@ -183,3 +183,19 @@ def test_model_load_problems(code: str) -> None:
     }
     if code == "400":
         assert "discover" in response["description"]
+
+
+@pytest.mark.parametrize(
+    ("method", "route"),
+    [
+        pytest.param("get", "/models/{model_name}", id="metadata"),
+        pytest.param("post", "/models/{model_name}/activate", id="activate"),
+        pytest.param("delete", "/models/{model_name}", id="unload"),
+    ],
+)
+def test_unknown_model_problem(method: str, route: str) -> None:
+    """Expose the typed 404 for each operation that looks up a loaded model."""
+    response = app.openapi()["paths"][f"/api/v1{route}"][method]["responses"]["404"]
+    assert response["content"]["application/problem+json"]["schema"] == {
+        "$ref": "#/components/schemas/Problem"
+    }

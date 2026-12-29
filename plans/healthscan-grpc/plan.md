@@ -1194,7 +1194,7 @@ The Pillow audit blocks make check. No timeouts or coverage limits changed.
 
 - [x] Reproduce HTTP accepting an alias that gRPC cannot activate or unload.
 - [x] Reject blank paths and aliases in the shared loader and preserve omitted names.
-- [ ] Verify both transports, registry isolation, and the contract.
+- [x] Verify both transports, registry isolation, and the contract.
 
 HTTP accepted four unusable path or alias combinations. The gRPC listener
 also returned INTERNAL for a whitespace-only derived name. Both now reject
@@ -1210,7 +1210,7 @@ filename stem. The shared validation maps to HTTP 400 and INVALID_ARGUMENT.
 
 - [x] Reproduce a missing trace ID on a failed authenticated GetHealth call.
 - [x] Prefer the active span and retain HTTP context outside a span.
-- [ ] Verify the updated image under concurrent client traffic.
+- [x] Verify the updated image under concurrent client traffic.
 
 Unit, positive and negative cases passed across 128 logging and gRPC tests.
 The real SDK propagated the parent ID and restored context after the abort.
@@ -1288,4 +1288,27 @@ registry. The later OpenAPI metadata change has only contract coverage.
 Stress and full-suite repeatability remain unverified. The Pillow audit
 continues to block make check.
 
-- [ ] Resolve Keycloak startup reliability and verify training resume.
+- [x] Resolve Keycloak startup reliability and verify training resume.
+
+### Review and verification of 5eb4b235 against 6128425b
+
+HealthScanAI 0720655 uses in-memory storage for disposable Keycloak
+containers. On a fresh classifier build all five parity cases including
+training resume, 16 chaos cases and six load cases passed. The Keycloak
+containers started in 18.9, 24.6 and 18.0 seconds. These checks use
+temporary references and leave HTTP as the default.
+
+1. Model contract review identified missing HTTP 404 declarations for
+   metadata, activation and unload. Three tests failed before the fix.
+   Reset the review streak. All 216 focused tests, SDK comparison,
+   API compatibility, formatting, lint and Pyright passed after the fix.
+2. Stream cleanup review found subscription before snapshot and scoped
+   cleanup on disconnect in job_events.py and grpc_trial.py.
+3. Packaging review verified fresh binding comparisons in grpc-contract.sh.
+   CI relies on uv discovery in smoke jobs. Run 52396094090 logged Python
+   3.12.16 and 3.13.18 in jobs 162072529157 and 162072528820 respectively.
+
+The three new response declarations change contract metadata only. The
+live runs predate this metadata edit. No runtime capacity or dependency
+changed. Each declaration is covered by a failing-before-fix test.
+The full check stopped at Pillow 13.0.0 (CVE-2026-137940).

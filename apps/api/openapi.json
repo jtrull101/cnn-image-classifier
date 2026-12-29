@@ -3492,6 +3492,16 @@
             },
             "description": "The token's roles do not allow this"
           },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Model not found"
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -3567,6 +3577,16 @@
               }
             },
             "description": "The token's roles do not allow this"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Model not found"
           },
           "422": {
             "content": {
@@ -3645,6 +3665,16 @@
               }
             },
             "description": "The token's roles do not allow this"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Model not found"
           },
           "422": {
             "content": {
