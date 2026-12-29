@@ -49,7 +49,7 @@ async def compare_models(
         raise HTTPException(400, NO_MODELS)
 
     predictions: dict[str, PredictionResponse] = {}
-    for model_name in names:
+    for model_name in dict.fromkeys(names):
         try:
             result, _, _ = await classify(model_name)
             predictions[model_name] = result

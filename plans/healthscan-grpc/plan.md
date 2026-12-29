@@ -988,3 +988,19 @@ Changing only the trove-classifiers hashes caused the build to fail.
 Actionlint, docs, formatting, Pyright and the package comparison passed.
 Runtime stress, chaos and load do not apply to this build recipe. The
 Pillow audit still prevents delivery. Recheck on hosted CI after publication.
+
+### Comparison parity for repeated names
+
+- [x] Reproduce duplicate HTTP inference overwriting a successful prediction.
+- [x] Deduplicate in the shared comparison path after transport size checks.
+- [x] Verify mixed failures, repeated names under load, live parity and mutation.
+
+Two HTTP regressions failed at 327920ae. A repeated selection reran
+inference and overwrote a successful result. The shared helper now visits
+distinct names in first-selection order. Wire limits still apply before
+deduplication. The HTTP tests inject one model failure and one or 100
+repetitions. Both passed alongside the gRPC comparison, size and error
+cases. Image b34eef2f346d passed 113 tests including duplicate and partial
+comparisons, authenticated load and concurrent retries. No comparison
+or gRPC transport mutant survived or timed out. This image also contains
+the HTTP receipt fix described separately.

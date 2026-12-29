@@ -304,7 +304,8 @@ transports use the same directory checks and active model. Unloading a model
 removes its registry entry and leaves its file on disk.
 
 `ComparePredictions` accepts image bytes, a filename and model names. Omit the names
-to compare all loaded models. The response maps each name to its scores. A model
+to compare all loaded models. Both transports classify a repeated name once,
+in first-selection order. The response maps each name to its scores. A model
 that fails returns `ERROR`, zero confidence and no probabilities. An empty registry
 with no names returns `INVALID_ARGUMENT`. The image upload limit applies, with up
 to 8,192 additional bytes for the remaining protobuf fields and framing. Both

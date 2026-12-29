@@ -1149,15 +1149,18 @@ def _sample_image() -> bytes:
     return image.getvalue()
 
 
-@pytest.mark.parametrize("explicit", [False, True], ids=["all-loaded", "partial-failure"])
-def test_grpc_comparison_parity(stack: _Stack, explicit: bool) -> None:
+@pytest.mark.parametrize("selection", ["all-loaded", "partial-failure", "duplicate"])
+def test_grpc_comparison_parity(stack: _Stack, selection: str) -> None:
     """Match the reference filename and each successful or failed model score."""
     metadata = _metadata(stack)
     image = _sample_image()
     with stack.client() as client, _channel(stack) as channel:
         stub = ClassifierServiceStub(channel)
         current = stub.GetHealth(rpc.GetHealthRequest(), metadata=metadata, timeout=_TIMEOUT)
+        explicit = selection != "all-loaded"
         names = [current.current_model, "unknown-model"] if explicit else []
+        if selection == "duplicate":
+            names.append(current.current_model)
         expected = (
             client.post(
                 stack.reach("https://localhost/api/v1/predict/compare"),

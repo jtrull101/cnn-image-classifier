@@ -119,7 +119,7 @@ async def _compare_predictions(
         or request.ByteSize() - len(image) > _ENVELOPE_BYTES
     ):
         raise HTTPException(413)
-    names = tuple(dict.fromkeys(request.model_names)) or None
+    names = request.model_names or None
     result = await compare_models(
         app, request.image_name, names, partial(predict_bytes, app, EncodedImage(image))
     )

@@ -17,7 +17,7 @@ from img_classifier_api.crud.predictions import get_predictions
 from img_classifier_api.database import get_db
 from img_classifier_api.models.prediction import PredictionHistory
 from img_classifier_api.routers.predictions import predict_bytes
-from img_classifier_api.schemas import ModelInfo
+from img_classifier_api.schemas import ModelInfo, PredictionResponse
 
 pytestmark = pytest.mark.unit
 
@@ -251,12 +251,31 @@ class TestComparePredict:
     def plain_client(self) -> TestClient:
         return TestClient(app)
 
+    @pytest.mark.parametrize("repetitions", [1, 100], ids=["duplicate", "repeated-selection"])
+    @patch("img_classifier_api.routers.predictions.predict_bytes")
+    def test_duplicate_model_preserves_first_result(
+        self, mock_run: AsyncMock, plain_client: TestClient, repetitions: int
+    ) -> None:
+        """A repeated entry must not replace the first prediction after another model fails."""
+        result = PredictionResponse(
+            class_name="cat", confidence=1.0, probabilities={"cat": 1.0}, model_name="a"
+        )
+        mock_run.side_effect = [(result, b"image", None), ValueError("bad model"), RuntimeError()]
+        response = plain_client.post(
+            "/api/v1/predict/compare",
+            params={"model_names": ["a", "bad", *(["a"] * repetitions)]},
+            files={"file": ("sample.jpg", b"image", "image/jpeg")},
+        )
+        assert response.status_code == 200
+        predictions = response.json()["predictions"]
+        assert predictions["a"] == result.model_dump()
+        assert predictions["bad"]["class_name"] == "ERROR"
+        assert [call.args[2] for call in mock_run.await_args_list] == ["a", "bad"]
+
     @patch("img_classifier_api.routers.predictions.predict_bytes")
     def test_returns_predictions_for_requested_models(
         self, mock_run: AsyncMock, plain_client: TestClient
     ) -> None:
-        from img_classifier_api.schemas import PredictionResponse
-
         mock_run.return_value = (
             PredictionResponse(
                 class_name="cat",
@@ -306,8 +325,6 @@ class TestComparePredict:
     def test_returns_filename_in_response(
         self, mock_run: AsyncMock, plain_client: TestClient
     ) -> None:
-        from img_classifier_api.schemas import PredictionResponse
-
         mock_run.return_value = (
             PredictionResponse(
                 class_name="dog",
