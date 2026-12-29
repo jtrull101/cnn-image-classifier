@@ -226,6 +226,24 @@ def test_model_action_preserves_alias(
     assert sent.value.url == f"{live_server_url}/api/v1/models/{segment}{suffix}"
 
 
+def _delay_startup_selection(page: Page) -> None:
+    """Hold the first inventory response until the page finishes unloading."""
+    page.add_init_script("""
+        const originalFetch = window.fetch;
+        window.fetch = (url, ...options) => {
+            if (url !== "/api/v1/models") return originalFetch(url, ...options);
+            window.fetch = originalFetch;
+            return new Promise(resolve => {
+                window.finishStartup = () => resolve({
+                    ok: true,
+                    json: () => ({current_model: "middle"})
+                });
+            });
+        };
+    """)
+
+
+@pytest.mark.parametrize("delayed", [False, True], ids=["normal", "late-startup"])
 @pytest.mark.parametrize(
     ("delete_status", "refresh_status", "expected"),
     [
@@ -235,9 +253,16 @@ def test_model_action_preserves_alias(
     ],
 )
 def test_unload_uses_authoritative_selection(
-    page: Page, live_server_url: str, delete_status: int, refresh_status: int, expected: str | None
+    page: Page,
+    live_server_url: str,
+    delete_status: int,
+    refresh_status: int,
+    expected: str | None,
+    delayed: bool,
 ) -> None:
     """Never guess the active model from a sorted list after deleting the current one."""
+    if delayed:
+        _delay_startup_selection(page)
     model = MODELS_ONE_LOADED["models"][0]
     first, active, last = [dict(model, name=name) for name in ("alpha", "middle", "zulu")]
     _goto_models(
@@ -268,3 +293,6 @@ def test_unload_uses_authoritative_selection(
     else:
         expect(page.locator(".model-card-active h3")).to_have_text(expected)
     assert page.evaluate('Alpine.store("app").activeModel') == expected
+    if delayed:
+        page.evaluate("window.finishStartup()")
+        assert page.evaluate('Alpine.store("app").activeModel') == expected

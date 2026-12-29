@@ -9,7 +9,8 @@ document.addEventListener('alpine:init', () => {
         loadingMessage: 'Loading...',
         wsConnected: false,   // updated by websocket.js via Alpine.store('app').wsConnected
         currentPrediction: null,
-        activeModel: null,    // updated by fetchActiveModel() and model selection
+        activeModel: null,
+        hasModelSelection: false,
 
         setLoading(loading, message = 'Loading...') {
             this.loading = loading;
@@ -24,8 +25,15 @@ document.addEventListener('alpine:init', () => {
             this.currentPrediction = null;
         },
 
+        /** An explicit selection, including null after unload, supersedes startup data. */
         setActiveModel(name) {
+            this.hasModelSelection = true;
             this.activeModel = name;
+        },
+
+        /** Apply the startup snapshot only while no newer selection exists. */
+        setInitialModel(name) {
+            if (!this.hasModelSelection) this.activeModel = name;
         }
     });
 
@@ -34,7 +42,7 @@ document.addEventListener('alpine:init', () => {
         .then(r => (r.ok ? r.json() : null))
         .then(data => {
             if (data && window.Alpine) {
-                Alpine.store('app').activeModel = data.current_model;
+                Alpine.store('app').setInitialModel(data.current_model);
             }
         })
         .catch(() => {});

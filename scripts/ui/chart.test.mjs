@@ -2,6 +2,7 @@
 import { resolveObjectURL } from "node:buffer";
 import training from "./build/training.mjs";
 import inventory from "./build/inventory.mjs";
+import selection from "./build/selection.mjs";
 import models from "./build/models.mjs";
 import comparison from "./build/comparison.mjs";
 import assert from "node:assert/strict";
@@ -567,5 +568,20 @@ for (const [scenario, current, refused] of [
       delete globalThis.Alpine;
       delete globalThis.window;
     }
+  });
+}
+
+for (const [scenario, changes, expected] of [
+  ["initial inventory", [], "middle"],
+  ["explicit selection", ["zulu"], "zulu"],
+  ["empty registry", [null], null],
+  ["unload then refresh", [null, "alpha"], "alpha"],
+]) {
+  test(`model startup: ${scenario}`, () => {
+    const state = { ...selection };
+    assert.equal(state.activeModel, null);
+    for (const name of changes) state.setActiveModel(name);
+    state.setInitialModel("middle");
+    assert.equal(state.activeModel, expected);
   });
 }

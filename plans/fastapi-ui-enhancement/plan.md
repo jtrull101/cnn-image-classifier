@@ -500,3 +500,25 @@ browser and 38 JavaScript cases now pass, including a refused delete and a
 failed inventory refresh. Stryker killed all 19 unload mutants. Across the
 suite it killed 216 and timed out on one inventory mutant. Live integration,
 stress and load checks on this revision remain outstanding.
+
+### Late startup inventory
+
+- [x] Reproduce a stale global selection after a successful unload or failed refresh.
+- [x] Keep explicit selections, including null, authoritative over startup data.
+- [x] Exercise the ordering in Chromium and mutate the startup guard.
+
+Review of 2f24005b found that app.js could restore a deleted alias after
+the models page had already selected the server's replacement.
+
+Review of 2f24005b against 6128425b confirmed listener stop registration
+before start, separate overflow queues, and optional metrics with presence
+checks. The image builds bindings offline. Download logging strips query
+strings. The delayed inventory finding resets the review count.
+
+Chromium showed the deleted name replacing both the server's new selection
+and an explicit null. Normal and delayed responses now pass for successful
+unload, failed refresh and refused deletion. All 76 browser cases and 42
+JavaScript cases passed. Stryker killed eight selection mutants, 224 overall,
+with one inventory timeout. Formatting, lint and types passed. The Pillow
+audit blocks make check. Real stack integration, stress, chaos and load
+verification on the combined revision remain pending.
