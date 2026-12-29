@@ -315,6 +315,13 @@
 
         <!-- Sidebar (1 column) -->
         <div class="space-y-6">
+            <template x-if="interruptedJob">
+                <div role="alert" class="alert bg-base-100 text-base-content border-error">
+                    <span>Training updates disconnected.</span>
+                    <button type="button" class="btn btn-sm btn-outline"
+                            @click="selectJob(interruptedJob)">Resume training updates</button>
+                </div>
+            </template>
             <!-- Current Job Status -->
             <div class="card" x-show="currentJob" x-cloak>
                 <div class="card-header">
@@ -325,12 +332,13 @@
                     <div class="flex items-center justify-between">
                         <span class="text-sm text-base-content/70">Status:</span>
                         <span
-                            class="badge"
+                            class="inline-flex rounded-full border px-2 py-1 text-xs font-medium text-base-content"
                             :class="{
-                                'badge-warning': currentJob?.status === 'queued',
-                                'badge-info': currentJob?.status === 'running',
-                                'badge-success': currentJob?.status === 'completed',
-                                'badge-error': currentJob?.status === 'failed'
+                                'border-warning': currentJob?.status === 'queued',
+                                'border-info': currentJob?.status === 'running',
+                                'border-success': currentJob?.status === 'completed',
+                                'border-error': currentJob?.status === 'failed',
+                                'border-base-300': currentJob?.status === 'cancelled'
                             }"
                             x-text="currentJob?.status || 'Unknown'"
                         ></span>
@@ -421,12 +429,13 @@
                                 <div class="flex items-center justify-between mb-1">
                                     <p class="text-sm font-semibold text-base-content" x-text="getProjectName(job)"></p>
                                     <span
-                                        class="badge badge-sm"
+                                        class="inline-flex rounded-full border px-2 py-1 text-xs font-medium text-base-content"
                                         :class="{
-                                            'badge-warning': job.status === 'queued',
-                                            'badge-info': job.status === 'running',
-                                            'badge-success': job.status === 'completed',
-                                            'badge-error': job.status === 'failed'
+                                            'border-warning': job.status === 'queued',
+                                            'border-info': job.status === 'running',
+                                            'border-success': job.status === 'completed',
+                                            'border-error': job.status === 'failed',
+                                            'border-base-300': job.status === 'cancelled'
                                         }"
                                         x-text="job.status"
                                     ></span>
@@ -491,17 +500,16 @@ function trainingPage() {
         // State
         datasetInfo: null,
         isAnalyzing: false,
-        isTraining: false,
+        submitting: false,
         showAdvanced: false,
         error: null,
         currentJob: null,
         jobs: [],
-        pollingInterval: null,
+        stream: null,
+        interruptedJob: null,
 
         init() {
             this.loadJobs();
-            // Start polling for job updates
-            this.startPolling();
         },
 
         clearDatasetInfo() {
@@ -547,7 +555,7 @@ function trainingPage() {
         async startTraining() {
             if (!this.canStartTraining()) return;
 
-            this.isTraining = true;
+            this.submitting = true;
             this.error = null;
 
             try {
@@ -572,41 +580,78 @@ function trainingPage() {
                 console.error('Training start error:', err);
                 window.showToast('Failed to start training', 'error');
             } finally {
-                this.isTraining = false;
+                this.submitting = false;
             }
         },
 
-        async selectJob(jobId) {
-            try {
-                const res = await fetch(`/api/v1/training/status/${jobId}`);
-                if (res.ok) {
-                    this.currentJob = await res.json();
-                    this.isTraining = this.currentJob.status === 'running' || this.currentJob.status === 'queued';
+        /** Keep submission locked while a job is active or awaiting reconnection. */
+        get isTraining() {
+            return Boolean(this.submitting || this.stream || this.interruptedJob);
+        },
+
+        /** Watch one job at a time and retain its last snapshot across disconnects. */
+        selectJob(jobId) {
+            this.stream?.close();
+            if (this.currentJob?.job_id !== jobId) this.currentJob = null;
+            this.interruptedJob = null;
+            const stream = new EventSource(`/api/v1/training/jobs/${encodeURIComponent(jobId)}/events`);
+            this.stream = stream;
+            stream.onerror = () => {
+                if (this.stream !== stream) return;
+                stream.close();
+                this.stream = null;
+                this.interruptedJob = jobId;
+            };
+            stream.onmessage = event => {
+                if (this.stream !== stream) return;
+                let job;
+                try {
+                    const snapshot = JSON.parse(event.data);
+                    if (snapshot.job_id !== jobId ||
+                        !["queued", "running", "completed", "failed", "cancelled"].includes(snapshot.status)) {
+                        return stream.onerror();
+                    }
+                    job = snapshot;
+                } catch {
+                    return stream.onerror();
                 }
-            } catch (err) {
-                console.error('Failed to load job status:', err);
-            }
+                this.currentJob = job;
+                this.jobs = this.jobs.map(item => item.job_id === jobId ? job : item);
+                if (["completed", "failed", "cancelled"].includes(job.status)) {
+                    stream.close();
+                    this.stream = null;
+                }
+            };
         },
 
+        /** Terminal jobs cannot return to queued when a stale list response arrives. */
+        mergeJobs(rows) {
+            const finished = new Map();
+            for (const job of [...this.jobs, this.currentJob]) {
+                if (["completed", "cancelled", "failed"].includes(job?.status)) {
+                    finished.set(job.job_id, job);
+                }
+            }
+            this.jobs = rows.map(job => finished.get(job.job_id) || job);
+        },
+
+        /** Release the subscription when leaving the page. */
+        destroy() {
+            this.stream?.close();
+            this.stream = null;
+        },
+
+        /** Refresh the recent jobs without restarting the active subscription. */
         async loadJobs() {
             try {
                 const res = await fetch('/api/v1/training/jobs?limit=10');
                 if (res.ok) {
                     const data = await res.json();
-                    this.jobs = data.jobs;
+                    this.mergeJobs(data.jobs);
                 }
             } catch (err) {
                 console.error('Failed to load jobs:', err);
             }
-        },
-
-        startPolling() {
-            // Poll every 2 seconds if there's an active job
-            this.pollingInterval = setInterval(() => {
-                if (this.currentJob && (this.currentJob.status === 'running' || this.currentJob.status === 'queued')) {
-                    this.selectJob(this.currentJob.job_id);
-                }
-            }, 2000);
         },
 
         getProjectName(job) {
@@ -623,11 +668,6 @@ function trainingPage() {
             return `${(value * 100).toFixed(2)}%`;
         },
 
-        destroy() {
-            if (this.pollingInterval) {
-                clearInterval(this.pollingInterval);
-            }
-        }
     };
 }
 </script>

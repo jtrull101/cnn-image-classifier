@@ -89,16 +89,32 @@ def test_a_dataset_analysis_failure_hides_its_cause(
     assert (response.status_code, response.json()["detail"]) == (500, "Failed to analyze dataset")
 
 
-def test_a_history_sync_failure_hides_the_database_error(client: TestClient) -> None:
+def test_a_history_sync_failure_hides_the_database_error(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
     """A database error can quote SQL and table names."""
     with patch(
-        "img_classifier_api.routers.history.create_prediction",
+        "img_classifier_api.crud.history_sync.prediction_record",
         side_effect=SQLAlchemyError(_SECRET),
-    ):
+    ) as save:
         response = client.post(
-            "/api/v1/history/sync", json={"predictions": [{"image_name": "scan.png"}]}
+            "/api/v1/history/sync",
+            json={
+                "predictions": [
+                    {
+                        "image_name": "scan.png",
+                        "model_name": "tiny",
+                        "predicted_class": "cat",
+                        "confidence": 1.0,
+                        "probabilities": {"cat": 1.0},
+                    }
+                ]
+            },
         )
 
+    save.assert_called_once()
+    assert _SECRET not in caplog.text
+    assert "scan.png" not in caplog.text
     assert response.json()["errors"] == [{"prediction": "scan.png", "error": "Could not be saved"}]
 
 
@@ -180,7 +196,11 @@ def test_a_batch_item_failure_shows_only_deliberate_messages(
         )
 
     assert response.json()["errors"] == [{"filename": "a.png", "error": message}]
-    assert str(cause) in caplog.text
+    outcome = "refused" if isinstance(cause, HTTPException) else "failed"
+    assert caplog.messages == [f"Batch item 1 {outcome}"]
+    assert str(cause) not in caplog.text
+    assert _SECRET not in caplog.text
+    assert "a.png" not in caplog.text
 
 
 @pytest.mark.parametrize(

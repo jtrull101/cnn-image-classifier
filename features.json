@@ -104,10 +104,31 @@
   {
     "id": "fastapi-ui-enhancement",
     "title": "Full-featured web UI for the classifier API",
-    "status": "planned",
+    "status": "in_progress",
     "plan": "plans/fastapi-ui-enhancement/plan.md",
-    "tests": [],
-    "notes": "Tracker lists phases 1-2 completed, phase 0 in progress, 3-7 pending; not re-verified"
+    "tests": [
+      "apps/api/tests/unit/test_batch_privacy.py",
+      "apps/api/tests/unit/test_error_leaks.py",
+      "apps/api/tests/unit/test_websocket_manager.py",
+      "tests/integration/test_keycloak_stack.py::test_batch_observer_receives_counts_without_names",
+      "make mutation",
+      "apps/api/tests/unit/test_analytics_router.py",
+      "tests/unit/test_docs_nav.py",
+      "make docs",
+      "apps/api/tests/e2e/test_compare_page.py",
+      "apps/api/tests/e2e/test_compare_page.py::test_comparison_preview_lifetime",
+      "apps/api/tests/e2e/test_compare_page.py::test_comparison_selection",
+      "apps/api/tests/e2e/test_compare_page.py::test_comparison_inventory",
+      "apps/api/tests/e2e/test_model_inventory.py",
+      "apps/api/tests/e2e/test_dataset_inventory.py",
+      "apps/api/tests/e2e/test_training_events.py",
+      "apps/api/tests/e2e/test_predict_page.py::test_pending_prediction_inputs",
+      "apps/api/tests/e2e/test_predict_page.py::test_preview_order",
+      "apps/api/tests/e2e/test_predict_page.py::test_failed_preview",
+      "make chart-test",
+      "make chart-mutation"
+    ],
+    "notes": "Both menus identify the current page on six routes and fit eight widths with long model names. Batch progress and warnings omit filenames. Verified 400 signed-in deliveries. Batch page pending. Analytics startup now uses the test session database. Guide covers all 35 OpenAPI operations. Offline dashboard verified with complete inventories and resumable training events. Changing comparison models clears stale scores and errors. Replacing an upload discards stale previews and releases comparison blob URLs. Failed image reads allow reselection. Retries hide stale scores and replace charts. Batch, history and analytics pages remain pending."
   },
   {
     "id": "fix-api-training-model-path",
@@ -315,7 +336,7 @@
       "tests/unit/test_chaos.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "HealthScanAI c4e93fb passed 27 transport checks against fa014a82. All four profiled pairs failed adoption. Bytecode and font image tests passed 5/5. Six matched startup pairs cut median time to both probes from 12.07 to 9.08 seconds. Authenticated health timing still misses adoption gates. A stalled signing-key refresh delayed cached-key calls in four probes. All recovered. At 9d79bd11 ten eight-worker pytest runs passed 2,571 cases each. Browser instability tracked separately. At c598e1a7 all 27 live cases and seven cache tests passed, including concurrent startup. Request-scoped comparison decoding passed 111 focused tests and 39 targeted mutations. All 27 live tests passed at 84d46fe9. Health missed timing in all four pairs. Pillow 13.0.0 audit blocks make check (CVE-2026-137940). Single-image batch inference passed live parity, chaos and load at ec19ba0a. Three pairs missed relative timing. Single-scan discovery passed focused tests and awaits paired verification. Java mutation gaps resolved. HTTP remains default."
+    "notes": "Image inventory includes the bytecode suite. HealthScanAI c4e93fb passed 27 transport checks against fa014a82. All four profiled pairs failed adoption. Bytecode and font image tests passed 5/5. Six matched startup pairs cut median time to both probes from 12.07 to 9.08 seconds. Authenticated health timing still misses adoption gates. A stalled signing-key refresh delayed cached-key calls in four probes. All recovered. At 9d79bd11 ten eight-worker pytest runs passed 2,571 cases each. Browser instability tracked separately. At c598e1a7 all 27 live cases and seven cache tests passed, including concurrent startup. Request-scoped comparison decoding passed 111 focused tests and 39 targeted mutations. All 27 live tests passed at 84d46fe9. Health missed timing in all four pairs. Pillow 13.0.0 audit blocks make check (CVE-2026-137940). Single-image batch inference passed live parity, chaos and load at ec19ba0a. Three pairs missed relative timing. Single-scan discovery passed focused tests and awaits paired verification. Java mutation gaps resolved. HTTP remains default."
   },
   {
     "id": "hide-internal-errors",
@@ -326,6 +347,31 @@
       "apps/api/tests/unit/test_error_leaks.py"
     ],
     "notes": ""
+  },
+  {
+    "id": "history-export",
+    "title": "Match filtered CSV and JSON exports to history page order",
+    "status": "blocked",
+    "plan": "plans/history-export/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_crud_predictions.py",
+      "apps/api/tests/unit/test_cursor_pagination.py",
+      "make mutation",
+      "apps/api/tests/integration/test_live_api.py::TestHistory"
+    ],
+    "notes": "Feature 5.3. Integrated UTC bounds, pagination, migration and 400 ordered exports passed. Pillow audit blocks full verification."
+  },
+  {
+    "id": "history-sync",
+    "title": "Preserve valid prediction history during partial sync failures",
+    "status": "blocked",
+    "plan": "plans/history-sync/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_history_router.py",
+      "apps/api/tests/integration/test_live_api.py::TestHistory",
+      "make mutation"
+    ],
+    "notes": "Feature 5.3. SQLite concurrent sync saved one of 20 submissions. Recovery and 400 replays passed. Pillow audit blocks full verification."
   },
   {
     "id": "idempotency-keys",
@@ -518,9 +564,16 @@
     "plan": "plans/pin-dependencies/plan.md",
     "tests": [
       "tests/unit/test_pinned_dependencies.py",
+      "tests/unit/test_renovate_config.py",
+      "scripts/ui/tests/test_ui_integrity.py",
+      "make mutation-ui",
+      "tests/unit/test_makefile.py::test_browser_suite_inherits_parallel_workers",
+      "apps/api/tests/integration/test_browser_listener.py::test_listener_handoff",
+      "apps/api/tests/e2e/test_predict_page.py::test_prediction_scripts_without_cdn",
+      "apps/api/tests/e2e/test_script_load_stress.py",
       "apps/api/tests/e2e/test_dashboard.py::test_dashboard_styles_load_locally"
     ],
-    "notes": "UI styles and Inter use a separate npm lockfile. Debian snapshot pinning and update automation remain."
+    "notes": "UI build outputs are generated from a clean checkout. 53 Debian archives pinned. make ui-refresh rebuilds local scripts and their integrity hashes. Renovate extracts ten CI interpreter pins. Pillow audit blocks make check."
   },
   {
     "id": "pre-commit-hooks",

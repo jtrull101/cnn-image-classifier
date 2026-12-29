@@ -9,6 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from img_classifier_api import database
 from img_classifier_api.app import app
 from img_classifier_api.crud.predictions import create_prediction
 from img_classifier_api.database import get_db
@@ -51,8 +52,14 @@ def db() -> Generator[Session]:
 
 
 @pytest.fixture
-def client(db: Session) -> Generator[TestClient]:
+def client(db: Session, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient]:
+    """Use the same private database during application startup and request handling."""
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
+    monkeypatch.setattr(database, "engine", db.get_bind())
+    monkeypatch.setattr(database, "_initialized", False)
+
     def override() -> Generator[Session]:
+        """Supply the session seeded by this test."""
         yield db
 
     app.dependency_overrides[get_db] = override

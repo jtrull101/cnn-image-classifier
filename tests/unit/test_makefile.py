@@ -219,3 +219,14 @@ def test_forked_mutation_workers_do_not_inherit_cuda(package: str) -> None:
         line for line in commands if line.startswith(f"cd {package} &&") and "mutmut run" in line
     ]
     assert "CUDA_VISIBLE_DEVICES= uv run mutmut run" in run
+
+
+def test_browser_suite_inherits_parallel_workers() -> None:
+    """The browser target must retain the project worker settings and browser deadline."""
+    commands = subprocess.run(
+        ["make", "-n", "test-e2e"], cwd=_ROOT, check=True, capture_output=True, text=True
+    ).stdout
+    assert "pytest -c pyproject.toml" in commands
+    assert "--timeout=120" in commands
+    assert "no:xdist" not in commands
+    assert "addopts=" not in commands

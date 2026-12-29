@@ -39,6 +39,17 @@ sync: ## Sync all uv dependency groups
 build: build-config build-utils build-data build-models build-training build-cli build-rpc build-api ## Build all packages and apps
 	@echo "All packages and apps built successfully!"
 
+.PHONY: debian-lock
+debian-lock: ## Refresh the API library lock from a recent DEBIAN_SNAPSHOT=YYYYMMDDThhmmssZ
+	@set -eu; \
+	image=$$(awk '$$1 == "FROM" && $$4 == "libs" {print $$2}' $(API_DOCKERFILE)); \
+	target=apps/api/debian.lock; lock=$$(mktemp "$$target.XXXXXX"); \
+	trap 'rm -f "$$lock"' EXIT; \
+	docker run --rm -i --platform linux/amd64 -e DEBIAN_SNAPSHOT "$$image" \
+	    bash -s < scripts/lock-debian.sh > "$$lock"; \
+	chmod 644 "$$lock"; \
+	mv "$$lock" "$$target"
+
 # Build the image the container tests run. A cold build inside the first container test would use
 # up its timeout, so it is built here; the test fixture then reuses the Docker layer cache.
 # Finish fallible prerequisites before allocating a tag that only check can release.
@@ -133,8 +144,12 @@ openapi: ## Regenerate the committed OpenAPI spec (apps/api/openapi.json) from t
 
 UI_ASSETS := apps/api/img_classifier_api/static/ui
 
+.PHONY: ui-refresh
+ui-refresh: ui-assets ## Rebuild locked dashboard assets and refresh their SHA-384 integrity hashes
+	python3 scripts/ui/integrity.py "$(UI_ASSETS)" apps/api/img_classifier_api/templates/base.html
+
 .PHONY: ui-assets
-ui-assets: ## Rebuild the committed UI stylesheet, font and licences with locked npm packages
+ui-assets: ## Rebuild the committed UI scripts, stylesheet, font and licences with locked npm packages
 	cd scripts/ui && npm ci --ignore-scripts
 	mkdir -p "$(UI_ASSETS)"
 	cd scripts/ui && node_modules/.bin/tailwindcss -i input.css -o "$(abspath $(UI_ASSETS))"/bundle.css
@@ -142,6 +157,14 @@ ui-assets: ## Rebuild the committed UI stylesheet, font and licences with locked
 	cd scripts/ui && cp node_modules/@fontsource-variable/inter/LICENSE "$(abspath $(UI_ASSETS))"/Inter-LICENSE
 	cd scripts/ui && cp node_modules/daisyui/LICENSE "$(abspath $(UI_ASSETS))"/daisyUI-LICENSE
 	cd scripts/ui && cp node_modules/tailwindcss/LICENSE "$(abspath $(UI_ASSETS))"/Tailwind-LICENSE
+	cd scripts/ui && cp node_modules/htmx.org/dist/htmx.min.js "$(abspath $(UI_ASSETS))"/htmx.min.js
+	cd scripts/ui && cp node_modules/htmx.org/LICENSE "$(abspath $(UI_ASSETS))"/htmx-LICENSE
+	cd scripts/ui && cp node_modules/alpinejs/dist/cdn.min.js "$(abspath $(UI_ASSETS))"/alpine.min.js
+	cd scripts/ui && cp node_modules/@vue/reactivity/LICENSE "$(abspath $(UI_ASSETS))"/Vue-LICENSE
+	cd scripts/ui && cp node_modules/chart.js/dist/chart.umd.js "$(abspath $(UI_ASSETS))"/chart.umd.js
+	cd scripts/ui && cp node_modules/chart.js/LICENSE.md "$(abspath $(UI_ASSETS))"/Chart-LICENSE
+	cd scripts/ui && cp node_modules/@kurkle/color/LICENSE.md "$(abspath $(UI_ASSETS))"/color-LICENSE
+	cp scripts/ui/Alpine-LICENSE "$(UI_ASSETS)"/
 
 sdk: ## Regenerate the TypeScript/Angular client (sdk/typescript/src) from the OpenAPI spec; needs Docker
 	@bash scripts/generate_sdk.sh
@@ -193,7 +216,28 @@ install-hooks: ## Point Git at .githooks (format check, lint, staged secret scan
 	@$(INSTALL_HOOKS_CMD)
 
 # Run all pre-commit checks (format check, lint, typecheck, tests)
-mutation: ## Mutation-test the guarded API and models modules; fails if any mutant goes undetected
+.PHONY: mutation-ui
+mutation-ui: ## Verify integrity refresh against every generated fault
+	cd scripts/ui && uv run mutmut run
+	cd scripts/ui && uv run mutmut export-cicd-stats
+	cd scripts/ui && uv run python ../check_mutation.py mutants/mutmut-cicd-stats.json
+
+# Use the exact inline Alpine methods so tests cannot drift from the served page.
+.PHONY: chart-test chart-mutation
+chart-test: ## Verify comparison and prediction previews and chart rendering
+	cd scripts/ui && mkdir -p build
+	cd scripts/ui && { echo 'export default {'; sed -n '/^        setFile(file) {/,/^        },/p; /^        clearFile() {/,/^        },/p; /^        renderChart() {/,/^        },/p' "$(abspath apps/api/img_classifier_api/templates/predict.html)"; echo '};'; } > build/chart.mjs
+	cd scripts/ui && { echo 'export default {'; sed -n '/^        async init() {/,/^        },/p; /^        async loadModels() {/,/^        },/p; /^        setFile(file) {/,/^        top3(/ { /^        top3(/!p; }' "$(abspath apps/api/img_classifier_api/templates/compare.html)"; echo '};'; } > build/comparison.mjs
+	cd scripts/ui && { echo 'export default {'; sed -n '/^    async modelInventory() {/,/^    },/p; /^    async datasetInventory() {/,/^    },/p; /^    async inventory(endpoint, key) {/,/^    },/p' "$(abspath apps/api/img_classifier_api/static/js/utils.js)"; echo '};'; } > build/inventory.mjs
+	cd scripts/ui && { echo 'export default {'; sed -n '/^        get isTraining() {/,/^        destroy() {/p; /^        destroy() {/,/^        },/ { /^        destroy() {/!p; }' "$(abspath apps/api/img_classifier_api/templates/training.html)"; echo '};'; } > build/training.mjs
+	node --test scripts/ui/chart.test.mjs
+
+chart-mutation: chart-test ## Mutation-test prediction previews and charts
+	cd scripts/ui && npm ci --ignore-scripts && node_modules/.bin/stryker run stryker.chart.json
+
+mutation: ## Mutation-test previews, chart rendering and guarded API and models modules
+	$(MAKE) chart-mutation
+	$(MAKE) mutation-ui
 	# Forked workers cannot safely reuse TensorFlow CUDA contexts from test collection.
 	cd apps/api && CUDA_VISIBLE_DEVICES= uv run mutmut run
 	cd apps/api && uv run mutmut export-cicd-stats
@@ -214,7 +258,7 @@ docs: ## Build the documentation site; broken links fail
 docs-serve: ## Serve the documentation site locally
 	uv run mkdocs serve
 
-check: security docs test-image ## Format, lint, type check, scan, build docs and test
+check: chart-test security docs test-image ## Format, lint, type check, scan, build docs and test
 	@if docker info >/dev/null 2>&1; then \
 		status=0; \
 		CLASSIFIER_CHECK_IMAGE=$(TEST_IMAGE) $(PRE_COMMIT_CMD) || status=$$?; \
@@ -252,12 +296,14 @@ test-api: test-image ## Run api tests
 	@echo "Running API app tests..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . apps/api/tests -v
 
+.PHONY: test-e2e-isolated
+test-e2e-isolated: ## Run the browser suite with loopback only on Linux
+	unshare --user --map-root-user --net sh -ec 'ip link set lo up; exec $(MAKE) test-e2e'
+
 test-e2e: ## Run Playwright browser tests
 	@echo "Running browser E2E tests (Playwright)..."
 	@LD_LIBRARY_PATH=$(PLAYWRIGHT_LIBS):$$LD_LIBRARY_PATH \
 		uv run pytest -c pyproject.toml --rootdir . apps/api/tests/e2e -v \
-		--override-ini="addopts=" \
-		-p no:xdist \
 		-m "e2e" \
 		--timeout=120 \
 		--tb=short \

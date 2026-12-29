@@ -81,13 +81,16 @@ pythonVersion = "3.12"
 source_paths = ["img_classifier_api"]
 only_mutate = [
     "img_classifier_api/__init__.py",
+    "img_classifier_api/batch_notifications.py",
     "img_classifier_api/grpc_trial.py",
     "img_classifier_api/grpc_jobs.py",
     "img_classifier_api/auth.py",
     "img_classifier_api/comparison.py",
     "img_classifier_api/compute_device.py",
+    "img_classifier_api/crud/history_order.py",
     "img_classifier_api/dataset_inventory.py",
     "img_classifier_api/dataset_paths.py",
+    "img_classifier_api/crud/history_sync.py",
     "img_classifier_api/idempotency.py",
     "img_classifier_api/job_events.py",
     "img_classifier_api/logging_setup.py",
@@ -100,15 +103,19 @@ only_mutate = [
     "img_classifier_api/telemetry.py",
     "img_classifier_api/timestamps.py",
     "img_classifier_api/upload_limit.py",
+    "img_classifier_api/websocket_recipients.py",
 ]
 pytest_add_cli_args_test_selection = [
+    "tests/unit/test_batch_privacy.py",
     "tests/unit/test_font_cache.py",
     "tests/unit/test_grpc_trial.py",
     "tests/unit/test_app.py::TestModelManager",
     "tests/unit/test_auth.py",
     "tests/unit/test_compute_device.py",
+    "tests/unit/test_crud_predictions.py",
     "tests/integration/test_real_tensorflow_devices.py",
     "tests/unit/test_dataset_confinement.py",
+    "tests/unit/test_history_router.py",
     "tests/unit/test_idempotency_http.py",
     "tests/unit/test_idempotency_routes.py",
     "tests/unit/test_idempotency_store.py",
@@ -124,5 +131,6 @@ pytest_add_cli_args_test_selection = [
     "tests/unit/test_sse_openapi.py",
     "tests/unit/test_timestamp_offsets.py",
     "tests/unit/test_upload_limit.py",
+    "tests/unit/test_websocket_manager.py",
 ]
 also_copy = ["alembic", "alembic.ini", "openapi.json"]

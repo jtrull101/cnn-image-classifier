@@ -3,7 +3,38 @@
   "extends": ["github>jtrull101/renovate-config:renovate-policy", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
   "rangeStrategy": "pin",
   "labels": ["dependencies"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github\\/workflows\\/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "(?m)^[ \\t]*run: uv python install (?<currentValue>3\\.1[23]\\.\\d+)[ \\t]*\\r?$",
+        "(?m)^[ \\t]*- \\{minor: \"3\\.1[23]\", python-version: \"(?<currentValue>3\\.1[23]\\.\\d+)\"\\}"
+      ],
+      "datasourceTemplate": "python-version",
+      "depNameTemplate": "python",
+      "versioningTemplate": "semver"
+    }
+  ],
   "packageRules": [
+    {
+      "matchDatasources": [
+        "python-version"
+      ],
+      "matchCurrentVersion": "3.12.x",
+      "allowedVersions": "3.12.x",
+      "groupName": "CI Python 3.12.x patches"
+    },
+    {
+      "matchDatasources": [
+        "python-version"
+      ],
+      "matchCurrentVersion": "3.13.x",
+      "allowedVersions": "3.13.x",
+      "groupName": "CI Python 3.13.x patches"
+    },
     {
       "description": "The supported Python range is a project decision; pinning it breaks installs",
       "matchDepTypes": ["requires-python"],

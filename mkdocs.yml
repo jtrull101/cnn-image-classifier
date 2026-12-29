@@ -14,6 +14,7 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Quick start: QUICK_START.md
+  - Browser and HTTP API: UI.md
   - Architecture: ARCHITECTURE.md
   - Datasets: DATASETS.md
   - Kaggle: KAGGLE.md

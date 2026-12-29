@@ -3,7 +3,7 @@
 import html
 import logging
 from datetime import datetime
-from typing import Annotated, Any, cast
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -11,9 +11,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from img_classifier_api.crud.history_sync import (
+    HistoryTimestamp,
+    ImportedPrediction,
+    save_once,
+    stored_hashes,
+)
 from img_classifier_api.crud.predictions import (
     count_predictions,
-    create_prediction,
     delete_prediction,
     export_predictions,
     get_prediction_by_id,
@@ -82,7 +87,8 @@ class PredictionHistoryResponse(BaseModel):
 class SyncRequest(BaseModel):
     """Request body for syncing local storage with server."""
 
-    predictions: list[dict[str, Any]] = Field(
+    # Validate individual rows after transport parsing so one bad item cannot reject the batch.
+    predictions: list[dict[str, object]] = Field(
         ..., description="List of predictions from local storage"
     )
 
@@ -137,7 +143,7 @@ def _history_cursor(last: PredictionHistory) -> str:
     response_model=None,
     responses={200: html_or_json(PredictionHistoryResponse)},
 )
-async def get_history(
+def get_history(
     request: Request,
     *,
     skip: Annotated[int, Query(ge=0, description="Number of records to skip")] = 0,
@@ -258,12 +264,12 @@ async def get_history(
         }
     },
 )
-async def export_history(
+def export_history(
     *,
     export_format: Annotated[ExportFormat, Query(description="Export format")] = ExportFormat.JSON,
     model_name: Annotated[str | None, Query(description="Filter by model name")] = None,
-    start_date: Annotated[datetime | None, Query(description="Filter start date")] = None,
-    end_date: Annotated[datetime | None, Query(description="Filter end date")] = None,
+    start_date: Annotated[HistoryTimestamp | None, Query(description="Filter start date")] = None,
+    end_date: Annotated[HistoryTimestamp | None, Query(description="Filter end date")] = None,
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     """
@@ -302,7 +308,7 @@ async def export_history(
 
 
 @router.post("/history/sync", response_model=SyncResponse)
-async def sync_history(
+def sync_history(
     request: SyncRequest,
     *,
     db: Annotated[Session, Depends(get_db)],
@@ -311,8 +317,9 @@ async def sync_history(
     Sync local storage predictions with server database.
 
     This endpoint accepts predictions from browser localStorage and
-    saves them to the server database, avoiding duplicates based on
-    image_hash and timestamp.
+    saves valid entries independently. A nonempty image_hash already stored
+    or saved earlier in this request is skipped. Entries without a hash
+    are saved individually. Timestamps without an offset are treated as UTC.
 
     Args:
         request: SyncRequest with list of predictions
@@ -325,48 +332,42 @@ async def sync_history(
     skipped = 0
     errors = []
 
-    # Batch-lookup existing hashes in a single query to avoid N+1
-    all_hashes = {p.get("image_hash") for p in request.predictions if p.get("image_hash")}
-    if all_hashes:
-        existing_hashes: set[str] = {
-            row[0]
-            for row in db.query(PredictionHistory.image_hash)
-            .filter(PredictionHistory.image_hash.in_(all_hashes))
-            .all()
-        }
-    else:
-        existing_hashes = set()
-
-    for pred_data in request.predictions:
-        try:
-            image_hash = pred_data.get("image_hash")
-            if image_hash and image_hash in existing_hashes:
-                skipped += 1
-                continue
-
-            # Create new prediction
-            create_prediction(db, pred_data)
-            synced += 1
-
-        except (ValueError, SQLAlchemyError):
-            logger.exception(
-                "Failed to sync prediction '%s'", pred_data.get("image_name", "unknown")
-            )
-            errors.append(
-                {"prediction": pred_data.get("image_name", "unknown"), "error": _SYNC_ERROR}
-            )
+    try:
+        known = stored_hashes(db, request.predictions)
+        for position, raw in enumerate(request.predictions, start=1):
+            try:
+                entry = ImportedPrediction.model_validate(raw)
+                if save_once(db, entry, known, has_writes=bool(synced)):
+                    synced += 1
+                else:
+                    skipped += 1
+            except (ValueError, SQLAlchemyError) as failure:
+                if not synced:
+                    db.rollback()
+                logger.warning("History item %d failed (%s)", position, type(failure).__name__)
+                name = raw.get("image_name")
+                errors.append(
+                    SyncError(
+                        prediction=name if isinstance(name, str) else "unknown", error=_SYNC_ERROR
+                    )
+                )
+        if synced:
+            db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(503, "History storage unavailable") from None
 
     return SyncResponse(
         message="Sync completed",
         synced=synced,
         skipped=skipped,
-        errors=[SyncError(**e) for e in errors],
+        errors=errors,
         total_processed=len(request.predictions),
     )
 
 
 @router.get("/history/{prediction_id}", response_model=PredictionHistoryItem)
-async def get_history_item(
+def get_history_item(
     prediction_id: int,
     *,
     db: Annotated[Session, Depends(get_db)],
@@ -403,7 +404,7 @@ async def get_history_item(
 
 
 @router.delete("/history/{prediction_id}", response_model=MessageResponse)
-async def delete_history_item(
+def delete_history_item(
     prediction_id: int,
     *,
     db: Annotated[Session, Depends(get_db)],

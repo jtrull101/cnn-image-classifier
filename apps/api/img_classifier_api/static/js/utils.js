@@ -149,6 +149,34 @@ const storage = {
 
 // API helpers
 const api = {
+    /** Return the first active name and publish models only after the last page. */
+    async modelInventory() {
+        const { items, first } = await this.inventory("/api/v1/models", "models");
+        return { models: items, current_model: first.current_model };
+    },
+
+    /** Keep the directory and dataset counts from the same completed read. */
+    async datasetInventory() {
+        const { items, first } = await this.inventory("/api/v1/datasets", "datasets");
+        return { datasets: items, datasets_dir: first.datasets_dir };
+    },
+
+    /** Collect one named list across opaque cursors without exposing partial pages. */
+    async inventory(endpoint, key) {
+        const first = await this.get(endpoint);
+        const items = [...first[key]];
+        const seen = new Set();
+        let cursor = first.next_cursor;
+        while (cursor != null) {
+            if (!cursor.trim() || seen.has(cursor)) throw new Error();
+            seen.add(cursor);
+            const page = await this.get(endpoint + "?cursor=" + encodeURIComponent(cursor));
+            items.push(...page[key]);
+            cursor = page.next_cursor;
+        }
+        return { items, first };
+    },
+
     async get(url) {
         try {
             const response = await fetch(url);

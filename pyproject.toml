@@ -92,8 +92,8 @@ addopts = [
     "--timeout=300",  # Global timeout of 5 minutes per test
     "-ra",  # Show extra test summary info
 ]
-testpaths = ["apps", "tests", "packages"]
-pythonpath = ["."]
+testpaths = ["apps", "tests", "packages", "scripts/ui/tests"]
+pythonpath = [".", "scripts/ui"]
 python_files = ["test_*.py", "*_test.py", "tests.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
