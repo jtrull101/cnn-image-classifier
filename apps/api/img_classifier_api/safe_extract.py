@@ -72,8 +72,10 @@ def _check_size(entries: Sequence[zipfile.ZipInfo], limit: int, parent: Path) ->
         raise DownloadRefused("The archive unpacks to more than the free disk space")
 
 
-def extract_zip(archive: Path, destination: Path, limits: ExtractionLimits) -> None:
-    """Unpack ``archive`` into ``destination``, creating it if needed.
+def extract_zip(
+    archive: Path, destination: Path, limits: ExtractionLimits, *, exclusive: bool = False
+) -> None:
+    """Unpack ``archive`` into ``destination``, requiring a new directory if exclusive.
 
     Raises:
         DownloadRefused: when the contents are over a limit; nothing is written then.
@@ -84,7 +86,7 @@ def extract_zip(archive: Path, destination: Path, limits: ExtractionLimits) -> N
         _check_entry_count(entries, limits.max_entries)
         _check_size(entries, limits.max_bytes, destination.parent)
         existed = destination.exists()
-        destination.mkdir(exist_ok=True)
+        destination.mkdir(exist_ok=not exclusive)
         try:
             contents.extractall(destination)
         except BaseException:

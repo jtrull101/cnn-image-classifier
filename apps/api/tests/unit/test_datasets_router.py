@@ -1,8 +1,10 @@
 """Unit tests for the datasets router."""
 
+import asyncio
 import zipfile
 from datetime import datetime
 from pathlib import Path
+from threading import Barrier
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -391,7 +393,9 @@ class TestRunUrlDownload:
             import shutil
 
             assert url == request.url
-            assert dest == datasets_dir / "data.zip"
+            assert dest.parent == datasets_dir
+            assert dest != datasets_dir / "data.zip"
+            assert "private" not in dest.name
             shutil.copy(zip_src, dest)
 
         with (
@@ -670,3 +674,92 @@ async def test_an_oversized_archive_fails_the_job_and_leaves_nothing(
     job = datasets_module.download_jobs.get("job")
     assert (job.status, job.error) == ("failed", "The archive unpacks to more than 5 bytes")
     assert list(datasets_dir.iterdir()) == []
+
+
+@pytest.mark.parametrize("failure", [False, True], ids=["both-succeed", "partial-failure"])
+async def test_signed_downloads_have_independent_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: bool
+) -> None:
+    """Jobs for distinct signed objects cannot overwrite or remove each other's data."""
+    names = ("first", "second")
+    ready = Barrier(len(names))
+
+    def origin(url: str, destination: Path, headers: dict[str, str]) -> None:
+        """Overlap both writes before letting one origin abort its response."""
+        value = url.split("=")[-1]
+        destination.write_text(value)
+        ready.wait(timeout=10)
+        if failure and value == "second":
+            destination.unlink()
+            raise OSError("interrupted")
+
+    monkeypatch.setattr(datasets_module, "_download_file", origin)
+    monkeypatch.setattr(datasets_module, "_datasets_dir", lambda: tmp_path)
+    for name in names:
+        datasets_module.download_jobs.add(
+            name,
+            datasets_module.DownloadStatusResponse.model_validate(
+                {
+                    "job_id": name,
+                    "status": "queued",
+                    "created_at": datetime.now(),
+                    "message": None,
+                    "dataset_name": None,
+                    "dataset_path": None,
+                    "error": None,
+                    "completed_at": None,
+                }
+            ),
+        )
+    await asyncio.gather(
+        *(
+            datasets_module._run_url_download(
+                name,
+                DownloadUrlRequest(url=f"https://example.com/data.bin?key={name}", name=name),
+            )
+            for name in names
+        )
+    )
+    for name in names:
+        job = datasets_module.download_jobs.get(name)
+        assert job is not None
+        if failure and name == "second":
+            assert job.status == "failed"
+        else:
+            assert job.status == "completed"
+            assert job.dataset_path is not None
+            assert Path(job.dataset_path).read_text() == name
+    assert len(list(tmp_path.iterdir())) == (1 if failure else 2)
+
+
+@pytest.mark.parametrize("source", ["url", "kaggle"])
+async def test_download_cannot_replace_an_existing_archive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str
+) -> None:
+    """A second archive cannot overwrite files already served from the first."""
+    original = tmp_path / "images"
+    original.mkdir()
+    sample = original / "image.jpg"
+    sample.write_bytes(b"first")
+
+    def origin(url: str, destination: Path, headers: dict[str, str]) -> None:
+        """Write a different archive with an overlapping entry."""
+        with zipfile.ZipFile(destination, "w") as archive:
+            archive.writestr("image.jpg", b"second")
+
+    monkeypatch.setattr(datasets_module, "_download_file", origin)
+    monkeypatch.setattr(datasets_module, "_datasets_dir", lambda: tmp_path)
+    tasks = datasets_module.BackgroundTasks()
+    if source == "url":
+        queued = await datasets_module.download_dataset_from_url(
+            DownloadUrlRequest(url="https://example.com/images.zip?key=second"), tasks
+        )
+    else:
+        with _vault_returns():
+            queued = await datasets_module.download_dataset_from_kaggle(
+                KaggleDownloadRequest(dataset="owner/images"), tasks
+            )
+    await tasks()
+    assert sample.read_bytes() == b"first"
+    assert (await datasets_module.get_download_status(queued.job_id)).status == "failed"
+    assert list(tmp_path.iterdir()) == [original]

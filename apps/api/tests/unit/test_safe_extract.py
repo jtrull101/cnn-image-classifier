@@ -229,3 +229,18 @@ def test_a_limit_that_is_not_a_positive_number_is_refused(
 
     with pytest.raises(DownloadRefused, match=f"^{name} must be a number above 0$"):
         ExtractionLimits.from_environment()
+
+
+@pytest.mark.parametrize("exists", [False, True], ids=["new-directory", "reserved-directory"])
+def test_exclusive_archive_destination(tmp_path: Path, exists: bool) -> None:
+    """Only the first job may create and populate an exclusive extraction target."""
+    archive = _zip(tmp_path / "a.zip", [("image.jpg", b"new")])
+    target = tmp_path / "images"
+    if exists:
+        target.mkdir()
+        with pytest.raises(FileExistsError):
+            extract_zip(archive, target, _ROOMY, exclusive=True)
+        assert list(target.iterdir()) == []
+    else:
+        extract_zip(archive, target, _ROOMY, exclusive=True)
+        assert (target / "image.jpg").read_bytes() == b"new"

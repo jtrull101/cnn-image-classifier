@@ -1117,3 +1117,26 @@ work that already began. All 154 training, event, privacy and RPC tests
 passed. A burst of 100 callbacks scheduled the worker exactly once.
 The original unguarded code failed all five negative cases. Container
 verification remains pending and the Pillow audit blocks the full check.
+
+### Concurrent signed download isolation
+
+- [x] Reproduce shared output paths and partial cleanup across URL jobs.
+- [x] Stage each transfer privately and publish without replacing earlier results.
+- [ ] Protect HTTPX URL arguments before plain-text and JSON handler fan-out.
+- [ ] Check concurrent success, fault isolation, archive collisions and both log formats.
+
+Two concurrent signed requests for different objects at the same path
+overwrote or removed the first job's file. URL and Kaggle extraction could
+also replace earlier datasets. All four cases failed before the fix.
+
+Use a private file on the destination volume, then publish by hard link
+without replacing an existing filename. A collision gets a unique prefix.
+A volume without hard link support fails the job. Archive extraction
+requires a new directory and leaves earlier files intact.
+
+| Coverage | Result |
+| --- | --- |
+| Unit and fault handling | Concurrent successes, partial origin failure and both archive collisions passed. |
+| Integration | The local TLS origin required a valid signature. Full candidate image verification remains pending. |
+| Mutation | All 70 extraction mutations killed. Original shared writes failed the collision tests. |
+| Stress and load | Pending on the combined image. The Pillow audit still blocks make check. |

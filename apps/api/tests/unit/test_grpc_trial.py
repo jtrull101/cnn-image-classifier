@@ -1395,7 +1395,11 @@ async def test_signed_download_privacy(
         job = await service.StartDownload(
             rpc.StartDownloadRequest(url=url, extract=False), _context(token)
         )
-    origin.assert_called_once_with(url, tmp_path / "sample.zip", {})
+    origin.assert_called_once_with(url, ANY, {})
+    staging = origin.call_args.args[1]
+    assert staging.parent == tmp_path
+    assert staging != tmp_path / "sample.zip"
+    assert not staging.exists()
     http = await datasets.get_download_status(job.job_id)
     response = await service.GetDownloadStatus(
         rpc.GetDownloadStatusRequest(job_id=job.job_id), _context(token)

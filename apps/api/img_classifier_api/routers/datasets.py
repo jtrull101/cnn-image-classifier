@@ -19,6 +19,7 @@ from contextlib import aclosing
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
@@ -96,12 +97,25 @@ def _failure_message(exc: Exception) -> str:
     return str(exc) if isinstance(exc, DownloadRefused) else _DOWNLOAD_FAILED
 
 
-def _unpack_download(zip_path: Path, extract_to: Path) -> None:
-    """Unpack a downloaded ZIP within the limits and remove it, also when that fails."""
+def _publish_download(
+    url: str, headers: dict[str, str], target: Path, extract_to: Path | None
+) -> Path:
+    """Stage on the target filesystem and never truncate or remove a competing job's data."""
+    with NamedTemporaryFile(dir=target.parent, delete=False) as temporary:
+        staging = Path(temporary.name)
     try:
-        extract_zip(zip_path, extract_to, ExtractionLimits.from_environment())
+        _download_file(url, staging, headers)
+        if extract_to is not None and zipfile.is_zipfile(staging):
+            extract_zip(staging, extract_to, ExtractionLimits.from_environment(), exclusive=True)
+            return extract_to
+        try:
+            target.hardlink_to(staging)
+        except FileExistsError:
+            target = target.with_name(f"{uuid.uuid4().hex}-{target.name}")
+            target.hardlink_to(staging)
+        return target
     finally:
-        zip_path.unlink()
+        staging.unlink(missing_ok=True)
 
 
 def _dataset_name_from_url(url: str, override: str | None) -> str:
@@ -397,16 +411,13 @@ async def _run_url_download(job_id: str, request: DownloadUrlRequest) -> None:
 
         url_filename = _url_filename(request.url)
         dataset_name = _dataset_name_from_url(request.url, request.name)
-        download_path = datasets_dir / url_filename
-
-        await asyncio.to_thread(_download_file, request.url, download_path, headers)
-
-        if request.extract and zipfile.is_zipfile(download_path):
-            extract_dir = datasets_dir / dataset_name
-            await asyncio.to_thread(_unpack_download, download_path, extract_dir)
-            final_path = extract_dir
-        else:
-            final_path = download_path
+        final_path = await asyncio.to_thread(
+            _publish_download,
+            request.url,
+            headers,
+            datasets_dir / url_filename,
+            datasets_dir / dataset_name if request.extract else None,
+        )
 
         download_jobs.update(
             job_id,
@@ -454,16 +465,13 @@ async def _run_kaggle_download(
         headers = {"Authorization": f"Basic {encoded}"}
 
         zip_filename = f"{slug}.zip"
-        download_path = datasets_dir / zip_filename
-
-        await asyncio.to_thread(_download_file, url, download_path, headers)
-
-        if request.extract and zipfile.is_zipfile(download_path):
-            extract_dir = datasets_dir / dataset_name
-            await asyncio.to_thread(_unpack_download, download_path, extract_dir)
-            final_path = extract_dir
-        else:
-            final_path = download_path
+        final_path = await asyncio.to_thread(
+            _publish_download,
+            url,
+            headers,
+            datasets_dir / zip_filename,
+            datasets_dir / dataset_name if request.extract else None,
+        )
 
         download_jobs.update(
             job_id,
