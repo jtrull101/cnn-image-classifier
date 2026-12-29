@@ -953,7 +953,8 @@ async def test_cleanup_error_preserves_publication_outcome(
             monkeypatch.setattr(Path, "hardlink_to", Mock(side_effect=PermissionError()))
     cleanup = Mock(side_effect=OSError("private-staging-name"))
     if archive:
-        monkeypatch.setattr(datasets_module.TemporaryDirectory, "cleanup", cleanup)
+        # Let cleanup detach the finalizer before simulating a filesystem failure.
+        monkeypatch.setattr(datasets_module.TemporaryDirectory, "_rmtree", cleanup)
     else:
         monkeypatch.setattr(Path, "unlink", cleanup)
     tasks = datasets_module.BackgroundTasks()

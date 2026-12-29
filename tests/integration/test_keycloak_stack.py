@@ -886,7 +886,8 @@ class _ExpiredTokenClock(datetime):
 
 
 @pytest.mark.usefixtures("local_grpc_settings")
-async def test_stream_token_expiry(stack: _Stack, running_jobs: str) -> None:
+@pytest.mark.parametrize("terminal", ["completed", "failed", "cancelled"])
+async def test_stream_token_expiry(stack: _Stack, running_jobs: str, terminal: str) -> None:
     """Authenticate each watch at admission and require valid credentials on reconnect."""
     from img_classifier_api.app import app, health_check, telemetry
     from img_classifier_api.grpc_trial import grpc_listener
@@ -919,29 +920,38 @@ async def test_stream_token_expiry(stack: _Stack, running_jobs: str) -> None:
                 assert refused.value.code() == grpc.StatusCode.UNAUTHENTICATED
                 assert refused.value.details() == "Invalid credentials"
             completed = datetime.now(UTC)
-            training.training_jobs.update(
-                job_id, status=training.JobStatus.CANCELLED, completed_at=completed
-            )
-            training.publish_training_status(job_id)
+            if terminal == "cancelled":
+                await training.cancel_training_job(job_id)
+            else:
+                training.training_jobs.update(
+                    job_id, status=training.JobStatus(terminal), completed_at=completed
+                )
+                training.publish_training_status(job_id)
             datasets.download_jobs.update(
                 job_id, status=datasets.DownloadJobStatus.COMPLETED, completed_at=completed
             )
             datasets.publish_download_status(job_id)
-            assert (await jobs.read()).snapshot.status == "cancelled"
+            assert (await jobs.read()).snapshot.status == terminal
             assert (await files.read()).status == "completed"
             assert await jobs.read() is grpc.aio.EOF
             assert await files.read() is grpc.aio.EOF
 
         async def recovered() -> None:
-            """Read each terminal snapshot exactly once after renewing credentials."""
+            """Replay retained terminal snapshots and report removal after cancellation."""
             renewed = await asyncio.to_thread(_metadata, stack)
             if renewed == token:
                 pytest.fail("Keycloak did not issue a distinct access token")
             resumed = stub.WatchTraining(train, metadata=renewed, timeout=_TIMEOUT)
             restored = stub.WatchDownload(download, metadata=renewed, timeout=_TIMEOUT)
-            assert (await resumed.read()).snapshot.status == "cancelled"
+            if terminal == "cancelled":
+                with pytest.raises(grpc.aio.AioRpcError) as missing:
+                    await resumed.read()
+                assert missing.value.code() == grpc.StatusCode.NOT_FOUND
+                assert missing.value.details() == "Training job not found"
+            else:
+                assert (await resumed.read()).snapshot.status == terminal
+                assert await resumed.read() is grpc.aio.EOF
             assert (await restored.read()).status == "completed"
-            assert await resumed.read() is grpc.aio.EOF
             assert await restored.read() is grpc.aio.EOF
 
         # The shared scenario runs synchronous steps. Keep the listener's event loop free.

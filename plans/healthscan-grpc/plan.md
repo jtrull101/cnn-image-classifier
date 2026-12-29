@@ -1155,9 +1155,9 @@ This predates download staging and the logger change.
 
 - [x] Verify training resume over HTTP, transport switching and certificate rotation.
 - [x] Run all 16 fault cases and six load cases separately. All passed.
-- [ ] Verify both complete transport exercises. Kafka startup timed out waiting
+- [x] Verify both complete transport exercises on 15b42b45. Earlier Kafka startup timed out waiting
       for RUNNING, producing six fixture failures and two skipped exercises.
-- [ ] Verify the later download and log changes on a fresh image.
+- [x] Verify the later download and log changes on a fresh image.
 
 The published pin and HTTP default remain unchanged. No timeouts or load
 thresholds changed. The host remained under heavy I/O pressure.
@@ -1380,7 +1380,7 @@ were added. Image testing for the cleanup change remains outstanding.
 
 - [x] Reproduce acceptance of a zero parent span ID on uninstrumented HTTP.
 - [x] Reject invalid parents while preserving valid request traces.
-- [ ] Check log correlation, malformed and concurrent requests, live health
+- [x] Check log correlation, malformed and concurrent requests, live health
   responses and mutations of the fallback parser.
 
 Unit and image tests initially reused a trace ID with an all-zero parent.
@@ -1389,3 +1389,33 @@ logging, telemetry and RPC cases passed, including concurrent requests.
 All 17 parser mutations were killed. Strict API package collection failed
 on the image marker and passed after registering the existing root marker
 in the package. The Pillow audit still stops make check.
+
+### Reconnect after credential renewal
+
+- [x] Check production cancellation against the retained-snapshot assumption.
+- [x] Verify a retained terminal job replays once and a cancelled job is
+  absent when the subscriber renews its credentials.
+- [x] Exercise both paths over mTLS with Keycloak.
+
+### Review of 15b42b45 against 6128425b
+
+1. Trace handling passed. Active span IDs take precedence and the fallback
+   rejects zero parents. The live probe matched each replacement to one log.
+2. Cleanup test failed under forced garbage collection. Mocking cleanup
+   left an armed finalizer and caused ResourceWarning. Inject the error
+   during directory removal after detaching the finalizer. Four cases
+   passed with explicit collection. Reset the review streak.
+3. Manual CI selects the prebuilt image for both Compose stacks and the
+   API marker is registered. Hosted manual execution is still pending.
+4. A retained cancelled snapshot in the expiry test diverged from the real
+   cancellation handler. A direct probe ended without a snapshot. The
+   updated test checks cancellation delivery on the original watch,
+   NOT_FOUND on reconnect and exactly one replay for completed or failed jobs.
+5. Binding review confirmed 19 methods, fresh artifact checks and no
+   tracked stubs. CI requires network for the checksum-verified Java tools.
+
+With the 15b42b45 image, HealthScanAI 0720655 passed five parity cases,
+16 chaos cases and six stress and load cases. All 122 image tests and
+290 focused tests passed on eight workers with the updated tests.
+The parser killed 17 of 17 targeted mutations. Existing cleanup mutation
+decisions remain pending. The Pillow audit still blocks make check.
