@@ -17,7 +17,7 @@ import shutil
 import sys
 import uuid
 import zipfile
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -126,12 +126,23 @@ def _publish_directory(staged: Path, destination: Path) -> None:
         raise OSError(error, os.strerror(error), destination)
 
 
+def _cleanup_staging(cleanup: Callable[[], None]) -> None:
+    """Report cleanup faults without replacing the outcome of the atomic publication."""
+    try:
+        cleanup()
+    except OSError as error:
+        logger.error("Dataset staging cleanup failed: %s", type(error).__name__)
+
+
 def _publish_archive(archive: Path, destination: Path) -> None:
     """Extract outside the dataset inventory, then publish on the same volume."""
-    with TemporaryDirectory(dir=archive.parent.parent) as private:
-        staged = Path(private) / "contents"
+    private = TemporaryDirectory(dir=archive.parent.parent)
+    try:
+        staged = Path(private.name) / "contents"
         extract_zip(archive, staged, ExtractionLimits.from_environment(), exclusive=True)
         _publish_directory(staged, destination)
+    finally:
+        _cleanup_staging(private.cleanup)
 
 
 def _publish_download(
@@ -152,7 +163,7 @@ def _publish_download(
             target.hardlink_to(staging)
         return target
     finally:
-        staging.unlink(missing_ok=True)
+        _cleanup_staging(lambda: staging.unlink(missing_ok=True))
 
 
 def _dataset_name_from_url(url: str, override: str | None) -> str:

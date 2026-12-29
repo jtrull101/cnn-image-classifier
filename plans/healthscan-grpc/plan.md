@@ -1318,7 +1318,7 @@ The full check stopped at Pillow 13.0.0 (CVE-2026-137940).
 - [x] Reproduce orphaned queued training, URL and Kaggle jobs when sending
   an HTTP receipt fails, with and without an idempotency key.
 - [x] Publish HTTP jobs at dispatch and preserve immediate RPC visibility.
-- [ ] Verify retry isolation, successful dispatch and mutation sensitivity,
+- [x] Verify retry isolation, successful dispatch and mutation sensitivity,
   then run the image, stress, chaos and load suites.
 
 ### Review of 8c94b0bd against 6128425b
@@ -1343,3 +1343,35 @@ run. Requiring the full queued record killed all 129 dispatch and RPC job
 mutations. All 34 HTTP idempotency tests passed after that assertion.
 Formatting, lint and type checks passed. The full check stopped on the
 Pillow audit. Image verification of this revision is pending.
+
+### Publication and cleanup outcomes
+
+- [x] Reproduce failed status after a successful file link or archive rename.
+- [x] Keep the actual publication outcome and report cleanup failures
+  separately without exposing the source URL or local path.
+- [ ] Check fault injection, negative publication, concurrency and mutation.
+
+### Review of e291c167 against 6128425b
+
+1. Dispatch ownership passed. Starlette calls background tasks after the
+   final send. RPC submission schedules and registers before returning.
+2. RPC error privacy passed. The existing HTTP fallback still accepts a
+   zero parent span ID. A separate validation repair is pending.
+3. Image isolation review found no prebuild for manual dispatch. Fixed
+   in a97e55ac. Reset the review streak.
+4. Publication review identified failed cleanup masking successful
+   publication. Four fault cases reproduced this before the repair.
+
+Both 8c94b0bd and e291c167 passed five parity, 16 chaos and six load
+cases against HealthScanAI 0720655. Each image passed all 120 image
+tests with eight workers, including concurrent training replay. These
+runs predate the staging cleanup changes.
+
+On cleanup failure, log the exception type separately and preserve
+both successful publication and the original error on refusal.
+All 65 dataset cases passed, including competing publishers, absent
+temporary files and directory collisions. The focused mutation run in
+an isolated copy expanded the router scope and killed 54 of 57 mutants.
+Two rename the private extraction folder and one supplies None instead
+of False to delete. Approval is pending before refactoring. No exclusions
+were added. Image testing for the cleanup change remains outstanding.

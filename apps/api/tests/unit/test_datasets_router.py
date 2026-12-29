@@ -6,7 +6,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 from threading import Barrier, Event
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
 import pytest
@@ -27,6 +27,7 @@ from img_classifier_api.routers.datasets import (
     _dataset_name_from_url,
     _safe_dataset_path,
 )
+from img_classifier_api.safe_extract import ExtractionLimits
 
 pytestmark = pytest.mark.unit
 
@@ -917,3 +918,104 @@ def test_publish_directory_uses_native_no_replace(platform: str) -> None:
             libc.renamex_np.assert_called_once_with(b"source", b"target", 4)
         else:
             libc.renameat2.assert_called_once_with(-100, b"source", -100, b"target", 1)
+
+
+@pytest.mark.parametrize("archive", [False, True], ids=["file-unlink", "directory-cleanup"])
+@pytest.mark.parametrize("refused", [False, True], ids=["published", "refused"])
+async def test_cleanup_error_preserves_publication_outcome(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    archive: bool,
+    refused: bool,
+) -> None:
+    """A staging cleanup fault cannot reverse publication or replace its original failure."""
+    root = tmp_path / "datasets"
+    root.mkdir()
+    target = root / ("images" if archive else "images.zip")
+
+    def origin(url: str, path: Path, headers: dict[str, str]) -> None:
+        """Supply data without contacting the URL."""
+        if archive:
+            with zipfile.ZipFile(path, "w") as contents:
+                contents.writestr("image.jpg", b"content")
+        else:
+            path.write_bytes(b"content")
+
+    monkeypatch.setattr(datasets_module, "_download_file", origin)
+    monkeypatch.setattr(datasets_module, "_datasets_dir", lambda: root)
+    if refused:
+        if archive:
+            monkeypatch.setattr(
+                datasets_module, "_publish_directory", Mock(side_effect=PermissionError())
+            )
+        else:
+            monkeypatch.setattr(Path, "hardlink_to", Mock(side_effect=PermissionError()))
+    cleanup = Mock(side_effect=OSError("private-staging-name"))
+    if archive:
+        monkeypatch.setattr(datasets_module.TemporaryDirectory, "cleanup", cleanup)
+    else:
+        monkeypatch.setattr(Path, "unlink", cleanup)
+    tasks = datasets_module.BackgroundTasks()
+    receipt = await datasets_module.download_dataset_from_url(
+        DownloadUrlRequest(url="https://example.com/images.zip"), tasks
+    )
+    await tasks()
+    result = await datasets_module.get_download_status(receipt.job_id)
+    cleanup.assert_called_once()
+    if refused:
+        assert result.status == "failed"
+        assert not target.exists()
+        assert "PermissionError" in caplog.text
+    else:
+        assert result.status == "completed"
+        assert result.dataset_path == str(target)
+        assert (target / "image.jpg" if archive else target).read_bytes() == b"content"
+    assert caplog.messages.count("Dataset staging cleanup failed: OSError") == 1
+    assert "private-staging-name" not in caplog.text
+
+
+def test_archive_requires_private_destination_on_dataset_volume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Refuse extraction into a preexisting directory even within private staging."""
+    root = tmp_path / "datasets"
+    root.mkdir()
+    archive = root / "images.zip"
+    with zipfile.ZipFile(archive, "w") as contents:
+        contents.writestr("image.jpg", b"content")
+    extract = datasets_module.extract_zip
+
+    def compete(
+        source: Path,
+        destination: Path,
+        limits: ExtractionLimits,
+        *,
+        exclusive: bool = False,
+    ) -> None:
+        """Create a competing directory before the real extraction guard runs."""
+        assert destination.parent.parent == tmp_path
+        destination.mkdir()
+        extract(source, destination, limits, exclusive=exclusive)
+
+    monkeypatch.setattr(datasets_module, "extract_zip", compete)
+    with pytest.raises(FileExistsError):
+        datasets_module._publish_archive(archive, root / "images")
+    assert list(root.iterdir()) == [archive]
+
+
+def test_transfer_already_removed_its_staging_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Missing staging after a failed transfer requires no further operator cleanup."""
+
+    def interrupt(url: str, staging: Path, headers: dict[str, str]) -> None:
+        """Represent a downloader that removes its own partial data."""
+        staging.unlink()
+        raise ConnectionError("interrupted")
+
+    monkeypatch.setattr(datasets_module, "_download_file", interrupt)
+    with pytest.raises(ConnectionError, match="interrupted"):
+        datasets_module._publish_download("https://example.com/raw", {}, tmp_path / "raw", None)
+    assert not caplog.records
+    assert not list(tmp_path.iterdir())
