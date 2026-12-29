@@ -1539,3 +1539,32 @@ HealthScanAI 0720655 with temporary pins to 98dce591 passed both full
 transport exercises. Three other parity cases timed out waiting for Uvicorn
 under concurrent disk load. Do not count this as a repeatability pass.
 The hosted HealthScanAI job lost contact with its workstation runner.
+
+### HTTPX handler argument contract
+
+- [x] Confirm the surviving mutation assigns None instead of an empty tuple.
+- [x] Verify downstream capture handlers receive an empty tuple after both
+  successful and refused requests, including a newly configured logger.
+- [x] Check the failing mutation, normal tests and the full mutation gate.
+
+A separate copy of the API with record.args set to None failed three
+assertions, covering HTTP 200 and 403 and a newly configured logger.
+The unmodified implementation passed all 32 logging cases. The full
+make mutation command passed with no survivors or uncovered mutants.
+The existing gate counts timeouts as detections. No thresholds changed.
+
+| Scope | Killed | Timed out |
+| --- | ---: | ---: |
+| API | 2083 | 8 |
+| Models | 281 | 14 |
+| UI build scripts | 30 | 0 |
+| Browser JavaScript | 233 | 1 |
+
+Six API timeouts affect replay middleware and two affect pagination.
+All prior stream, HTTPX and download findings were killed. Formatting,
+lint and types passed. The Pillow audit still blocks make check.
+
+The separate HealthScanAI 0720655 chaos and load suites at classifier
+98dce591 completed successfully with 16 and six cases respectively.
+Docker completed the delayed teardown. Three earlier parity startup
+failures remain open. HTTP remains the default pending paired measurements.

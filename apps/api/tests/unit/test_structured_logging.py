@@ -289,6 +289,7 @@ async def test_outbound_signed_url_logs(caplog: pytest.LogCaptureFixture, status
         async with AsyncClient(transport=MockTransport(lambda _: Response(status))) as client:
             await client.get(f"https://example.com/archive.zip?sig={_SECRET}#fragment")
     record = next(item for item in caplog.records if item.name == "httpx")
+    assert record.args == ()
     rendered = JsonFormatter().format(record)
     assert _SECRET not in logging.Formatter().format(record)
     assert _SECRET not in rendered
@@ -328,4 +329,5 @@ def test_new_httpx_logger_is_protected_before_propagation(monkeypatch: pytest.Mo
     url = URL(f"https://example.com/data?sig={_SECRET}")
     record = logging.LogRecord("httpx", logging.INFO, __file__, 1, "%s %s", ("GET", url), None)
     assert outbound.filter(record)
+    assert record.args == ()
     assert record.getMessage() == "GET /data"
