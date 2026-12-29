@@ -46,6 +46,13 @@ def _safe_message(record: logging.LogRecord) -> str:
     return record.getMessage()
 
 
+def _protect_httpx_record(record: logging.LogRecord) -> bool:
+    """Remove sensitive URL arguments before any local or inherited handler sees the record."""
+    record.msg = _safe_message(record)
+    record.args = ()
+    return True
+
+
 class JsonFormatter(logging.Formatter):
     """Writes each record as one JSON object on one line."""
 
@@ -68,6 +75,7 @@ class JsonFormatter(logging.Formatter):
 
 def configure_logging() -> None:
     """Send every log, uvicorn's included, to stderr as JSON; safe to call again."""
+    logging.getLogger("httpx").addFilter(_protect_httpx_record)
     root = logging.getLogger()
     root.handlers[:] = [h for h in root.handlers if not isinstance(h.formatter, JsonFormatter)]
     handler = logging.StreamHandler()  # writes to stderr

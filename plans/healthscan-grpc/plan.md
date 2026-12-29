@@ -1123,7 +1123,7 @@ verification remains pending and the Pillow audit blocks the full check.
 - [x] Reproduce shared output paths and partial cleanup across URL jobs.
 - [x] Stage each transfer privately and publish without replacing earlier results.
 - [ ] Protect HTTPX URL arguments before plain-text and JSON handler fan-out.
-- [ ] Check concurrent success, fault isolation, archive collisions and both log formats.
+- [x] Check concurrent success, fault isolation, archive collisions and both log formats.
 
 Two concurrent signed requests for different objects at the same path
 overwrote or removed the first job's file. URL and Kaggle extraction could
@@ -1140,3 +1140,24 @@ requires a new directory and leaves earlier files intact.
 | Integration | The local TLS origin required a valid signature. Full candidate image verification remains pending. |
 | Mutation | All 70 extraction mutations killed. Original shared writes failed the collision tests. |
 | Stress and load | Pending on the combined image. The Pillow audit still blocks make check. |
+
+Two real HTTPX cases exposed signed queries to plain-text handlers. The
+logger now sanitizes the record before propagation. A fresh logger test
+killed three registration mutations missed with preconfigured handlers.
+All 286 focused tests passed. One equivalent argument-clearing mutation
+remains pending approval. The full check still stops at the Pillow audit.
+
+### HealthScanAI c4e93fb against classifier ba4b10f0
+
+The isolated trial used matching contract references and image
+`sha256:a25c1c5ee9f620c117e73364ff1328e28c445347fad5d56b56abe0f6f0ecbb8e`.
+This predates download staging and the logger change.
+
+- [x] Verify training resume over HTTP, transport switching and certificate rotation.
+- [x] Run all 16 fault cases and six load cases separately. All passed.
+- [ ] Verify both complete transport exercises. Kafka startup timed out waiting
+      for RUNNING, producing six fixture failures and two skipped exercises.
+- [ ] Verify the later download and log changes on a fresh image.
+
+The published pin and HTTP default remain unchanged. No timeouts or load
+thresholds changed. The host remained under heavy I/O pressure.

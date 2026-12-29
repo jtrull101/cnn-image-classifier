@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi import BackgroundTasks, FastAPI
 from fastapi.testclient import TestClient
-from httpx import ASGITransport, AsyncClient, MockTransport, Response
+from httpx import URL, ASGITransport, AsyncClient, MockTransport, Response
 from starlette.types import Receive, Scope, Send
 
 from img_classifier_api.logging_setup import (
@@ -283,11 +283,13 @@ async def _no_send(message: dict[str, object]) -> None:
 @pytest.mark.parametrize("status", [200, 403])
 async def test_outbound_signed_url_logs(caplog: pytest.LogCaptureFixture, status: int) -> None:
     """Keep the HTTP outcome while removing credentials from actual HTTPX log records."""
+    configure_logging()
     with caplog.at_level(logging.INFO, logger="httpx"):
         async with AsyncClient(transport=MockTransport(lambda _: Response(status))) as client:
             await client.get(f"https://example.com/archive.zip?sig={_SECRET}#fragment")
     record = next(item for item in caplog.records if item.name == "httpx")
     rendered = JsonFormatter().format(record)
+    assert _SECRET not in logging.Formatter().format(record)
     assert _SECRET not in rendered
     assert "fragment" not in rendered
     assert "/archive.zip" in rendered
@@ -300,3 +302,29 @@ def test_named_log_parameters_keep_their_mapping() -> None:
         "demo", logging.INFO, __file__, 1, "%(count)d", ({"count": 3},), None
     )
     assert _line(record)["message"] == "3"
+
+
+def test_formatter_sanitizes_direct_url_arguments() -> None:
+    """A URL reaching the formatter outside HTTPX must still omit its credentials."""
+    url = URL(f"https://example.com/data?sig={_SECRET}")
+    record = logging.LogRecord("demo", logging.INFO, __file__, 1, "%s %s", ("GET", url), None)
+    assert _line(record)["message"] == "GET /data"
+
+
+def test_new_httpx_logger_is_protected_before_propagation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Recreate startup without inheriting filters installed by earlier application imports."""
+    outbound = logging.Manager(logging.root).getLogger("httpx")
+    get_logger = logging.getLogger
+
+    def lookup(name: str | None = None) -> logging.Logger:
+        """Isolate the outbound logger while preserving the other application loggers."""
+        return outbound if name == outbound.name else get_logger(name)
+
+    monkeypatch.setattr(logging, "getLogger", lookup)
+    configure_logging()
+    configure_logging()
+    assert len(outbound.filters) == 1
+    url = URL(f"https://example.com/data?sig={_SECRET}")
+    record = logging.LogRecord("httpx", logging.INFO, __file__, 1, "%s %s", ("GET", url), None)
+    assert outbound.filter(record)
+    assert record.getMessage() == "GET /data"
