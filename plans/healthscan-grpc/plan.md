@@ -1264,4 +1264,28 @@ Live verification of the discovery collision is pending a fresh image.
   16 chaos and six load cases passed, plus eight Keycloak model checks.
 - [x] Prove the old image accepts discover. The new live test received
   HTTP 200 instead of 400 on f20f8736.
-- [ ] Verify the repaired image rejects discover without a registry change.
+- [x] Verify the repaired image rejects discover without a registry change.
+
+### Review and verification of 3f14c552 against 6128425b
+
+1. Routing review found a missing 400 contract. Reset the streak. Three
+   failing tests confirmed that 400, 404 and 500 had no typed response
+   on POST /models/load. Declare the existing problem responses and name
+   restrictions. All 29 OpenAPI tests passed. The SDK matched fresh
+   generation and api-breaking found no breaking change.
+2. Training replay review found the shared key slot and byte equality
+   consistent with ADR 19. Formatting differences remain conflicts.
+3. CI review confirmed recursive push triggers and event-specific groups.
+   The unchanged publish workflow still needs a separate review of how
+   it selects the tested SHA for successful main pushes.
+
+On 3f14c552 against HealthScanAI c4e93fb3 both transport exercises,
+rollback and rotation passed. Training resume failed in KeycloakFixture
+before the classifier call while waiting for Keycloak's listening log.
+All 16 chaos and six load cases passed independently. All nine live
+model checks passed, including rejection on both listeners with unchanged
+registry. The later OpenAPI metadata change has only contract coverage.
+Stress and full-suite repeatability remain unverified. The Pillow audit
+continues to block make check.
+
+- [ ] Resolve Keycloak startup reliability and verify training resume.

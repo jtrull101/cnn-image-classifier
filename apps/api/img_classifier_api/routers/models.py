@@ -127,7 +127,18 @@ class LoadModelRequest(BaseModel):
     model_name: str | None = Field(None, description="Optional custom name for the model")
 
 
-@router.post("/models/load", response_model=LoadModelResponse)
+@router.post(
+    "/models/load",
+    response_model=LoadModelResponse,
+    responses={
+        400: error_response(
+            "The path and model name must be nonblank. The alias or filename stem must "
+            f"contain no slash and cannot be '.', '..' or '{DISCOVERY_SEGMENT}'."
+        ),
+        404: error_response("Model file not found"),
+        500: error_response("Error loading model"),
+    },
+)
 async def load_model_endpoint(
     request_body: LoadModelRequest, request: Request
 ) -> LoadModelResponse:

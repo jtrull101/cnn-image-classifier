@@ -172,3 +172,14 @@ def test_operation_ids_are_the_handler_names_and_unique() -> None:
     ]
     assert len(ids) == len(set(ids))
     assert [i for i in ids if "_api_v1_" in i or i.endswith(("_get", "_post", "_delete"))] == []
+
+
+@pytest.mark.parametrize("code", ["400", "404", "500"])
+def test_model_load_problems(code: str) -> None:
+    """Document invalid names, missing model files and loader failures for both clients."""
+    response = app.openapi()["paths"]["/api/v1/models/load"]["post"]["responses"][code]
+    assert response["content"]["application/problem+json"]["schema"] == {
+        "$ref": "#/components/schemas/Problem"
+    }
+    if code == "400":
+        assert "discover" in response["description"]
