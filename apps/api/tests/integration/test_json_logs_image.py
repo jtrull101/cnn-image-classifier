@@ -36,9 +36,18 @@ def test_every_log_line_is_json_and_the_request_trace_is_in_its_access_line(
             headers={"traceparent": f"00-{_TRACE_ID}-00f067aa0ba902b7-01"},
             timeout=_HEALTH_TIMEOUT_SECONDS,
         )
+        invalid = httpx.get(
+            f"{url}/health",
+            headers={"traceparent": f"00-{_TRACE_ID}-0000000000000000-01"},
+            timeout=_HEALTH_TIMEOUT_SECONDS,
+        )
+        assert invalid.status_code == 200
+        replacement = invalid.headers["x-trace-id"]
+        assert replacement not in {_TRACE_ID, probe.headers["x-trace-id"]}
         # Access lines are written after the responses have gone out.
         wait_for_log(container, probe.headers["x-trace-id"].encode() + b'", "method"')
         wait_for_log(container, _TRACE_ID.encode() + b'", "method"')
+        wait_for_log(container, replacement.encode() + b'", "method"')
         stdout, stderr = container.get_logs()
 
     lines = [line for line in (stdout + stderr).decode().splitlines() if line.strip()]
@@ -53,6 +62,7 @@ def test_every_log_line_is_json_and_the_request_trace_is_in_its_access_line(
     assert all((a["path"], a["status"]) == ("/health", 200) for a in access)
     traces = [a["trace_id"] for a in access]
     assert traces.count(_TRACE_ID) == 1
+    assert traces.count(replacement) == 1
     assert traces.count(probe.headers["x-trace-id"]) == 1
     # TensorFlow's C++ runtime writes a line of its own ("WARNING: All log messages ..."); only
     # Python logging formats (uvicorn's "INFO:     ", alembic's "INFO  [") count as plain text.

@@ -1375,3 +1375,17 @@ an isolated copy expanded the router scope and killed 54 of 57 mutants.
 Two rename the private extraction folder and one supplies None instead
 of False to delete. Approval is pending before refactoring. No exclusions
 were added. Image testing for the cleanup change remains outstanding.
+
+### Trace context at the health endpoint
+
+- [x] Reproduce acceptance of a zero parent span ID on uninstrumented HTTP.
+- [x] Reject invalid parents while preserving valid request traces.
+- [ ] Check log correlation, malformed and concurrent requests, live health
+  responses and mutations of the fallback parser.
+
+Unit and image tests initially reused a trace ID with an all-zero parent.
+The uninstrumented fallback now checks both identifiers. All 161 focused
+logging, telemetry and RPC cases passed, including concurrent requests.
+All 17 parser mutations were killed. Strict API package collection failed
+on the image marker and passed after registering the existing root marker
+in the package. The Pillow audit still stops make check.

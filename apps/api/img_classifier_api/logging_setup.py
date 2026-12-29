@@ -23,8 +23,9 @@ TRACE_HEADER = "X-Trace-Id"
 
 trace_id_var: ContextVar[str | None] = ContextVar("trace_id", default=None)
 
-_TRACEPARENT = re.compile(rb"00-(?P<trace>[0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}")
+_TRACEPARENT = re.compile(rb"00-(?P<trace>[0-9a-f]{32})-(?P<parent>[0-9a-f]{16})-[0-9a-f]{2}")
 _NO_TRACE = b"0" * 32
+_NO_PARENT = b"0" * 16
 _MS_PER_SECOND = 1000
 _ACCESS_LOGGER = "img_classifier_api.access"
 # uvicorn.access is left alone: ``--no-access-log`` turns it off, and the middleware logs requests.
@@ -108,7 +109,7 @@ def _trace_from(scope: Scope) -> str:
     for name, value in scope["headers"]:
         if name == b"traceparent":
             match = _TRACEPARENT.fullmatch(value)
-            if match and match["trace"] != _NO_TRACE:
+            if match and match["trace"] != _NO_TRACE and match["parent"] != _NO_PARENT:
                 return match["trace"].decode()
     return uuid.uuid4().hex
 

@@ -125,6 +125,7 @@ def test_a_valid_traceparent_sets_the_trace_id() -> None:
     "header",
     [
         pytest.param("garbage", id="not-a-traceparent"),
+        pytest.param(f"00-{_TRACE_ID}-0000000000000000-01", id="all-zero-parent-id"),
         pytest.param(f"00-{'0' * 32}-00f067aa0ba902b7-01", id="all-zero-trace-id"),
         pytest.param(f"00-{_TRACE_ID.upper()}-00f067aa0ba902b7-01", id="upper-case"),
         pytest.param(f"00-{_TRACE_ID[:-1]}-00f067aa0ba902b7-01", id="short-trace-id"),
@@ -136,7 +137,7 @@ def test_a_malformed_traceparent_is_ignored_and_a_new_trace_is_made(header: str)
     response = TestClient(_app([])).get("/work", headers={"traceparent": header})
     trace = response.headers[TRACE_HEADER]
     assert _HEX32.fullmatch(trace)
-    assert trace != _TRACE_ID
+    assert trace not in {_TRACE_ID, "0" * 32}
 
 
 def test_a_background_task_logs_under_the_trace_of_its_request() -> None:
