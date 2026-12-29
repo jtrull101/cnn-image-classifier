@@ -38,10 +38,16 @@ dev = [
     "mkdocs-material==9.8.2",
 ]
 
-grpc = [
+rpc-build = [
+    "editables==0.5",
     "grpcio-tools==1.76.0",
-    "buf-bin==1.76.0",
     "hatchling==1.33.0",
+    "setuptools==84.2.1",
+]
+
+grpc = [
+    {include-group = "rpc-build"},
+    "buf-bin==1.76.0",
 ]
 
 e2e = [

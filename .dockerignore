@@ -14,3 +14,4 @@
 **/.coverage*
 logs
 cuda-tools/
+apps/api/img_classifier_api/_font_cache

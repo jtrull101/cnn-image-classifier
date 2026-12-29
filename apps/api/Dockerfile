@@ -26,12 +26,15 @@ COPY packages/data/pyproject.toml packages/data/
 COPY packages/models/pyproject.toml packages/models/
 COPY packages/training/pyproject.toml packages/training/
 COPY packages/utils/pyproject.toml packages/utils/
-RUN uv sync --locked --no-dev --no-install-workspace --no-cache
+RUN uv sync --locked --no-dev --group rpc-build --no-install-workspace --no-cache
 
 COPY packages/ packages/
 COPY proto/ proto/
 COPY apps/api/ apps/api/
-RUN uv sync --locked --no-dev --no-cache
+# Compile workspace bindings with only the backend packages verified by uv.lock.
+# The second sync removes build tools before copying the runtime environment.
+RUN --network=none uv sync --locked --no-dev --group rpc-build --no-build-isolation --offline --no-cache \
+    && uv sync --locked --no-dev --offline --no-cache
 
 # Ship only the NVIDIA files NVIDIA's licenses list as redistributable (Attachment A of the CUDA
 # EULA, and the cuDNN license), and none that nothing loads. Everything else in the wheels is for

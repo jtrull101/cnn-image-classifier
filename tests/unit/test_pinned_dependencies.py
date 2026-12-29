@@ -187,3 +187,19 @@ def test_rpc_build_backend_is_locked() -> None:
         if pkg.get("wheels") and all(wheel["hash"].startswith("sha256:") for wheel in pkg["wheels"])
     }
     assert set(proto["build-system"]["requires"]) <= packages
+
+
+def test_docker_workspace_build_is_offline() -> None:
+    """Workspace packages must build with the locked backend, without implicit downloads."""
+    dockerfile = (_ROOT / "apps/api/Dockerfile").read_text(encoding="utf-8")
+    setup, source = dockerfile.split("COPY packages/ packages/", maxsplit=1)
+    assert "--group rpc-build" in setup
+    assert "RUN --network=none uv sync --locked" in source
+    assert "--no-build-isolation" in source
+    assert "--offline" in source
+
+
+def test_local_font_seed_is_not_an_image_input() -> None:
+    """The runtime must generate its own Matplotlib index from the installed fonts."""
+    patterns = (_ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "apps/api/img_classifier_api/_font_cache" in patterns

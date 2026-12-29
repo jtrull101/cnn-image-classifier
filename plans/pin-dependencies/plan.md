@@ -175,3 +175,11 @@ The full check stopped at the Pillow audit.
 
 The complete check reached the Pillow audit and stopped. These recipes
 run at build time only, so service stress, load and outage tests do not apply.
+
+### Isolated workspace build in the API image
+
+- [x] Reproduce an unguarded workspace build and host font cache inclusion.
+- [x] Build workspace packages offline using hashed inputs from the lockfile.
+- [x] Verify the production environment excludes build-only dependencies and local font caches.
+
+Two regression cases failed before the fix. All 33 dependency tests now pass. An offline probe generated all 19 RPCs and removed the build tools. The isolated production image loaded all 19 RPCs without the host marker, Hatchling, editables or grpc_tools. Both make build-rpc and make grpc-check passed.

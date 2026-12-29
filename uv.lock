@@ -86,8 +86,16 @@ e2e = [
 ]
 grpc = [
     { name = "buf-bin" },
+    { name = "editables" },
     { name = "grpcio-tools" },
     { name = "hatchling" },
+    { name = "setuptools" },
+]
+rpc-build = [
+    { name = "editables" },
+    { name = "grpcio-tools" },
+    { name = "hatchling" },
+    { name = "setuptools" },
 ]
 test = [
     { name = "httpx2" },
@@ -132,8 +140,16 @@ e2e = [
 ]
 grpc = [
     { name = "buf-bin", specifier = "==1.76.0" },
+    { name = "editables", specifier = "==0.5" },
     { name = "grpcio-tools", specifier = "==1.76.0" },
     { name = "hatchling", specifier = "==1.33.0" },
+    { name = "setuptools", specifier = "==84.2.1" },
+]
+rpc-build = [
+    { name = "editables", specifier = "==0.5" },
+    { name = "grpcio-tools", specifier = "==1.76.0" },
+    { name = "hatchling", specifier = "==1.33.0" },
+    { name = "setuptools", specifier = "==84.2.1" },
 ]
 test = [
     { name = "httpx2", specifier = "==2.16.2" },
@@ -558,6 +574,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/86/e5/1071ad7de469bf3baae5b04d6c8019876c819c2d428cc1b0f15b4b31fc89/EasyProcess-1.1.tar.gz", hash = "sha256:885898302a57aab948973e8b5d32a4229392b9fb2d986ab1d4ffd590e5ba90ec", size = 11829, upload-time = "2022-01-15T10:58:56.146Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/9c/cf/27d1f4b3bae5e566f94fc716e048120128cf603d5163638d22bcd0fc92d8/EasyProcess-1.1-py3-none-any.whl", hash = "sha256:82eed523a0a5eb12a81fa4eacd9f342caeb3f900eb4b798740e6696ad07e63f9", size = 8660, upload-time = "2022-01-15T10:58:54.473Z" },
+]
+
+[[package]]
+name = "editables"
+version = "0.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/37/4a/986d35164e2033ddfb44515168a281a7986e260d344cf369c3f52d4c3275/editables-0.5.tar.gz", hash = "sha256:309627d9b5c4adc0e668d8c6fa7bac1ba7c8c5d415c2d27f60f081f8e80d1de2", size = 14744, upload-time = "2023-07-24T18:26:30.08Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6b/be/0f2f4a5e8adc114a02b63d92bf8edbfa24db6fc602fca83c885af2479e0e/editables-0.5-py3-none-any.whl", hash = "sha256:61e5ffa82629e0d8bfe09bc44a07db3c1ab8ed1ce78a6980732870f19b5e7d4c", size = 5098, upload-time = "2023-07-24T18:26:29.046Z" },
 ]
 
 [[package]]
