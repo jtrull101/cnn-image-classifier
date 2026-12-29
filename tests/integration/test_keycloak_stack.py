@@ -1077,8 +1077,12 @@ def test_grpc_list_parity(stack: _Stack, path: str) -> None:
             assert actual == ParseDict(expected, rpc.ListTrainingJobsResponse())
 
 
-@pytest.mark.parametrize("alias", ["", " \t"], ids=["empty", "whitespace"])
-def test_blank_model_alias_rejected_by_both_transports(stack: _Stack, alias: str) -> None:
+@pytest.mark.parametrize(
+    "alias",
+    ["", " \t", "team/model", ".", ".."],
+    ids=["empty", "whitespace", "slash", "dot", "parent"],
+)
+def test_unusable_model_alias_rejected_by_both_transports(stack: _Stack, alias: str) -> None:
     """Neither listener may create a model the other cannot address."""
     metadata = _metadata(stack)
     endpoint = stack.reach("https://localhost/api/v1/models/load")

@@ -120,6 +120,27 @@ class TestModelManager:
 
         assert len(models) == 2
 
+    @pytest.mark.parametrize("alias", [" ", ".", "..", "team/model"])
+    def test_registry_rejects_unusable_alias(self, manager: ModelManager, alias: str) -> None:
+        """Reject names before deserializing a model, even outside a request."""
+        with (
+            patch.object(Path, "exists", return_value=True),
+            patch("tensorflow.keras.models.load_model") as load,
+            pytest.raises(ValueError, match="Invalid model name"),
+        ):
+            manager.load_model(Path("model.keras"), alias)
+        load.assert_not_called()
+
+    def test_auto_load_skips_blank_stem(self, manager: ModelManager) -> None:
+        """Continue to a usable fallback after an unnamed file."""
+        valid = Path("model.keras")
+        with (
+            patch.object(manager, "discover_models", return_value=[Path("  .keras"), valid]),
+            patch.object(manager, "load_model") as load,
+        ):
+            manager.auto_load_best_model()
+        load.assert_called_once_with(valid)
+
     def test_load_model_nonexistent_file(self, manager):
         """Test load_model raises FileNotFoundError for nonexistent file."""
         with pytest.raises(FileNotFoundError):
@@ -746,6 +767,9 @@ class TestApiEndpoints:
     @pytest.mark.parametrize(
         ("path", "alias"),
         [
+            pytest.param("/models/example.keras", "team/model", id="multiple-segments"),
+            pytest.param("/models/example.keras", ".", id="current-directory"),
+            pytest.param("/models/example.keras", "..", id="parent-directory"),
             pytest.param("/models/example.keras", "", id="empty-alias"),
             pytest.param("/models/example.keras", " \t", id="whitespace-alias"),
             pytest.param("/models/  .keras", None, id="blank-file-stem"),

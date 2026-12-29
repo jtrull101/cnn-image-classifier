@@ -50,7 +50,7 @@ from img_classifier_api.grpc_trial import grpc_listener
 from img_classifier_api.idempotency import IdempotencyStore
 from img_classifier_api.idempotency import install as install_idempotency
 from img_classifier_api.logging_setup import TraceMiddleware, configure_logging
-from img_classifier_api.model_paths import discover_files
+from img_classifier_api.model_paths import discover_files, is_addressable_model_name
 from img_classifier_api.problem import install as install_problem_errors
 from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo, error_response
@@ -127,6 +127,8 @@ class ModelManager:
 
         if model_name is None:
             model_name = model_path.stem
+        if not is_addressable_model_name(model_name):
+            raise ValueError("Invalid model name")
 
         logger.info("Loading model '%s' from %s", model_name, model_path)
         # TF/Keras URL-decodes paths internally, so '%' in filenames causes a false
@@ -233,9 +235,13 @@ class ModelManager:
 
     def auto_load_best_model(self) -> None:
         """Automatically load the best available model."""
-        available = self.discover_models()
+        available = [
+            path for path in self.discover_models() if is_addressable_model_name(path.stem)
+        ]
         if not available:
-            logger.warning("No models found in default directories: %s", self.default_model_dirs)
+            logger.warning(
+                "No addressable models found in default directories: %s", self.default_model_dirs
+            )
             return
 
         best_model = None

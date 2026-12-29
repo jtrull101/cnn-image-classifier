@@ -5,6 +5,11 @@ from collections.abc import Iterable
 from pathlib import Path
 
 
+def is_addressable_model_name(name: str) -> bool:
+    """Require a nonblank name that survives HTTP routing as one literal path segment."""
+    return bool(name.strip()) and "/" not in name and name not in {".", ".."}
+
+
 def discover_files(directories: Iterable[Path]) -> list[Path]:
     """Search each configured directory once, retaining model and format priority."""
     found: list[Path] = []

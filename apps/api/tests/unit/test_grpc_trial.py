@@ -828,6 +828,9 @@ async def test_model_registry_operations(monkeypatch: pytest.MonkeyPatch, name: 
 @pytest.mark.parametrize(
     ("operation", "name"),
     [
+        ("load", "team/model"),
+        ("load", "."),
+        ("load", ".."),
         ("load", ""),
         ("load", " \t"),
         ("path", " "),
@@ -836,10 +839,10 @@ async def test_model_registry_operations(monkeypatch: pytest.MonkeyPatch, name: 
         ("unload", ""),
     ],
 )
-async def test_model_writes_reject_blank_values(
+async def test_model_writes_reject_unusable_values(
     monkeypatch: pytest.MonkeyPatch, operation: str, name: str
 ) -> None:
-    """Proto defaults and whitespace must never select a directory or an unnamed model."""
+    """Reject empty paths and names that cannot be addressed by both transports."""
     signer = Signer.generate()
     signer.trust(monkeypatch)
     context = _context(signer.token(CREATOR_ROLE))

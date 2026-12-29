@@ -1230,3 +1230,15 @@ TensorFlow startup. That run did not reach chaos or load.
   lifecycle and path confinement.
 - [ ] Measure paired performance before any rollout. These suites do not
   establish the adoption thresholds or exercise the later trace change.
+
+### Addressable model names
+
+- [x] Reject slash-containing aliases and dot segments on both transports.
+- [x] Skip unusable startup stems and retain valid fallback candidates.
+- [ ] Verify unit and live positive and negative lifecycle cases, mutate
+  name validation and exercise the image under stress, chaos and load.
+
+Eleven regression cases failed before the fix. All 205 focused tests
+passed afterward, including valid aliases, invalid names and fallback
+selection. All eight validator mutations were killed. Formatting, lint
+and Pyright passed. The Pillow audit still blocks the full check.

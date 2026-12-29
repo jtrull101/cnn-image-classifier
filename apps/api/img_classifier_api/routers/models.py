@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from img_classifier_api.model_paths import is_addressable_model_name
 from img_classifier_api.pagination import (
     DEFAULT_PAGE_SIZE,
     MAX_NAME_BYTES,
@@ -156,7 +157,7 @@ async def load_model_file(app: FastAPI, request_body: LoadModelRequest) -> LoadM
     try:
         safe_path = Path(request_body.model_path).resolve()
         name = safe_path.stem if request_body.model_name is None else request_body.model_name
-        if not request_body.model_path.strip() or not name.strip():
+        if not request_body.model_path.strip() or not is_addressable_model_name(name):
             raise HTTPException(400, "Invalid model path or name")
         allowed_dirs = _get_allowed_model_dirs()
         if not any(safe_path.is_relative_to(allowed) for allowed in allowed_dirs):
