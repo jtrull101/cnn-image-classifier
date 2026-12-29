@@ -1185,3 +1185,23 @@ move fails the job without publishing a partial dataset.
 
 Linux exercised renameat2. Windows and macOS call selection used mocks.
 The Pillow audit blocks make check. No timeouts or coverage limits changed.
+
+### Archive deployment documentation
+
+- [x] Document same-volume writable staging, hard-link support and collision handling in docs/DATASET_SAFETY.md. The strict documentation build passed.
+
+### Blank model aliases
+
+- [x] Reproduce HTTP accepting an alias that gRPC cannot activate or unload.
+- [x] Reject blank paths and aliases in the shared loader and preserve omitted names.
+- [ ] Verify both transports, registry isolation, and the contract.
+
+HTTP accepted four unusable path or alias combinations. The gRPC listener
+also returned INTERNAL for a whitespace-only derived name. Both now reject
+those names before registry access. Omitted aliases still use the resolved
+filename stem. The shared validation maps to HTTP 400 and INVALID_ARGUMENT.
+
+- Unit and negative cases passed in the 174-test selection.
+- All 238 gRPC service mutations were killed.
+- New live alias checks require the next image. Full load, fault and stress
+  checks remain pending. The Pillow audit still blocks make check.

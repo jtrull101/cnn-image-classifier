@@ -10,6 +10,11 @@ The datasets directory is `$IMG_CLASSIFIER_WORKING_DIR/datasets`, or
   symlinks that lead outside, answers `403`.
 - A download `name` that would write outside the directory answers `400`.
 
+For container deployments, mount the writable working directory, including
+its `datasets` child, on one filesystem. The default Compose volume already
+does this. Mounting only `datasets` can leave its parent read-only or place
+temporary extraction and the destination on different filesystems.
+
 ## Downloads
 
 `POST /api/v1/datasets/download/url` and Kaggle downloads:
@@ -26,9 +31,20 @@ The datasets directory is `$IMG_CLASSIFIER_WORKING_DIR/datasets`, or
 `HTTP_PROXY` and `HTTPS_PROXY` are ignored for dataset downloads, because a proxy would resolve
 the host again without these checks.
 
+The download worker keeps each transfer in a private file. Only the URL path
+contributes to the filename, with the host as a fallback. A signed query
+stays in the request to the origin. For a raw file, a name collision adds a
+unique prefix. Use the completed job’s `dataset_path` to locate the result.
+The volume must support hard links for raw file publication.
+
 ## Extraction
 
-A ZIP is checked before anything is written. A refused or damaged one fails the job and is removed.
+The worker checks a ZIP before extracting it into a private directory beside
+`datasets`. Only a complete dataset enters the inventory. The volume must
+support an atomic directory rename that refuses existing destinations.
+If the target already exists, even as an empty directory, the job fails and
+leaves it untouched. Choose a new download name to keep both datasets.
+A refused or damaged archive fails the job and is removed.
 
 | Rule | Result when broken |
 |---|---|

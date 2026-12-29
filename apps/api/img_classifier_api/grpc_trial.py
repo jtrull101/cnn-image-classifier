@@ -268,6 +268,8 @@ class ClassifierService(services.ClassifierServiceServicer):
                 await context.abort(code, detail)
             except HTTPException as error:
                 code, detail = _FAILURES.get(error.status_code, _INTERNAL)
+                if error.status_code == 400 and method == "LoadModel":
+                    detail = "Invalid model path or name"
                 if error.status_code == 400 and method == "StartTraining":
                     detail = "Invalid training request"
                 if error.status_code == 400 and method == "StartDownload":
@@ -345,8 +347,6 @@ class ClassifierService(services.ClassifierServiceServicer):
         """Load an allowed model file with the optional caller-supplied alias."""
         async with self._call("LoadModel", context, creator=True):
             name = request.model_name if request.HasField("model_name") else None
-            if not request.model_path.strip() or (name is not None and not name.strip()):
-                await context.abort(StatusCode.INVALID_ARGUMENT, "Invalid model path or name")
             body = models.LoadModelRequest(model_path=request.model_path, model_name=name)
             result = await models.load_model_file(self.app, body)
             return messages.LoadModelResponse(model_name=result.model_name, message=result.message)

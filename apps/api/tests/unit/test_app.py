@@ -743,6 +743,35 @@ class TestApiEndpoints:
             # Either it tries to unload "load" (200 if mock doesn't raise) or 404
             mock_unload.assert_called_once_with("load")
 
+    @pytest.mark.parametrize(
+        ("path", "alias"),
+        [
+            pytest.param("/models/example.keras", "", id="empty-alias"),
+            pytest.param("/models/example.keras", " \t", id="whitespace-alias"),
+            pytest.param("/models/  .keras", None, id="blank-file-stem"),
+            pytest.param("  ", "valid", id="blank-path"),
+        ],
+    )
+    def test_http_load_refuses_unusable_names(
+        self, client: TestClient, path: str, alias: str | None
+    ) -> None:
+        """HTTP cannot register a model with a name that gRPC cannot address."""
+        with (
+            patch(
+                "img_classifier_api.routers.models._get_allowed_model_dirs",
+                return_value=[Path("/").resolve()],
+            ),
+            patch(
+                "img_classifier_api.app.model_manager.load_model", return_value="invalid"
+            ) as load,
+        ):
+            response = client.post(
+                "/api/v1/models/load", json={"model_path": path, "model_name": alias}
+            )
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Invalid model path or name"
+        load.assert_not_called()
+
 
 class TestUploadSizeLimit:
     """Edge-case tests for the upload size guard."""

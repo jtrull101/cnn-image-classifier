@@ -812,7 +812,14 @@ async def test_model_registry_operations(monkeypatch: pytest.MonkeyPatch, name: 
 
 @pytest.mark.parametrize(
     ("operation", "name"),
-    [("load", ""), ("path", " "), ("activate", " "), ("unload", "")],
+    [
+        ("load", ""),
+        ("load", " \t"),
+        ("path", " "),
+        ("stem", "  .keras"),
+        ("activate", " "),
+        ("unload", ""),
+    ],
 )
 async def test_model_writes_reject_blank_values(
     monkeypatch: pytest.MonkeyPatch, operation: str, name: str
@@ -826,7 +833,12 @@ async def test_model_writes_reject_blank_values(
     manager = app.state.model_manager = Mock()
     service = ClassifierService(app, AsyncMock(), Telemetry(MagicMock(), Mock()))
     with pytest.raises(aio.AbortError):
-        if operation == "load":
+        if operation == "stem":
+            monkeypatch.setattr(
+                grpc_trial.models, "_get_allowed_model_dirs", lambda: [Path("/models").resolve()]
+            )
+            await service.LoadModel(rpc.LoadModelRequest(model_path=f"/models/{name}"), context)
+        elif operation == "load":
             await service.LoadModel(
                 rpc.LoadModelRequest(model_path="/models/model.keras", model_name=name), context
             )
@@ -837,7 +849,9 @@ async def test_model_writes_reject_blank_values(
         else:
             await service.UnloadModel(rpc.UnloadModelRequest(model_name=name), context)
     detail = (
-        "Invalid model path or name" if operation in {"load", "path"} else "Model name required"
+        "Invalid model path or name"
+        if operation in {"load", "path", "stem"}
+        else "Model name required"
     )
     context.abort.assert_awaited_once_with(StatusCode.INVALID_ARGUMENT, detail)
     assert not manager.mock_calls

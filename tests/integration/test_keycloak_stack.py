@@ -1077,6 +1077,36 @@ def test_grpc_list_parity(stack: _Stack, path: str) -> None:
             assert actual == ParseDict(expected, rpc.ListTrainingJobsResponse())
 
 
+@pytest.mark.parametrize("alias", ["", " \t"], ids=["empty", "whitespace"])
+def test_blank_model_alias_rejected_by_both_transports(stack: _Stack, alias: str) -> None:
+    """Neither listener may create a model the other cannot address."""
+    metadata = _metadata(stack)
+    endpoint = stack.reach("https://localhost/api/v1/models/load")
+    with stack.client() as client, _channel(stack) as channel:
+        stub = ClassifierServiceStub(channel)
+        before = stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT)
+        files = stub.DiscoverModels(
+            rpc.DiscoverModelsRequest(), metadata=metadata, timeout=_TIMEOUT
+        )
+        path = files.model_files[0]
+        response = client.post(
+            endpoint, headers=dict(metadata), json={"model_path": path, "model_name": alias}
+        )
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Invalid model path or name"
+        with pytest.raises(grpc.RpcError) as caught:
+            stub.LoadModel(
+                rpc.LoadModelRequest(model_path=path, model_name=alias),
+                metadata=metadata,
+                timeout=_TIMEOUT,
+            )
+        assert caught.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+        assert caught.value.details() == response.json()["detail"]
+        assert (
+            stub.ListModels(rpc.ListModelsRequest(), metadata=metadata, timeout=_TIMEOUT) == before
+        )
+
+
 def test_model_lifecycle_across_transports(stack: _Stack) -> None:
     """Discover a real model and check an isolated alias through both listeners."""
     metadata = _metadata(stack)

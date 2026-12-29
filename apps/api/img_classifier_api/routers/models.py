@@ -155,6 +155,9 @@ async def load_model_file(app: FastAPI, request_body: LoadModelRequest) -> LoadM
     model_manager = app.state.model_manager
     try:
         safe_path = Path(request_body.model_path).resolve()
+        name = safe_path.stem if request_body.model_name is None else request_body.model_name
+        if not request_body.model_path.strip() or not name.strip():
+            raise HTTPException(400, "Invalid model path or name")
         allowed_dirs = _get_allowed_model_dirs()
         if not any(safe_path.is_relative_to(allowed) for allowed in allowed_dirs):
             logger.warning(
@@ -163,7 +166,7 @@ async def load_model_file(app: FastAPI, request_body: LoadModelRequest) -> LoadM
                 [str(d) for d in allowed_dirs],
             )
             raise HTTPException(403, "Model path is not within an allowed directory")
-        if request_body.model_name and len(request_body.model_name.encode()) > MAX_NAME_BYTES:
+        if len(name.encode()) > MAX_NAME_BYTES:
             raise HTTPException(422, "Model name too long")
         loaded_name = await asyncio.to_thread(
             model_manager.load_model, safe_path, request_body.model_name
