@@ -10,11 +10,13 @@ from img_classifier_api.job_events import JobEventHub, stream_job_events
 pytestmark = pytest.mark.unit
 
 _QUEUE_LIMIT = 3
+_DELIVERY_DEADLINE_SECONDS = 1
 _TERMINAL = {"completed", "failed", "cancelled"}
 
 
 def _is_terminal(status: str) -> bool:
     """Whether a status ends the stream."""
+    assert isinstance(status, str)
     return status in _TERMINAL
 
 
@@ -34,14 +36,22 @@ class _Reader:
 
     async def _read(self) -> list[str]:
         """Collect every event until the stream ends."""
-        async for event in self._stream:
-            self.events.append(event)
+        try:
+            async with asyncio.timeout(_DELIVERY_DEADLINE_SECONDS):
+                async for event in self._stream:
+                    assert isinstance(event, str)
+                    self.events.append(event)
+                    self.started.set()
+            return self.events
+        finally:
             self.started.set()
-        return self.events
 
     async def subscribed(self) -> None:
         """Wait until the stream has subscribed and sent its first event."""
         await self.started.wait()
+        if self.task.done():
+            await self.task
+        assert self.events
 
 
 async def _collect(hub: JobEventHub[str], job_id: str, current: str | None) -> list[str]:
@@ -131,5 +141,6 @@ async def test_a_slow_consumer_loses_old_events_but_never_the_terminal_one() -> 
         hub.publish("job", f"running-{number}")
     hub.publish("job", "completed")
 
-    received = [event async for event in stream]
-    assert (len(received) <= _QUEUE_LIMIT, received[-1]) == (True, "completed")
+    async with asyncio.timeout(_DELIVERY_DEADLINE_SECONDS):
+        received = [event async for event in stream]
+    assert received == ["running-8", "running-9", "completed"]

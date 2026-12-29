@@ -1499,3 +1499,43 @@ lint and types passed. The Pillow audit still blocks make check.
 
 - [ ] Run the two new live denied-path cases and repeat the full suites
   including stress, load and chaos on the combined revision.
+
+### Detect lost stream events in unit tests
+
+- [x] Identify the six job event mutations that timed out on CI run 52501403024.
+- [x] Reject invalid events and bound waits for subscription and delivery.
+- [x] Verify normal, terminal, disconnected, concurrent and overflowing streams
+  and rerun the job event mutations.
+
+### Offline download mutation tests
+
+- [x] Identify the two mutations that remove the injected HTTPX transport.
+- [x] Check the exact transport and prevent real requests during unit tests.
+- [x] Verify both missing-transport mutations fail without external I/O.
+
+### Foreign idempotency state
+
+- [x] Identify the mutation that treats any request-state value as a reservation.
+- [x] Verify non-reservations pass through without completing or releasing a key.
+- [x] Run HTTP middleware tests and reservation mutations.
+
+Run 52501403024 on 98dce591 reported 15 API mutation timeouts and one
+surviving logger mutation. Nine timeouts now fail assertions locally.
+No mutation threshold or runner timeout changed.
+
+| Scope | Unit cases passed | Mutants killed |
+| --- | ---: | ---: |
+| Job event delivery and overflow | 10 | 14 |
+| Download transport and redirect handling | 73 | 43 in _fetch |
+| HTTP replay and malformed request state | 36 | 10 in _reservation |
+
+Format, lint, types and secret scanning passed. All 2,759 non-browser,
+non-image Python cases passed at eight workers but Docker timed out removing
+the OpenBao container. That suite failed. The dependency audit still stops
+on Pillow CVE-2026-137940. Six middleware timeouts and the argument-clearing
+mutant remain unresolved.
+
+HealthScanAI 0720655 with temporary pins to 98dce591 passed both full
+transport exercises. Three other parity cases timed out waiting for Uvicorn
+under concurrent disk load. Do not count this as a repeatability pass.
+The hosted HealthScanAI job lost contact with its workstation runner.

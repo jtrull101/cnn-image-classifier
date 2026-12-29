@@ -467,3 +467,30 @@ async def test_failed_send_does_not_publish_job(
         assert job.status.value == "queued"
     runner.assert_awaited_once()
     assert len(training.training_jobs) + len(datasets.download_jobs) == 1
+
+
+@pytest.mark.parametrize(
+    "foreign",
+    [
+        pytest.param("other-middleware", id="unrelated-text"),
+        pytest.param(False, id="false-flag"),
+    ],
+)
+async def test_foreign_request_state_is_not_a_reservation(foreign: str | bool) -> None:
+    """Forward the response unchanged without treating unrelated state as a receipt."""
+    start: Message = {"type": "http.response.start", "status": 202}
+    body: Message = {"type": "http.response.body", "body": b"queued"}
+
+    async def raw(scope: Scope, receive: Receive, send: Send) -> None:
+        """Simulate another middleware using the same request state key."""
+        scope["state"] = {"idempotency": foreign}
+        await send(start)
+        await send(body)
+
+    sent = AsyncMock()
+    receive = AsyncMock()
+    scope: Scope = {"type": "http"}
+    await IdempotencyMiddleware(raw)(scope, receive, sent)
+    assert [entry.args for entry in sent.await_args_list] == [(start,), (body,)]
+    assert scope["state"]["idempotency"] is foreign
+    receive.assert_not_awaited()

@@ -30,6 +30,17 @@ _URL = "https://files.example.com/data.zip"
 Handler = Callable[[httpx.Request], httpx.Response]
 
 
+@pytest.fixture(autouse=True)
+def _require_offline_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prevent a missing test transport from sending requests to real hosts."""
+
+    def reject(_transport: httpx.HTTPTransport, _request: httpx.Request) -> httpx.Response:
+        """Fail before HTTPX opens a socket."""
+        pytest.fail("Expected the injected download transport")
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", reject)
+
+
 def _network(
     handler: Handler,
     hosts: dict[str, list[str]] | None = None,
@@ -377,7 +388,8 @@ def test_the_client_is_configured_defensively(
     real = httpx.Client
 
     def record(**kwargs: Any) -> httpx.Client:
-        built.append({k: v for k, v in kwargs.items() if k != "transport"})
+        """Capture every option before constructing the client."""
+        built.append(kwargs.copy())
         return real(**kwargs)
 
     monkeypatch.setattr(httpx, "Client", record)
@@ -386,7 +398,13 @@ def test_the_client_is_configured_defensively(
     download(_URL, tmp_path / "f", {}, _LIMITS, network)
 
     assert built == [
-        {"follow_redirects": False, "timeout": 30.0, "trust_env": False, "verify": tls or True}
+        {
+            "follow_redirects": False,
+            "timeout": 30.0,
+            "trust_env": False,
+            "verify": tls or True,
+            "transport": network.transport,
+        }
     ]
 
 
