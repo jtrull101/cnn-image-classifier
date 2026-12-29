@@ -1257,3 +1257,11 @@ and Pyright passed. The Pillow audit still blocks the full check.
 All 241 focused tests including OpenAPI passed. All eight validator
 mutations were killed. The full check still stops at the Pillow audit.
 Live verification of the discovery collision is pending a fresh image.
+
+### Live routing checks
+
+- [x] Verify f20f8736 against HealthScanAI c4e93fb3. All five parity,
+  16 chaos and six load cases passed, plus eight Keycloak model checks.
+- [x] Prove the old image accepts discover. The new live test received
+  HTTP 200 instead of 400 on f20f8736.
+- [ ] Verify the repaired image rejects discover without a registry change.

@@ -1079,8 +1079,8 @@ def test_grpc_list_parity(stack: _Stack, path: str) -> None:
 
 @pytest.mark.parametrize(
     "alias",
-    ["", " \t", "team/model", ".", ".."],
-    ids=["empty", "whitespace", "slash", "dot", "parent"],
+    ["", " \t", "team/model", ".", "..", "discover"],
+    ids=["empty", "whitespace", "slash", "dot", "parent", "reserved"],
 )
 def test_unusable_model_alias_rejected_by_both_transports(stack: _Stack, alias: str) -> None:
     """Neither listener may create a model the other cannot address."""
