@@ -132,14 +132,17 @@ def test_a_page_is_sorted_by_name_and_has_a_cursor_while_more_remain() -> None:
 
 
 def test_following_the_cursors_visits_every_item_once_in_order() -> None:
+    """Reject a repeated or missing page at the first incorrect boundary."""
+    expected = sorted(_NAMES)
+    limit = 2
     seen: list[str] = []
     cursor: str | None = None
-    while True:
-        items, cursor = _page(cursor)
+    for offset in range(0, len(expected), limit):
+        items, cursor = _page(cursor, limit=limit)
+        assert items == expected[offset : offset + limit]
+        assert (cursor is not None) == (offset + limit < len(expected))
         seen += items
-        if cursor is None:
-            break
-    assert seen == sorted(_NAMES)
+    assert seen == expected
 
 
 @pytest.mark.parametrize(

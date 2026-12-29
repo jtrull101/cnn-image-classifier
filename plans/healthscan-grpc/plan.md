@@ -1568,3 +1568,65 @@ The separate HealthScanAI 0720655 chaos and load suites at classifier
 98dce591 completed successfully with 16 and six cases respectively.
 Docker completed the delayed teardown. Three earlier parity startup
 failures remain open. HTTP remains the default pending paired measurements.
+
+### Cursor progression checks
+
+- [x] Reproduce timeouts for page_by_name mutants 16 and 29 in the full run.
+- [x] Bound both consumer tests by the expected number of items and assert
+  each page, presence of intermediate cursors and absence of a final cursor.
+- [x] Verify both faulty cursor implementations fail assertions.
+
+All 85 paging cases passed. A clean run killed all 32 page_by_name
+mutants, including 16 and 29. Formatting, lint and type checks passed.
+The Pillow audit still blocks make check.
+
+### Isolated verification of 84d70fb8
+
+HealthScanAI 0720655 used temporary schema pins in a separate checkout.
+All five parity, 16 chaos and six load cases passed with unchanged
+deadlines and no simultaneous classifier test suites. The earlier
+Uvicorn and Docker teardown timeouts still need repeatability checks.
+
+Four synthetic-image pairs ran with make cnn-grpc-benchmark. Each pair
+returned matching results and passed the CPU and peak memory ceilings.
+None passed every operation. Health missed p95 and throughput in pairs
+1, 2 and 4. Prediction missed p95 in pair 3. The host was shared and
+I/O pressure varied. Keep HTTP as default and the published pins unchanged.
+
+| Pair | First | Operation | HTTP p95 ms | gRPC p95 ms | HTTP calls/s | gRPC calls/s |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1 | HTTP | health | 6.199 | 9.467 | 966.37 | 639.61 |
+| 1 | HTTP | models | 8.494 | 6.580 | 596.31 | 869.07 |
+| 1 | HTTP | discover | 7.495 | 7.339 | 643.63 | 672.43 |
+| 1 | HTTP | datasets | 33.509 | 26.105 | 155.19 | 192.71 |
+| 1 | HTTP | dataset-info | 122.807 | 73.728 | 43.30 | 74.47 |
+| 1 | HTTP | predict | 73.593 | 53.007 | 90.66 | 120.69 |
+| 1 | HTTP | compare | 73.022 | 62.148 | 64.11 | 76.34 |
+| 2 | GRPC | health | 5.046 | 13.219 | 1126.04 | 500.60 |
+| 2 | GRPC | models | 6.548 | 13.021 | 778.64 | 469.05 |
+| 2 | GRPC | discover | 6.223 | 22.225 | 733.12 | 320.45 |
+| 2 | GRPC | datasets | 36.847 | 39.622 | 150.21 | 138.68 |
+| 2 | GRPC | dataset-info | 81.141 | 119.237 | 58.42 | 48.52 |
+| 2 | GRPC | predict | 66.199 | 67.679 | 75.96 | 81.08 |
+| 2 | GRPC | compare | 87.189 | 109.847 | 55.49 | 44.69 |
+| 3 | GRPC | health | 14.610 | 12.085 | 466.75 | 596.46 |
+| 3 | GRPC | models | 28.192 | 11.532 | 303.86 | 533.60 |
+| 3 | GRPC | discover | 23.076 | 12.303 | 415.52 | 458.36 |
+| 3 | GRPC | datasets | 38.568 | 30.368 | 146.36 | 182.82 |
+| 3 | GRPC | dataset-info | 89.202 | 66.526 | 57.46 | 78.20 |
+| 3 | GRPC | predict | 42.267 | 44.268 | 126.57 | 137.42 |
+| 3 | GRPC | compare | 54.453 | 52.483 | 81.80 | 85.33 |
+| 4 | HTTP | health | 7.498 | 14.944 | 1066.13 | 508.68 |
+| 4 | HTTP | models | 9.744 | 9.524 | 614.43 | 720.85 |
+| 4 | HTTP | discover | 7.888 | 7.813 | 696.10 | 665.55 |
+| 4 | HTTP | datasets | 33.491 | 34.686 | 161.90 | 165.44 |
+| 4 | HTTP | dataset-info | 93.633 | 98.579 | 53.00 | 58.45 |
+| 4 | HTTP | predict | 63.510 | 61.057 | 104.72 | 93.08 |
+| 4 | HTTP | compare | 88.411 | 78.309 | 59.37 | 61.39 |
+
+| Pair | Classifier CPU time ratio (gRPC / HTTP) | Peak memory ratio (gRPC / HTTP) |
+| --- | ---: | ---: |
+| 1 | 0.993 | 0.945 |
+| 2 | 0.923 | 0.834 |
+| 3 | 0.960 | 0.959 |
+| 4 | 0.927 | 0.959 |

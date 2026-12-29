@@ -57,20 +57,24 @@ def test_without_parameters_everything_is_listed_by_name_with_no_cursor(
 
 @pytest.mark.parametrize(("path", "key"), _LISTS)
 def test_following_next_cursor_visits_every_item_once(path: str, key: str) -> None:
+    """Require each endpoint to advance one page and stop at the fixture boundary."""
     client = TestClient(app)
+    expected = sorted(_NAMES)
+    limit = 2
     seen: list[str] = []
     cursor: str | None = None
     pages = 0
-    while True:
-        params = {"limit": 2, **({"cursor": cursor} if cursor else {})}
+    for offset in range(0, len(expected), limit):
+        params = {"limit": limit, **({"cursor": cursor} if cursor else {})}
         body = client.get(path, params=params).json()
-        seen += _names(body, key)
+        names = _names(body, key)
+        assert names == expected[offset : offset + limit]
+        seen += names
         assert body["total"] == 5
         pages += 1
         cursor = body["next_cursor"]
-        if cursor is None:
-            break
-    assert seen == sorted(_NAMES)
+        assert (cursor is not None) == (offset + limit < len(expected))
+    assert seen == expected
     assert pages == 3
 
 
