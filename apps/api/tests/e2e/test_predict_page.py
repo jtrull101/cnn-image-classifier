@@ -306,6 +306,7 @@ def test_pending_prediction_inputs(page: Page, live_server_url: str, success: bo
     page.route("**/api/v1/models", lambda route: route.fulfill(json=MODELS_TWO_LOADED))
     page.route("**/api/v1/predict?*", lambda route: pending.append(route))
     page.route("**/api/v1/predict?*", lambda route: route.fulfill(json=PREDICTION_RESULT), times=1)
+    page.clock.install()
     page.goto(f"{live_server_url}/predict")
     upload = page.locator('input[type="file"]')
     upload.set_input_files(
@@ -322,10 +323,14 @@ def test_pending_prediction_inputs(page: Page, live_server_url: str, success: bo
     chart = page.locator("#prob-chart")
     expect(result).to_be_visible()
     expect(chart).to_be_visible()
+    progress = page.locator('[x-show="isProcessing"] .prob-bar')
+    assert progress.evaluate("bar => bar.style.width") == "0%"
     with page.expect_request("**/api/v1/predict?*"):
         classify.click()
     expect(result).to_be_hidden()
     expect(chart).to_be_hidden()
+    page.clock.fast_forward(1000)
+    assert progress.evaluate("bar => bar.style.width") == "40%"
     zone = page.locator(".upload-zone")
     source = zone.locator("img").get_attribute("src")
     zone.dispatch_event("dragover")

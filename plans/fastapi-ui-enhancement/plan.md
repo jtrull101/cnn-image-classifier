@@ -453,3 +453,15 @@ A missing row, running job or different ID cannot release it.
 | Mutation | Killed 86 training mutations. One unrelated inventory timeout. |
 
 The finding resets the review streak. The full check stopped at the Pillow audit.
+
+### Prediction progress on retry
+
+- [x] Reproduce stale progress reset while the second response is pending.
+- [x] Reset progress on completion and verify both successful and failed retries.
+
+Both retry cases reproduced a reset from 40% to zero after the previous
+timer fired. The hidden bar now resets synchronously. The controlled clock
+checks idle progress and advances beyond the old timer during a pending
+second request. All 22 prediction browser cases passed, including success and
+503 recovery. The old timer failed both checks. The change adds no requests
+or backend work. The Pillow audit blocks make check.
