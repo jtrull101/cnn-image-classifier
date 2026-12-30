@@ -156,3 +156,60 @@ def test_uv_dependencies_are_cached_once_per_job(steps: list[dict[str, object]])
     setup = next(step for step in steps if "astral-sh/setup-uv" in step.get("uses", ""))
 
     assert setup["with"]["enable-cache"] is False
+
+
+@pytest.mark.parametrize(
+    ("action", "parameter", "expected"),
+    [
+        ("actions/checkout", "ref", "${{ github.event.workflow_run.head_sha || github.sha }}"),
+        (
+            "docker/metadata-action",
+            "labels",
+            "org.opencontainers.image.revision=${{ steps.source.outputs.commit }}",
+        ),
+        ("docker/build-push-action", "context", "."),
+        ("docker/build-push-action", "tags", "${{ steps.meta.outputs.tags }}"),
+        ("docker/build-push-action", "labels", "${{ steps.meta.outputs.labels }}"),
+    ],
+    ids=[
+        "checkout-tested-commit",
+        "label-checked-out-commit",
+        "build-checked-out-files",
+        "publish-derived-tags",
+        "publish-derived-labels",
+    ],
+)
+def test_publish_uses_tested_revision(action: str, parameter: str, expected: str) -> None:
+    """An intervening main push must not replace the source or SHA tag of a successful run."""
+    publish = yaml.safe_load((_WORKFLOWS[0].parent / "publish.yml").read_text("utf-8"))
+    steps = publish["jobs"]["push"]["steps"]
+    step = next(step for step in steps if step.get("uses", "").startswith(action + "@"))
+    assert step.get("with", {}).get(parameter) == expected
+
+
+def test_publish_requires_successful_main_revision_for_latest() -> None:
+    """A late CI result may publish its immutable tag without moving latest over a newer push."""
+    publish = yaml.safe_load((_WORKFLOWS[0].parent / "publish.yml").read_text("utf-8"))
+    trigger = publish[True]["workflow_run"]
+    assert trigger == {"workflows": ["CI"], "branches": ["main"], "types": ["completed"]}
+    job = publish["jobs"]["push"]
+    assert " ".join(job["if"].split()) == (
+        "github.event_name == 'release' || (github.event_name == 'workflow_run' && "
+        "github.event.workflow_run.event == 'push' && "
+        "github.event.workflow_run.conclusion == 'success' && "
+        "github.event.workflow_run.head_sha != '')"
+    )
+    metadata = next(step for step in job["steps"] if step.get("id") == "meta")
+    assert "context" not in metadata["with"]
+    source = next(step for step in job["steps"] if step.get("id") == "source")
+    assert source["uses"].startswith("actions/checkout@")
+    tags = metadata["with"]["tags"].splitlines()
+    assert tags == [
+        "type=semver,pattern={{version}},enable=${{ github.event_name == 'release' }}",
+        "type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'release' }}",
+        "type=sha,format=long,enable=${{ github.event_name == 'release' }}",
+        "type=raw,value=sha-${{ steps.source.outputs.commit }},"
+        "enable=${{ github.event_name == 'workflow_run' }}",
+        "type=raw,value=latest,enable=${{ github.event_name == 'workflow_run' && "
+        "github.event.workflow_run.head_sha == github.sha }}",
+    ]
