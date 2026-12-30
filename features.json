@@ -513,12 +513,13 @@
   {
     "id": "publish-commit-tags",
     "title": "Tag every published image with its commit",
-    "status": "done",
+    "status": "blocked",
     "plan": "plans/publish-commit-tags/plan.md",
     "tests": [
+      "tests/unit/test_workflows.py::test_publish_uses_tested_revision",
       "tests/unit/test_workflows.py::test_publish_tags_every_image_with_its_full_commit"
     ],
-    "notes": ""
+    "notes": "37 workflow tests and three local metadata scenarios passed. Pillow blocks make check. Verify hosted publication after merge."
   },
   {
     "id": "remove-suppressions",
