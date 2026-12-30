@@ -565,3 +565,28 @@ This does not change existing browser storage or server persistence.
 
 Use the same axe-core 4.10.3 as the batch page for accessibility tests.
 The npm audit flagged the old minimatch override. Pinning 11.0.25 cleared both findings.
+
+### Quick prediction upload ownership
+
+- [x] Reproduce a file replacement during a delayed dashboard prediction.
+- [x] Protect picker changes, drops and clearing while the upload is in flight.
+- [x] Verify success, failure, retry, history identity and restored controls.
+- [x] Exercise guard removal with Stryker.
+- [ ] Pass the full check.
+
+Use a real browser file input with a synthetic PNG and controlled HTTP replies.
+The server request, preview and saved filename must refer to the same file.
+
+Both Chromium cases reproduced the issue before the fix. The request carried
+first.png while a drop changed the active filename to second.png. The upload
+component now allows file changes only while idle.
+
+| Coverage | Evidence |
+| --- | --- |
+| Unit | 52 Node tests passed, including the ready and submitting states. |
+| Integration and positive | 11 dashboard browser tests passed. The browser posted a synthetic PNG and displayed the controlled response. |
+| Negative and stress | An overlapping drop and picker change could not replace the submitted file. Clear was disabled until completion. |
+| Chaos | An injected 503 produced no new preview. Retry preserved the original filename and restored controls. |
+| Load | No new requests or throughput changes. This guard only controls local file selection. |
+| Mutation | All seven dashboard mutants killed. Across the suite 240 killed, one inventory timeout and no survivors. |
+| Full check | Pyright passed separately. make check stopped at the Pillow 13.0.0 audit on CVE-2026-137940. |

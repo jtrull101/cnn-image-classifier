@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolveObjectURL } from "node:buffer";
 import training from "./build/training.mjs";
 import inventory from "./build/inventory.mjs";
+import dashboard from "./build/dashboard.mjs";
 import selection, { loadSelection } from "./build/selection.mjs";
 import models from "./build/models.mjs";
 import comparison from "./build/comparison.mjs";
@@ -637,7 +638,7 @@ test("startup inventory: network failure leaves selection untouched", async () =
 });
 
 test("page results retain only the five latest successes without mutating older lists", () => {
-  const state = { ...selection };
+  const state = { ...dashboard };
   assert.deepEqual(state.recentPredictions, []);
   for (let index = 0; index < 100; index++) {
     const before = state.recentPredictions;
@@ -654,3 +655,14 @@ test("the dashboard never swaps shared history JSON into HTML", () => {
   const template = new URL("./build/dashboard.txt", import.meta.url);
   assert.doesNotMatch(readFileSync(template, "utf8"), /hx-get="\/api\/v1\/history/);
 });
+
+for (const [phase, isProcessing, allowed] of [
+  ["ready", false, true],
+  ["submitting", true, false],
+]) {
+  test(`dashboard file changes while ${phase}: ${allowed}`, () => {
+    const state = Object.create(dashboard);
+    state.isProcessing = isProcessing;
+    assert.equal(state.canChangeFile, allowed);
+  });
+}

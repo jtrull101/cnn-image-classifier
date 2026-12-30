@@ -8,8 +8,10 @@ from fixtures.api_responses import (
     ANALYTICS_SUMMARY_EMPTY,
     MODELS_EMPTY,
     MODELS_ONE_LOADED,
+    PREDICTION_RESULT,
 )
-from playwright.sync_api import Locator, Page, expect
+from fixtures.test_image import create_png_1x1
+from playwright.sync_api import Locator, Page, Route, expect
 
 _AXE = Path(__file__).resolve().parents[4] / "scripts/ui/node_modules/axe-core/axe.min.js"
 
@@ -188,3 +190,49 @@ def test_recent_predictions(page: Page, live_server_url: str) -> None:
     page.reload()
     expect(preview.get_by_text("No predictions on this page yet.")).to_be_visible()
     assert requests == []
+
+
+@pytest.mark.parametrize("failure", [False, True], ids=["success", "503-then-retry"])
+def test_pending_quick_prediction(page: Page, live_server_url: str, failure: bool) -> None:
+    """Keep the submitted file and result together through replacement attempts and retry."""
+    pending: list[Route] = []
+    page.route("**/api/v1/predict", lambda route: pending.append(route))
+    page.goto(f"{live_server_url}/")
+    zone = page.locator(".upload-zone")
+    upload = zone.locator('input[type="file"]')
+    upload.set_input_files(
+        {"name": "first.png", "mimeType": "image/png", "buffer": create_png_1x1()}
+    )
+    clear = zone.get_by_role("button", name="Clear", exact=True)
+    classify = zone.get_by_role("button", name="Classify Image", exact=True)
+    preview = page.get_by_role("region", name="Recent Predictions")
+    with page.expect_request("**/api/v1/predict") as sent:
+        classify.click()
+    assert b'filename="first.png"' in (sent.value.post_data_buffer or b"")
+    zone.dispatch_event("dragover")
+    assert "border-primary" not in zone.evaluate("zone => Array.from(zone.classList)")
+    zone.evaluate("""zone => {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File(["replacement"], "second.png", {type: "image/png"}));
+        zone.dispatchEvent(new DragEvent("drop", {dataTransfer, bubbles: true}));
+    }""")
+    assert zone.evaluate("zone => Alpine.$data(zone).file.name") == "first.png"
+    upload.set_input_files(
+        {"name": "third.png", "mimeType": "image/png", "buffer": create_png_1x1()}
+    )
+    assert zone.evaluate("zone => Alpine.$data(zone).file.name") == "first.png"
+    expect(upload).to_be_disabled()
+    expect(clear).to_be_disabled()
+    if failure:
+        pending.pop().fulfill(status=503, json={"detail": "Unavailable"})
+        expect(page.get_by_text("Unavailable", exact=True).first).to_be_visible()
+        expect(preview.get_by_role("listitem")).to_have_count(0)
+        expect(clear).to_be_enabled()
+        with page.expect_request("**/api/v1/predict"):
+            classify.click()
+    pending.pop().fulfill(json=PREDICTION_RESULT)
+    expect(preview.get_by_role("listitem")).to_have_text("alzheimer_cnn_v1 · NonDemented")
+    assert page.evaluate("Alpine.store('history').local[0].image_name") == "first.png"
+    expect(upload).to_be_enabled()
+    clear.click()
+    expect(zone.locator("img")).to_have_count(0)

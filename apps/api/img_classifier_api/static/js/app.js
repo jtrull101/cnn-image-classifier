@@ -192,6 +192,11 @@ function fileUploadComponent() {
         isProcessing: false,
         error: null,
         
+        /** Keep the submitted file until its result and history entry are recorded. */
+        get canChangeFile() {
+            return !this.isProcessing;
+        },
+
         handleFileSelect(event) {
             const file = event.target.files[0];
             if (file) {

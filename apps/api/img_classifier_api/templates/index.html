@@ -74,16 +74,17 @@
                             class="upload-zone"
                             :class="{ 'border-primary': isDragging }"
                             @click="$refs.fileInput.click()"
-                            @dragover.prevent="isDragging = true"
+                            @dragover.prevent="isDragging = canChangeFile"
                             @dragleave.prevent="isDragging = false"
-                            @drop.prevent="handleDrop($event)"
+                            @drop.prevent="canChangeFile && handleDrop($event)"
                         >
                             <input 
                                 type="file" 
                                 x-ref="fileInput"
                                 accept="image/*"
                                 class="hidden"
-                                @change="handleFileSelect($event)"
+                                @change="canChangeFile && handleFileSelect($event)"
+                                :disabled="!canChangeFile"
                             >
                             
                             <template x-if="!previewUrl">
@@ -108,6 +109,7 @@
                                             type="button"
                                             class="btn btn-secondary btn-sm"
                                             @click.stop="clearFile()"
+                                            :disabled="!canChangeFile"
                                         >
                                             Clear
                                         </button>
