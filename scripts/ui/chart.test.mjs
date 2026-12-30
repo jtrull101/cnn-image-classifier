@@ -1,4 +1,5 @@
 /** Verify upload previews and the prediction chart directly from the templates. */
+import { readFileSync } from "node:fs";
 import { resolveObjectURL } from "node:buffer";
 import training from "./build/training.mjs";
 import inventory from "./build/inventory.mjs";
@@ -633,4 +634,23 @@ test("startup inventory: network failure leaves selection untouched", async () =
   state.setActiveModel("zulu");
   await loadSelection(() => Promise.reject(new Error("offline")), alpine, { Alpine: alpine });
   assert.equal(state.activeModel, "zulu");
+});
+
+test("page results retain only the five latest successes without mutating older lists", () => {
+  const state = { ...selection };
+  assert.deepEqual(state.recentPredictions, []);
+  for (let index = 0; index < 100; index++) {
+    const before = state.recentPredictions;
+    const snapshot = [...before];
+    const result = { model_name: String(index), class_name: "same" };
+    state.setPrediction(result);
+    assert.equal(state.currentPrediction, result);
+    assert.deepEqual(before, snapshot);
+    assert.deepEqual(state.recentPredictions, [result, ...snapshot].slice(0, 5));
+  }
+});
+
+test("the dashboard never swaps shared history JSON into HTML", () => {
+  const template = new URL("./build/dashboard.txt", import.meta.url);
+  assert.doesNotMatch(readFileSync(template, "utf8"), /hx-get="\/api\/v1\/history/);
 });

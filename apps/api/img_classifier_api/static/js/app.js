@@ -9,6 +9,8 @@ document.addEventListener('alpine:init', () => {
         loadingMessage: 'Loading...',
         wsConnected: false,   // updated by websocket.js via Alpine.store('app').wsConnected
         currentPrediction: null,
+        recentLimit: 5,
+        recentPredictions: [],
         activeModel: null,
         hasModelSelection: false,
 
@@ -17,7 +19,9 @@ document.addEventListener('alpine:init', () => {
             this.loadingMessage = message;
         },
 
+        /** Keep the dashboard preview bounded and independent of stored history. */
         setPrediction(prediction) {
+            this.recentPredictions = [prediction, ...this.recentPredictions].slice(0, this.recentLimit);
             this.currentPrediction = prediction;
         },
 
@@ -276,8 +280,7 @@ function fileUploadComponent() {
                 
                 window.showToast('Classification complete!', 'success');
                 
-                // Trigger history update
-                document.body.dispatchEvent(new CustomEvent('historyUpdate'));
+                // Refresh dashboard statistics
                 document.body.dispatchEvent(new CustomEvent('statsUpdate'));
                 
             } catch (err) {

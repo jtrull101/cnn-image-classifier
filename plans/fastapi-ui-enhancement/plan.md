@@ -536,3 +536,32 @@ including success, stale data after an explicit selection or clear, failed
 HTTP and network requests and unavailable Alpine. All 48 JavaScript cases
 passed. Stryker killed all 17 selection mutants and 233 overall. One inventory
 mutant timed out. The dependency audit still fails on CVE-2026-137940.
+
+### Dashboard recent results
+
+- [x] Reproduce the automatic shared history read against the JSON endpoint.
+- [x] Keep the newest five successful results in page memory and render labels as text.
+- [x] Test empty, overflow, duplicate labels, reload and unavailable history in Chromium.
+- [x] Mutation-test the bounded update.
+- [ ] Pass make check after a patched Pillow release.
+
+The dashboard preview needs no shared archive access. Existing persistence and
+archive permissions remain separate decisions. Burst updates exercise the bound.
+
+The failing Chromium test observed a shared history request on page load.
+The endpoint returns JSON while the previous test fixture supplied HTML.
+The preview now renders model and class as text. Reload clears the preview.
+This does not change existing browser storage or server persistence.
+
+| Check | Result |
+| --- | --- |
+| Unit and positive | 50 Node tests passed. Older lists remained unchanged. |
+| Integration and negative | Nine Chromium tests passed, including empty state, literal markup, duplicate classes, reload and axe on the preview. |
+| Stress | 100 consecutive results retained only the newest five in order. |
+| Chaos | A 503 route trap recorded no shared history requests before or after reload. |
+| Load | No service call or throughput target for the in-memory preview. |
+| Mutation | All 21 selection mutants killed. Overall 237 killed, one timeout outside selection, zero survivors. |
+| CI | 38 workflow tests and actionlint passed. make check stopped on CVE-2026-137940. |
+
+Use the same axe-core 4.10.3 as the batch page for accessibility tests.
+The npm audit flagged the old minimatch override. Pinning 11.0.25 cleared both findings.

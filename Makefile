@@ -232,13 +232,14 @@ mutation-ui: ## Verify integrity refresh against every generated fault
 # Use the exact inline Alpine methods so tests cannot drift from the served page.
 .PHONY: chart-test chart-mutation
 chart-test: ## Verify comparison and prediction previews and chart rendering
-	cd scripts/ui && mkdir -p build
+	@mkdir -p scripts/ui/build
+	cp apps/api/img_classifier_api/templates/index.html scripts/ui/build/dashboard.txt
 	cd scripts/ui && { echo 'export default {'; sed -n '/^        setFile(file) {/,/^        },/p; /^        clearFile() {/,/^        },/p; /^        renderChart() {/,/^        },/p' "$(abspath apps/api/img_classifier_api/templates/predict.html)"; echo '};'; } > build/chart.mjs
 	cd scripts/ui && { echo 'export default {'; sed -n '/^        async init() {/,/^        },/p; /^        async loadModels() {/,/^        },/p; /^        setFile(file) {/,/^        top3(/ { /^        top3(/!p; }' "$(abspath apps/api/img_classifier_api/templates/compare.html)"; echo '};'; } > build/comparison.mjs
 	cd scripts/ui && { echo 'export default {'; sed -n '/^    modelPath(name) {/,/^    },/p; /^    async modelInventory() {/,/^    },/p; /^    async datasetInventory() {/,/^    },/p; /^    async inventory(endpoint, key) {/,/^    },/p' "$(abspath apps/api/img_classifier_api/static/js/utils.js)"; echo '};'; } > build/inventory.mjs
 	cd scripts/ui && { echo 'export default {'; sed -n '/^        get isTraining() {/,/^        destroy() {/p; /^        destroy() {/,/^        },/ { /^        destroy() {/!p; }' "$(abspath apps/api/img_classifier_api/templates/training.html)"; echo '};'; } > build/training.mjs
 	cd scripts/ui && { echo 'export default {'; sed -n '/^        async unloadModel(modelName) {/,/^        },/p' "$(abspath apps/api/img_classifier_api/templates/models.html)"; echo '};'; } > build/models.mjs
-	cd scripts/ui && { echo 'export default {'; sed -n '/^        activeModel:/p; /^        hasModelSelection:/p; /^        setActiveModel(name) {/,/^    });/ { /^    });/!p; }' "$(abspath apps/api/img_classifier_api/static/js/app.js)"; echo '};'; } > build/selection.mjs
+	cd scripts/ui && { echo 'export default {'; sed -n '/^        recentLimit:/p; /^        recentPredictions:/p; /^        setPrediction(prediction) {/,/^        },/p; /^        activeModel:/p; /^        hasModelSelection:/p; /^        setActiveModel(name) {/,/^    });/ { /^    });/!p; }' "$(abspath apps/api/img_classifier_api/static/js/app.js)"; echo '};'; } > build/selection.mjs
 	cd scripts/ui && { echo 'export function loadSelection(fetch, Alpine, window) {'; sed -n "/^    fetch('\/api\/v1\/models')/,/^        \.catch(/ { s/^    fetch(/    return fetch(/; p; }" "$(abspath apps/api/img_classifier_api/static/js/app.js)"; echo '}'; } >> build/selection.mjs
 	node --test scripts/ui/chart.test.mjs
 
@@ -311,6 +312,7 @@ test-e2e-isolated: ## Run the browser suite with loopback only on Linux
 	unshare --user --map-root-user --net sh -ec 'ip link set lo up; exec $(MAKE) test-e2e'
 
 test-e2e: ## Run Playwright browser tests
+	cd scripts/ui && npm ci --ignore-scripts
 	@echo "Running browser E2E tests (Playwright)..."
 	@LD_LIBRARY_PATH=$(PLAYWRIGHT_LIBS):$$LD_LIBRARY_PATH \
 		uv run pytest -c pyproject.toml --rootdir . apps/api/tests/e2e -v \

@@ -111,6 +111,7 @@
     "status": "in_progress",
     "plan": "plans/fastapi-ui-enhancement/plan.md",
     "tests": [
+      "apps/api/tests/e2e/test_dashboard.py::test_recent_predictions",
       "apps/api/tests/unit/test_batch_privacy.py",
       "apps/api/tests/unit/test_error_leaks.py",
       "apps/api/tests/unit/test_websocket_manager.py",

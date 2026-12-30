@@ -190,25 +190,19 @@
             </div>
 
             <!-- Recent Predictions -->
-            <div class="card">
+            <section id="recent-results" class="card" aria-labelledby="recent-title">
                 <div class="card-header">
-                    <h2 class="card-title">Recent Predictions</h2>
+                    <h2 class="card-title" id="recent-title">Recent Predictions</h2>
                 </div>
-                <div class="card-body">
-                    <div 
-                        hx-get="/api/v1/history?limit=5"
-                        hx-trigger="load, historyUpdate from:body"
-                        hx-target="this"
-                        hx-swap="innerHTML"
-                    >
-                        <div class="skeleton-loader">
-                            <div class="skeleton-line"></div>
-                            <div class="skeleton-line"></div>
-                            <div class="skeleton-line"></div>
-                        </div>
-                    </div>
+                <div class="card-body" aria-live="polite">
+                    <p x-show="!$store.app.recentPredictions.length">No predictions on this page yet.</p>
+                    <ul>
+                        <template x-for="result in $store.app.recentPredictions">
+                            <li x-text="result.model_name + ' · ' + result.class_name"></li>
+                        </template>
+                    </ul>
                 </div>
-            </div>
+            </section>
         </div>
 
         <!-- Sidebar (1 column) -->

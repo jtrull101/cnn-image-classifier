@@ -1,6 +1,7 @@
 """E2E tests for the main dashboard (/ route, index.html)."""
 
 import json
+from pathlib import Path
 
 import pytest
 from fixtures.api_responses import (
@@ -9,6 +10,8 @@ from fixtures.api_responses import (
     MODELS_ONE_LOADED,
 )
 from playwright.sync_api import Locator, Page, expect
+
+_AXE = Path(__file__).resolve().parents[4] / "scripts/ui/node_modules/axe-core/axe.min.js"
 
 pytestmark = [pytest.mark.e2e, pytest.mark.serial]
 
@@ -34,15 +37,6 @@ def _stub_empty(page: Page) -> None:
             status=200,
             content_type="application/json",
             body=json.dumps(ANALYTICS_SUMMARY_EMPTY),
-        ),
-    )
-    # HTMX history widget — return minimal empty HTML
-    page.route(
-        "**/api/v1/history*",
-        lambda route: route.fulfill(
-            status=200,
-            content_type="text/html",
-            body="<p class='text-gray-400 text-sm'>No predictions yet.</p>",
         ),
     )
 
@@ -123,14 +117,6 @@ def test_model_selector_shows_loaded_model(page: Page, live_server_url: str) -> 
             body=json.dumps(ANALYTICS_SUMMARY_EMPTY),
         ),
     )
-    page.route(
-        "**/api/v1/history*",
-        lambda route: route.fulfill(
-            status=200,
-            content_type="text/html",
-            body="<p></p>",
-        ),
-    )
     page.goto(f"{live_server_url}/")
     page.wait_for_load_state("networkidle")
 
@@ -175,3 +161,30 @@ def test_dashboard_styles_load_locally(page: Page, live_server_url: str) -> None
     expect(button).to_have_css("display", "flex")
     expect(button).to_have_css("height", "32px")
     assert page.evaluate("async () => (await document.fonts.load('400 16px Inter')).length") == 1
+
+
+def test_recent_predictions(page: Page, live_server_url: str) -> None:
+    """Only the last five page results appear, even when shared history is unavailable."""
+    requests: list[str] = []
+    page.on(
+        "request", lambda req: requests.append(req.url) if "/api/v1/history" in req.url else None
+    )
+    page.route("**/api/v1/history*", lambda route: route.fulfill(status=503))
+    page.goto(f"{live_server_url}/")
+    expect(page.locator(".stat-value").first).to_be_visible()
+    assert requests == []
+    preview = page.get_by_role("region", name="Recent Predictions")
+    expect(preview.get_by_text("No predictions on this page yet.")).to_be_visible()
+    page.evaluate("""() => {
+        for (let i = 0; i < 100; ++i) {
+            Alpine.store("app").setPrediction({model_name: 'M' + i, class_name: '<b>A</b>'});
+        }
+    }""")
+    expect(preview.get_by_role("listitem")).to_have_text(
+        [f"M{i} · <b>A</b>" for i in range(99, 94, -1)]
+    )
+    page.add_script_tag(path=_AXE)
+    assert page.evaluate("async () => (await axe.run('#recent-results')).violations") == []
+    page.reload()
+    expect(preview.get_by_text("No predictions on this page yet.")).to_be_visible()
+    assert requests == []
