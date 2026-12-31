@@ -28,7 +28,7 @@ from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
 # One k3s costs a few GB and minutes to start (the API image alone is large), so every test here
 # shares one, on one xdist worker. Tests run in file order; the last one uninstalls.
-pytestmark = [pytest.mark.integration, pytest.mark.xdist_group("chart-k3s")]
+pytestmark = [pytest.mark.integration, pytest.mark.k3s, pytest.mark.xdist_group("chart-k3s")]
 
 _ROOT = Path(__file__).parents[2]
 _CHART = _ROOT / "deploy" / "chart"
@@ -398,11 +398,9 @@ def test_health_answers_through_traefik_over_verified_tls(cluster: _Cluster) -> 
 
 
 def test_anonymous_browsers_go_to_keycloaks_public_sign_in(cluster: _Cluster) -> None:
-    """The login starts at oauth2-proxy and redirects to the realm's public authorization URL."""
-    start = cluster.request("/")
-    assert (start.status, start.location.split("?")[0]) == (_FOUND, "/oauth2/start")
+    """nginx starts oauth2-proxy's login internally; the browser goes to the realm's public sign-in."""
+    login = cluster.request("/")
 
-    login = cluster.request(start.location)
     assert login.status == _FOUND
     assert login.location.startswith(f"{_ISSUER}/protocol/openid-connect/auth?")
     assert f"redirect_uri=https%3A%2F%2F{_HOST}%2Foauth2%2Fcallback" in login.location
