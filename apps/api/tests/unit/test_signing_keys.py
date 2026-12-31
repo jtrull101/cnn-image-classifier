@@ -11,7 +11,7 @@ import pytest
 from jwt import PyJWKClient, PyJWKClientConnectionError, PyJWKClientError, PyJWKSetError
 from oidc_tokens import KEY_ID, USER_ROLE, Signer
 
-from img_classifier_api.auth import _SigningKeys
+from img_classifier_api.auth import _SigningKeys, _start_in_background
 
 pytestmark = pytest.mark.unit
 
@@ -171,8 +171,9 @@ def test_a_failure_log_names_the_error_but_not_its_details(
     with caplog.at_level(logging.WARNING):
         rig.run_refreshes()
 
-    assert "PyJWKClientConnectionError" in caplog.text
-    assert "connection refused" not in caplog.text
+    assert [record.getMessage() for record in caplog.records] == [
+        "Could not refresh the identity provider's signing keys: PyJWKClientConnectionError"
+    ]
 
 
 def test_an_unexpected_error_still_lets_the_next_refresh_start() -> None:
@@ -249,3 +250,20 @@ def test_requests_finish_while_a_refresh_is_stuck_on_keycloak() -> None:
 
     assert ids == {KEY_ID}
     assert rig.fetches == 2
+
+
+def test_a_background_refresh_runs_on_its_own_daemon_thread() -> None:
+    """The refresh leaves the request's thread, and never keeps the process from exiting."""
+    ran = threading.Event()
+    seen: list[threading.Thread] = []
+
+    def _task() -> None:
+        seen.append(threading.current_thread())
+        ran.set()
+
+    _start_in_background(_task)
+
+    assert ran.wait(_CALL_DEADLINE_SECONDS)
+    (thread,) = seen
+    assert (thread.name, thread.daemon) == ("jwks-refresh", True)
+    assert thread is not threading.current_thread()

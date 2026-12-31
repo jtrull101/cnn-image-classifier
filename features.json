@@ -351,6 +351,18 @@
     "notes": ""
   },
   {
+    "id": "jwks-background-refresh",
+    "title": "Refresh signing keys in the background",
+    "status": "in_progress",
+    "plan": "plans/jwks-background-refresh/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_signing_keys.py",
+      "apps/api/tests/unit/test_auth.py::test_a_request_after_the_key_set_ages_does_not_wait_for_keycloak",
+      "tests/integration/test_keycloak_stack.py::test_grpc_concurrent_reads"
+    ],
+    "notes": ""
+  },
+  {
     "id": "k3s-helm-chart",
     "title": "Helm chart for the NUC's k3s",
     "status": "in_progress",

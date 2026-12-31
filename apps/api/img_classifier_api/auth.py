@@ -142,7 +142,7 @@ class _SigningKeys:
         # The refresh schedule is shared by the request threads, so it changes only under this lock.
         self._lock = threading.Lock()
         self._due: float | None = None
-        self._refreshing = False
+        self._refreshing = threading.Event()
 
     def for_token(self, token: str) -> PyJWK:
         """The key that signed ``token``, starting a background refresh when one is due.
@@ -164,9 +164,9 @@ class _SigningKeys:
                 # The first request fetched the keys itself.
                 self._due = now + self._refresh_after
                 return False
-            if self._refreshing or now < self._due:
+            if self._refreshing.is_set() or now < self._due:
                 return False
-            self._refreshing = True
+            self._refreshing.set()
             return True
 
     def _refresh(self) -> None:
@@ -183,7 +183,7 @@ class _SigningKeys:
         finally:
             with self._lock:
                 self._due = self._clock() + delay
-                self._refreshing = False
+                self._refreshing.clear()
 
 
 @lru_cache(maxsize=8)
