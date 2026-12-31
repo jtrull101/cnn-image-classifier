@@ -1,0 +1,103 @@
+{{- $name := include "classifier.fullname" . }}
+{{- $tls := include "classifier.tlsSecret" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "classifier.labels" . | nindent 4 }}
+  annotations:
+    # Traefik reaches nginx over HTTPS and checks its certificate against the cluster CA.
+    traefik.ingress.kubernetes.io/service.serversscheme: https
+    traefik.ingress.kubernetes.io/service.serverstransport: {{ .Release.Namespace }}-{{ $name }}@kubernetescrd
+spec:
+  selector:
+    {{- include "classifier.selector" . | nindent 4 }}
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+---
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "classifier.labels" . | nindent 4 }}
+spec:
+  serverName: {{ $name }}.{{ .Release.Namespace }}.svc
+  rootCAs:
+    - secret: {{ $tls }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "classifier.labels" . | nindent 4 }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  tls:
+    - hosts: [{{ .Values.hostname | quote }}]
+      secretName: {{ $tls }}
+  rules:
+    - host: {{ .Values.hostname | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $name }}
+                port:
+                  name: https
+---
+# Only the ingress controller reaches nginx; oauth2-proxy's metrics port takes the kubelet's probes alone.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "classifier.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "classifier.selector" . | nindent 6 }}
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - port: 8443
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.ingress.controllerNamespace }}
+{{- if .Values.tls.certManager }}
+---
+# nginx's serving certificate, from the cluster CA; the Secret also carries ca.crt, which the API and oauth2-proxy use
+# to check Keycloak.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "classifier.labels" . | nindent 4 }}
+spec:
+  secretName: {{ $tls }}
+  duration: 2160h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  dnsNames:
+    - {{ $name }}
+    - {{ $name }}.{{ .Release.Namespace }}
+    - {{ $name }}.{{ .Release.Namespace }}.svc
+    - {{ $name }}.{{ .Release.Namespace }}.svc.cluster.local
+    - {{ .Values.hostname }}
+  issuerRef:
+    kind: {{ .Values.tls.issuer.kind }}
+    name: {{ .Values.tls.issuer.name }}
+{{- end }}

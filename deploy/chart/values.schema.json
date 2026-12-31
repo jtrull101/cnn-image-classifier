@@ -1,0 +1,125 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["images", "hostname", "oidc", "roles", "maxBodySize", "storage", "resources", "tls", "ingress"],
+  "definitions": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "tag"],
+      "properties": {
+        "repository": {"type": "string", "pattern": "^[a-z0-9]+([._/-][a-z0-9]+)*$"},
+        "tag": {
+          "description": "A tag and its digest: the tag names the build, the digest is what runs.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}@sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "hostname": {"type": "string", "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"},
+    "httpsUrl": {"type": "string", "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*$"},
+    "name": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"},
+    "key": {"type": "string", "pattern": "^[-._a-zA-Z0-9]{1,253}$"},
+    "role": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"},
+    "quantity": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?(m|Ki|Mi|Gi|Ti)?$"},
+    "resources": {
+      "description": "Requests for scheduling and a memory limit; no CPU limit, which only throttles.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests", "limits"],
+      "properties": {
+        "requests": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cpu", "memory"],
+          "properties": {"cpu": {"$ref": "#/definitions/quantity"}, "memory": {"$ref": "#/definitions/quantity"}}
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memory"],
+          "properties": {"memory": {"$ref": "#/definitions/quantity"}}
+        }
+      }
+    }
+  },
+  "properties": {
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["api", "oauth2Proxy", "nginx"],
+      "properties": {
+        "api": {"$ref": "#/definitions/image"},
+        "oauth2Proxy": {"$ref": "#/definitions/image"},
+        "nginx": {"$ref": "#/definitions/image"}
+      }
+    },
+    "hostname": {"$ref": "#/definitions/hostname"},
+    "oidc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issuerUrl", "internalUrl", "clientId", "audience", "rolesClaim", "secretName", "clientSecretKey", "cookieSecretKey"],
+      "properties": {
+        "issuerUrl": {"$ref": "#/definitions/httpsUrl"},
+        "internalUrl": {"$ref": "#/definitions/httpsUrl"},
+        "clientId": {"$ref": "#/definitions/role"},
+        "audience": {"$ref": "#/definitions/role"},
+        "rolesClaim": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$"},
+        "secretName": {"$ref": "#/definitions/name"},
+        "clientSecretKey": {"$ref": "#/definitions/key"},
+        "cookieSecretKey": {"$ref": "#/definitions/key"}
+      }
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user", "creator"],
+      "properties": {"user": {"$ref": "#/definitions/role"}, "creator": {"$ref": "#/definitions/role"}}
+    },
+    "maxBodySize": {"type": "string", "pattern": "^[1-9][0-9]{0,4}[kmg]?$"},
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["className", "dataSize", "shareSize"],
+      "properties": {
+        "className": {"$ref": "#/definitions/name"},
+        "dataSize": {"type": "string", "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"},
+        "shareSize": {"type": "string", "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"}
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["api", "oauth2Proxy", "nginx"],
+      "properties": {
+        "api": {"$ref": "#/definitions/resources"},
+        "oauth2Proxy": {"$ref": "#/definitions/resources"},
+        "nginx": {"$ref": "#/definitions/resources"}
+      }
+    },
+    "tls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["certManager", "issuer"],
+      "properties": {
+        "certManager": {"type": "boolean"},
+        "issuer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "name"],
+          "properties": {
+            "kind": {"enum": ["ClusterIssuer", "Issuer"]},
+            "name": {"$ref": "#/definitions/name"}
+          }
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["controllerNamespace"],
+      "properties": {"controllerNamespace": {"$ref": "#/definitions/name"}}
+    }
+  }
+}

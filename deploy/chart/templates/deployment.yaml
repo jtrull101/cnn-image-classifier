@@ -1,0 +1,257 @@
+{{- $name := include "classifier.fullname" . }}
+{{- $tls := include "classifier.tlsSecret" . }}
+{{- $oidc := .Values.oidc }}
+# One pod: nginx terminates TLS on 8443 and is the only listener off loopback; oauth2-proxy and the API listen on
+# 127.0.0.1, so nothing between them leaves the pod unencrypted. One replica, recreated on change: the predictions
+# database is SQLite on a ReadWriteOnce volume.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "classifier.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "classifier.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "classifier.labels" . | nindent 8 }}
+      annotations:
+        # A changed nginx config rolls the pod.
+        checksum/nginx: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        # The API's user owns its volumes; every container gets this group, which reads the TLS Secret.
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: {{ include "classifier.image" .Values.images.api | quote }}
+          args: ["python", "-m", "uvicorn", "img_classifier_api.app:app", "--host", "127.0.0.1", "--port", "8000",
+                 "--workers", "1", "--no-access-log"]
+          env:
+            - name: IMG_CLASSIFIER_OIDC_ISSUER_URL
+              value: {{ $oidc.issuerUrl | quote }}
+            - name: IMG_CLASSIFIER_OIDC_JWKS_URL
+              value: {{ printf "%s/protocol/openid-connect/certs" $oidc.internalUrl | quote }}
+            - name: IMG_CLASSIFIER_OIDC_AUDIENCE
+              value: {{ $oidc.audience | quote }}
+            - name: IMG_CLASSIFIER_OIDC_CA_CERT
+              value: /etc/classifier-tls/ca.crt
+            - name: IMG_CLASSIFIER_USER_ROLE
+              value: {{ .Values.roles.user | quote }}
+            - name: IMG_CLASSIFIER_CREATOR_ROLE
+              value: {{ .Values.roles.creator | quote }}
+            - name: IMG_CLASSIFIER_DEVICE
+              value: cpu
+          resources:
+            {{- toYaml .Values.resources.api | nindent 12 }}
+          securityContext:
+            {{- include "classifier.containerSecurity" 10001 | nindent 12 }}
+          # The API listens on loopback only, which the kubelet's HTTP probes can't reach; the image's own health check
+          # runs inside the container instead.
+          startupProbe:
+            exec:
+              {{- include "classifier.apiHealth" . | nindent 14 }}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              {{- include "classifier.apiHealth" . | nindent 14 }}
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              {{- include "classifier.apiHealth" . | nindent 14 }}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /app/apps/api/data
+            - name: share
+              mountPath: /home/app/.local/share/img_classifier
+            - name: api-tmp
+              mountPath: /tmp
+            - name: tls
+              mountPath: /etc/classifier-tls
+              readOnly: true
+        - name: oauth2-proxy
+          image: {{ include "classifier.image" .Values.images.oauth2Proxy | quote }}
+          env:
+            - name: OAUTH2_PROXY_PROVIDER
+              value: oidc
+            - name: OAUTH2_PROXY_OIDC_ISSUER_URL
+              value: {{ $oidc.issuerUrl | quote }}
+            # Browsers sign in at Keycloak's public name; tokens and keys come from its in-cluster address.
+            - name: OAUTH2_PROXY_SKIP_OIDC_DISCOVERY
+              value: "true"
+            - name: OAUTH2_PROXY_LOGIN_URL
+              value: {{ printf "%s/protocol/openid-connect/auth" $oidc.issuerUrl | quote }}
+            - name: OAUTH2_PROXY_REDEEM_URL
+              value: {{ printf "%s/protocol/openid-connect/token" $oidc.internalUrl | quote }}
+            - name: OAUTH2_PROXY_OIDC_JWKS_URL
+              value: {{ printf "%s/protocol/openid-connect/certs" $oidc.internalUrl | quote }}
+            - name: OAUTH2_PROXY_PROVIDER_CA_FILES
+              value: /etc/classifier-tls/ca.crt
+            - name: OAUTH2_PROXY_CLIENT_ID
+              value: {{ $oidc.clientId | quote }}
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $oidc.secretName }}
+                  key: {{ $oidc.clientSecretKey }}
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $oidc.secretName }}
+                  key: {{ $oidc.cookieSecretKey }}
+            - name: OAUTH2_PROXY_REDIRECT_URL
+              value: {{ printf "https://%s/oauth2/callback" .Values.hostname | quote }}
+            # Role names arrive unchanged in this top-level token claim (a Keycloak mapper adds it)
+            - name: OAUTH2_PROXY_OIDC_GROUPS_CLAIM
+              value: {{ $oidc.rolesClaim | quote }}
+            - name: OAUTH2_PROXY_HTTP_ADDRESS
+              value: 127.0.0.1:4180
+            - name: OAUTH2_PROXY_REVERSE_PROXY
+              value: "true"
+            # Only nginx, in this pod, reaches it and sets X-Forwarded-* headers
+            - name: OAUTH2_PROXY_TRUSTED_PROXY_IPS
+              value: 127.0.0.1/32
+            - name: OAUTH2_PROXY_SET_XAUTHREQUEST
+              value: "true"
+            - name: OAUTH2_PROXY_COOKIE_SECURE
+              value: "true"
+            - name: OAUTH2_PROXY_CODE_CHALLENGE_METHOD
+              value: S256
+            - name: OAUTH2_PROXY_SKIP_PROVIDER_BUTTON
+              value: "true"
+            # nginx forwards the user's access token to the API; renew it before Keycloak's 5 minutes end
+            - name: OAUTH2_PROXY_PASS_ACCESS_TOKEN
+              value: "true"
+            - name: OAUTH2_PROXY_COOKIE_REFRESH
+              value: 4m
+            # Access is decided by role, so an unverified e-mail address must not block sign-in
+            - name: OAUTH2_PROXY_OIDC_EMAIL_CLAIM
+              value: sub
+            - name: OAUTH2_PROXY_EMAIL_DOMAINS
+              value: "*"
+            # Metrics over HTTPS on the pod's address, for the kubelet's probes (the proxy itself is on loopback).
+            - name: OAUTH2_PROXY_METRICS_SECURE_ADDRESS
+              value: 0.0.0.0:44443
+            - name: OAUTH2_PROXY_METRICS_TLS_CERT_FILE
+              value: /etc/classifier-tls/tls.crt
+            - name: OAUTH2_PROXY_METRICS_TLS_KEY_FILE
+              value: /etc/classifier-tls/tls.key
+          ports:
+            - name: proxy-metrics
+              containerPort: 44443
+          resources:
+            {{- toYaml .Values.resources.oauth2Proxy | nindent 12 }}
+          securityContext:
+            {{- include "classifier.containerSecurity" 65532 | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              {{- include "classifier.proxyHealth" . | nindent 14 }}
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              {{- include "classifier.proxyHealth" . | nindent 14 }}
+            periodSeconds: 30
+            failureThreshold: 3
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/classifier-tls
+              readOnly: true
+        - name: nginx
+          image: {{ include "classifier.image" .Values.images.nginx | quote }}
+          env:
+            - name: IMG_CLASSIFIER_USER_ROLE
+              value: {{ .Values.roles.user | quote }}
+            - name: IMG_CLASSIFIER_CREATOR_ROLE
+              value: {{ .Values.roles.creator | quote }}
+            - name: IMG_CLASSIFIER_MAX_BODY_SIZE
+              value: {{ .Values.maxBodySize | quote }}
+            - name: IMG_CLASSIFIER_API_UPSTREAM
+              value: 127.0.0.1:8000
+            - name: IMG_CLASSIFIER_OAUTH2_PROXY_UPSTREAM
+              value: 127.0.0.1:4180
+            - name: IMG_CLASSIFIER_HTTP_PORT
+              value: "8080"
+            - name: IMG_CLASSIFIER_HTTPS_PORT
+              value: "8443"
+            - name: NGINX_ENVSUBST_FILTER
+              value: ^IMG_CLASSIFIER_
+          ports:
+            - name: https
+              containerPort: 8443
+          resources:
+            {{- toYaml .Values.resources.nginx | nindent 12 }}
+          securityContext:
+            {{- include "classifier.containerSecurity" 101 | nindent 12 }}
+          # Ready once nginx answers and the API behind it is healthy.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: https
+              scheme: HTTPS
+            periodSeconds: 15
+          livenessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 30
+            failureThreshold: 3
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            - name: nginx-config
+              mountPath: /etc/nginx/templates/default.conf.template
+              subPath: default.conf.template
+              readOnly: true
+            - name: tls
+              mountPath: /etc/nginx/certs/cert.pem
+              subPath: tls.crt
+              readOnly: true
+            - name: tls
+              mountPath: /etc/nginx/certs/key.pem
+              subPath: tls.key
+              readOnly: true
+            # Written at start: the rendered server config; then caches and scratch files.
+            - name: nginx-conf-d
+              mountPath: /etc/nginx/conf.d
+            - name: nginx-tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ $name }}-data
+        - name: share
+          persistentVolumeClaim:
+            claimName: {{ $name }}-share
+        - name: tls
+          secret:
+            secretName: {{ $tls }}
+            defaultMode: 0440
+        - name: nginx-config
+          configMap:
+            name: {{ $name }}-nginx
+        - name: api-tmp
+          emptyDir:
+            sizeLimit: 2Gi
+        - name: nginx-conf-d
+          emptyDir:
+            sizeLimit: 1Mi
+        - name: nginx-tmp
+          emptyDir:
+            sizeLimit: 1Gi

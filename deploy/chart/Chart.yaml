@@ -1,0 +1,8 @@
+apiVersion: v2
+name: cnn-image-classifier
+description: >-
+  The classifier on Kubernetes: the API, oauth2-proxy and nginx in one pod, signed in through a shared Keycloak, served
+  over TLS from a cert-manager certificate (the homelab NUC's ADR 0015).
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

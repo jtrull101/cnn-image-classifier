@@ -107,6 +107,10 @@ jobs:
     - name: Install gitleaks
       run: bash scripts/install_gitleaks.sh
 
+    # The chart's render tests run Helm
+    - name: Install Helm
+      run: make helm
+
     # Full test suite with coverage
     - name: Run full test suite with coverage
       run: |
@@ -115,7 +119,7 @@ jobs:
           --cov=packages --cov=apps \
           --cov-report=term-missing \
           --maxfail=10 \
-          -m "not e2e and not image"
+          -m "not e2e and not image and not k3s"
         echo "::endgroup::"
       timeout-minutes: 15
 

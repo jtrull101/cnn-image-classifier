@@ -1,4 +1,4 @@
-.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format format-check typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks security licenses check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs docs docs-serve sdk sdk-check sdk-build api-breaking
+.PHONY: help install sync clean test test-image test-coverage test-parallel test-unit test-integration test-slow test-config test-data test-models test-training test-utils test-cli test-api test-e2e install-playwright lint format format-check typecheck build build-config build-utils build-data build-models build-training build-cli build-api install-hooks security licenses check ci download-datasets list-datasets db-upgrade db-migrate db-revision db-history db-current db-downgrade db-reset up down up-local down-local certs docker-up docker-down docker-logs docs docs-serve sdk sdk-check sdk-build api-breaking helm chart-lint test-chart
 
 INSTALL_UV_CMD := bash scripts/install_uv.sh
 INSTALL_HOOKS_CMD := bash scripts/install_hooks.sh
@@ -6,6 +6,13 @@ COVERAGE_CMD := bash scripts/run_coverage.sh
 PRE_COMMIT_CMD := bash scripts/run-pre-commit.sh
 CLEAN_CMD := bash scripts/clean.sh
 API_DOCKERFILE := apps/api/Dockerfile
+# Helm renders, lints and installs the Kubernetes chart (deploy/chart); pinned by version and the
+# release's published SHA-256.
+HELM_VERSION := v4.3.3
+HELM_SHA256 := 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+HELM := $(CURDIR)/.tools/helm-$(HELM_VERSION)/helm
+HELM_DOWNLOAD_SECONDS := 120
+export HELM
 # Make evaluates shared prerequisites only once, even for "make test-image check".
 ifneq ($(filter check,$(MAKECMDGOALS)),)
 override CHECK_ID := $(shell python3 -c 'import uuid; print(uuid.uuid4().hex)')
@@ -53,26 +60,26 @@ test-image: ## Build the Docker image the container tests run
 	fi
 
 # Test all packages
-test: test-image ## Run the test suite
+test: test-image $(HELM) ## Run the test suite
 	@echo "Running tests"
 	uv run python -m pytest -c pyproject.toml --rootdir . -v --maxfail=3
 
 # Test with coverage reports/combination helper
-test-coverage: test-image ## Run tests with coverage reports
+test-coverage: test-image $(HELM) ## Run tests with coverage reports
 	@$(COVERAGE_CMD)
 
 # Test with specific number of workers
-test-parallel: test-image ## Run tests with terminal coverage report
+test-parallel: test-image $(HELM) ## Run tests with terminal coverage report
 	@echo "Running tests in parallel with custom workers..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . -v --maxfail=3 --cov=packages --cov=apps --cov-report=term-missing
 
 # Test unit tests only (fast)
-test-unit: ## Run tests marked unit
+test-unit: $(HELM) ## Run tests marked unit
 	@echo "Running unit tests only..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . -m unit -v --maxfail=3
 
 # Test integration tests only (slower)
-test-integration: test-image ## Run tests marked integration (container tests need Docker)
+test-integration: test-image $(HELM) ## Run tests marked integration (container tests need Docker)
 	@echo "Running integration tests only..."
 	@uv run python -m pytest -c pyproject.toml --rootdir . -m integration -v --maxfail=3
 
@@ -213,7 +220,24 @@ docs: ## Build the documentation site; broken links fail
 docs-serve: ## Serve the documentation site locally
 	uv run mkdocs serve
 
-check: security docs test-image ## Format, lint, type check, scan, build docs and test
+$(HELM):
+	@mkdir -p "$(dir $(HELM))"
+	@curl --fail --silent --show-error --location --max-time $(HELM_DOWNLOAD_SECONDS) \
+		-o "$(dir $(HELM))helm.tar.gz" "https://get.helm.sh/helm-$(HELM_VERSION)-linux-amd64.tar.gz"
+	@echo "$(HELM_SHA256)  $(dir $(HELM))helm.tar.gz" | sha256sum --check --quiet
+	@tar -xzf "$(dir $(HELM))helm.tar.gz" -C "$(dir $(HELM))" --strip-components=1 linux-amd64/helm
+	@rm "$(dir $(HELM))helm.tar.gz"
+
+helm: $(HELM) ## Download the pinned Helm into .tools (checksum-verified)
+
+chart-lint: $(HELM) ## Lint the Kubernetes chart (deploy/chart); warnings fail
+	"$(HELM)" lint --strict deploy/chart
+
+test-chart: $(HELM) ## Render the chart and install it into a throwaway k3s (needs Docker)
+	uv run python -m pytest -c pyproject.toml --rootdir . --no-cov tests/unit/test_chart_render.py \
+		tests/integration/test_chart_k3s.py
+
+check: security docs chart-lint test-image ## Format, lint, type check, scan, build docs and test
 	@if docker info >/dev/null 2>&1; then \
 		status=0; \
 		CLASSIFIER_CHECK_IMAGE=$(TEST_IMAGE) $(PRE_COMMIT_CMD) || status=$$?; \

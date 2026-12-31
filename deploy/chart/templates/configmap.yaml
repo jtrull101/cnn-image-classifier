@@ -1,0 +1,12 @@
+# nginx's config: the same server template docker-compose.yml mounts, and a main config for a non-root master.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "classifier.fullname" . }}-nginx
+  labels:
+    {{- include "classifier.labels" . | nindent 4 }}
+data:
+  nginx.conf: |
+    {{- .Files.Get "files/nginx/nginx.conf" | nindent 4 }}
+  default.conf.template: |
+    {{- .Files.Get "files/nginx/default.conf.template" | nindent 4 }}
