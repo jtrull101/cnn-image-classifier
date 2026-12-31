@@ -13,7 +13,7 @@ holding a lock all requests share. A slow fetch held up every concurrent HTTP an
 - [x] Unit, negative, concurrency and stuck-Keycloak tests (`apps/api/tests/unit/test_signing_keys.py`).
 - [x] Docs (`docs/SSO.md`).
 - [x] Mutation run on `auth.py`: 228 killed, 2 timed out, none survived.
-- [ ] CI's Docker job runs the stack's gRPC load test, repeatedly.
+- [x] CI's Docker job runs the stack's gRPC load test: 5 runs, no stalls.
 
 Decisions:
 

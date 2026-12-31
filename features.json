@@ -353,7 +353,7 @@
   {
     "id": "jwks-background-refresh",
     "title": "Refresh signing keys in the background",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/jwks-background-refresh/plan.md",
     "tests": [
       "apps/api/tests/unit/test_signing_keys.py",
