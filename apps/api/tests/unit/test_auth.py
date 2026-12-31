@@ -1,8 +1,10 @@
 """The API accepts only tokens its Keycloak issued, and checks the role each route needs."""
 
+import threading
 import time
 import uuid
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +12,7 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 from jwt import PyJWKClient, PyJWKClientConnectionError
+from jwt.jwk_set_cache import PyJWTSetWithTimestamp
 from oidc_tokens import AUDIENCE, CREATOR_ROLE, ISSUER, KEY_ID, USER_ROLE, Signer, write_ca
 from starlette.websockets import WebSocketDisconnect
 
@@ -23,6 +26,11 @@ _OTHER_SIGNER = Signer.generate()
 _READ = "/api/v1/models"
 _WRITE = "/api/v1/models/missing"
 _ISSUER_REFUSED = "IMG_CLASSIFIER_OIDC_ISSUER_URL must be an https:// URL"
+# pyjwt's own key set lifetime, after which it used to refetch on the request path.
+_PYJWT_DEFAULT_LIFESPAN_SECONDS = 300
+# A request answered from cached keys takes milliseconds; Keycloak's stall below never ends by itself.
+_PROMPT_SECONDS = 5
+_STUCK_FETCH_DEADLINE_SECONDS = 60
 
 
 @pytest.fixture(autouse=True)
@@ -323,3 +331,37 @@ def test_the_configured_private_ca_verifies_the_key_endpoint(
     response = client.get(_READ, headers=_bearer(_SIGNER.token(USER_ROLE)))
 
     assert (response.status_code, "Private test CA" in trusted) == (200, True)
+
+
+def test_a_request_after_the_key_set_ages_does_not_wait_for_keycloak(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Five minutes after the last fetch, requests still answer from the cached keys.
+
+    pyjwt refetched an expired key set on the request path, under a lock every request shares,
+    so one slow fetch held up every concurrent call (the gRPC load test's 6 s stalls).
+    """
+    stuck = threading.Event()
+    fetches: list[None] = []
+
+    def _first_then_stuck(self: PyJWKClient) -> dict[str, Any]:
+        fetches.append(None)
+        if len(fetches) > 1:
+            stuck.wait(_STUCK_FETCH_DEADLINE_SECONDS)
+        return _SIGNER.jwks()
+
+    monkeypatch.setattr(PyJWKClient, "fetch_data", _first_then_stuck)
+    monkeypatch.setenv("IMG_CLASSIFIER_OIDC_JWKS_URL", f"https://aging.test/{uuid.uuid4()}")
+    headers = _bearer(_SIGNER.token(USER_ROLE))
+    assert client.get(_READ, headers=headers).status_code == 200
+    fetched_at = time.monotonic() - _PYJWT_DEFAULT_LIFESPAN_SECONDS - 1
+    monkeypatch.setattr(PyJWTSetWithTimestamp, "get_timestamp", lambda self: fetched_at)
+
+    with ThreadPoolExecutor(1) as pool:
+        later = pool.submit(client.get, _READ, headers=headers)
+        try:
+            status = later.result(timeout=_PROMPT_SECONDS).status_code
+        finally:
+            stuck.set()
+
+    assert status == 200
