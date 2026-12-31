@@ -63,7 +63,7 @@ def test_nginx_renders_the_template_from_the_repository() -> None:
     volumes = _services()["nginx"]["volumes"]
 
     assert (
-        "./nginx/templates/default.conf.template:/etc/nginx/templates/default.conf.template:ro"
+        "./deploy/chart/files/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro"
         in volumes
     )
 

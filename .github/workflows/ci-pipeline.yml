@@ -244,6 +244,35 @@ jobs:
     - name: Build the documentation
       run: make docs
 
+  chart:
+    name: Helm Chart
+    runs-on: ubuntu-24.04
+    needs: smoke-test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    # A throwaway k3s pulls the API image and starts the pod: about ten minutes.
+    timeout-minutes: 40
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.13.15"
+
+    - name: Set up Python
+      run: uv python install 3.13.18
+
+    - name: Install dependencies
+      run: uv sync --all-groups --locked
+
+    - name: Lint the chart
+      run: make chart-lint
+
+    - name: Render the chart and install it into k3s
+      run: make test-chart
+
   image-scan:
     name: Image Scan
     runs-on: ubuntu-24.04
@@ -381,6 +410,9 @@ jobs:
 
     - name: Install dependencies
       run: uv sync --all-groups --locked
+
+    - name: Install Helm
+      run: make helm
 
     - name: Run full test suite with coverage
       run: uv run pytest -v --maxfail=3 --cov=packages --cov=apps --cov-report=xml --cov-report=term-missing

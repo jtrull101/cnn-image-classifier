@@ -350,6 +350,19 @@
     "notes": ""
   },
   {
+    "id": "k3s-helm-chart",
+    "title": "Helm chart for the NUC's k3s",
+    "status": "in_progress",
+    "plan": "plans/k3s-helm-chart/plan.md",
+    "tests": [
+      "tests/unit/test_chart_render.py",
+      "tests/integration/test_chart_k3s.py",
+      "tests/integration/test_nginx_sso.py",
+      "tests/unit/test_compose_sso.py"
+    ],
+    "notes": "Chart done; homelab wiring and a current image remain"
+  },
+  {
     "id": "keras-array-warning",
     "title": "Remove the Keras __array__ warning filter",
     "status": "done",

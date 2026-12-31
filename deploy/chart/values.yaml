@@ -1,0 +1,69 @@
+# The classifier on the homelab NUC's k3s: one pod holding the API, oauth2-proxy and nginx. Only nginx listens off
+# loopback, on HTTPS; it reaches the other two at 127.0.0.1. values.schema.json checks every value.
+
+images:
+  # Tag and digest: the tag says which build it is, the digest is what runs.
+  api:
+    repository: ghcr.io/jtrull101/cnn-image-classifier
+    tag: "sha-6b457f57f88416c308acc8af63ae8081bf07ef03@sha256:b7b666931444ad605fbb58408e993bc60323795b0074e465c3dd19d5accccb4a"
+  oauth2Proxy:
+    repository: quay.io/oauth2-proxy/oauth2-proxy
+    tag: "v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
+  nginx:
+    repository: nginx
+    tag: "1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8"
+
+# Where users open the app: the Ingress host, the certificate's name and oauth2-proxy's redirect.
+hostname: classifier.trull.duckdns.org
+
+oidc:
+  # The realm as Keycloak advertises it: the issuer in every token and where browsers sign in.
+  issuerUrl: https://auth.trull.duckdns.org/realms/classifier
+  # The same realm at Keycloak's in-cluster address, which the API and oauth2-proxy use for keys and tokens, checking
+  # its certificate against the cluster CA (ca.crt of the classifier's own TLS Secret).
+  internalUrl: https://platform-keycloak.platform.svc:8443/realms/classifier
+  clientId: cnn-image-classifier-ui
+  audience: cnn-image-classifier
+  rolesClaim: roles
+  # A Secret in this namespace (a SealedSecret in Git): the -ui client's secret and oauth2-proxy's cookie secret
+  # (32 random bytes, base64url).
+  secretName: classifier-oauth2-proxy
+  clientSecretKey: client-secret
+  cookieSecretKey: cookie-secret
+
+roles:
+  user: classifier-user
+  creator: classifier-creator
+
+# The largest request nginx accepts: a batch of up to 100 images.
+maxBodySize: 1g
+
+storage:
+  className: local-path
+  # The predictions database and uploads (/app/apps/api/data).
+  dataSize: 10Gi
+  # Trained models and datasets (~/.local/share/img_classifier).
+  shareSize: 50Gi
+
+resources:
+  api:
+    requests: {cpu: 500m, memory: 2Gi}
+    limits: {memory: 4Gi}
+  oauth2Proxy:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 128Mi}
+  nginx:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 128Mi}
+
+tls:
+  # cert-manager issues the serving certificate from issuer. Off, the chart expects a Secret named
+  # <release>-tls with tls.crt, tls.key and ca.crt (the throwaway cluster in CI).
+  certManager: true
+  issuer:
+    kind: ClusterIssuer
+    name: nuc-cluster-ca
+
+ingress:
+  # The namespace of the ingress controller, the only one allowed to reach nginx (k3s's Traefik: kube-system).
+  controllerNamespace: kube-system

@@ -1,0 +1,20 @@
+{{- $root := . }}
+{{- range $volume := list (dict "suffix" "data" "size" .Values.storage.dataSize) (dict "suffix" "share" "size" .Values.storage.shareSize) }}
+---
+# The API's {{ $volume.suffix }} volume. Kept when the release or Argo CD Application goes: it holds the users' data.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "classifier.fullname" $root }}-{{ $volume.suffix }}
+  labels:
+    {{- include "classifier.labels" $root | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: {{ $root.Values.storage.className }}
+  resources:
+    requests:
+      storage: {{ $volume.size }}
+{{- end }}

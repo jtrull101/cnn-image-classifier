@@ -266,6 +266,9 @@ nginx's entrypoint starts as root to bind ports 80 and 443 and change user, and 
 key through `DAC_READ_SEARCH`, so the key can stay mode 600. Data that earlier versions kept inside
 the API container is now on the volumes; it was lost whenever the container was recreated.
 
+On Kubernetes the same three containers share one pod, with nginx as the only listener off
+loopback and running as an unprivileged user on port 8443; see [Kubernetes](KUBERNETES.md).
+
 ## Dependency licences
 
 `make licenses` (part of `make security`, so the Security Scan job) fails when a locked dependency's
