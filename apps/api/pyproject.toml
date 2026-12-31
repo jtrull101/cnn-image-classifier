@@ -99,6 +99,7 @@ only_mutate = [
 pytest_add_cli_args_test_selection = [
     "tests/unit/test_grpc_trial.py",
     "tests/unit/test_auth.py",
+    "tests/unit/test_signing_keys.py",
     "tests/unit/test_compute_device.py",
     "tests/integration/test_real_tensorflow_devices.py",
     "tests/unit/test_dataset_confinement.py",

@@ -24,7 +24,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.xdist_group("sso_nginx")]
 
 _ROOT = Path(__file__).parents[2]
 _STUBS = Path(__file__).parent / "sso_stubs"
-_TEMPLATE = _ROOT / "nginx" / "templates" / "default.conf.template"
+_TEMPLATE = _ROOT / "deploy" / "chart" / "files" / "nginx" / "default.conf.template"
 _USER_ROLE = "classifier-user"
 _CREATOR_ROLE = "classifier-creator"
 _CLIENT_TOKEN = "Bearer a-script-token"
@@ -107,6 +107,10 @@ def _nginx(network: Network, cert: Path, key: Path) -> DockerContainer:
         .with_env("IMG_CLASSIFIER_USER_ROLE", _USER_ROLE)
         .with_env("IMG_CLASSIFIER_CREATOR_ROLE", _CREATOR_ROLE)
         .with_env("IMG_CLASSIFIER_MAX_BODY_SIZE", _MAX_BODY_SIZE)
+        .with_env("IMG_CLASSIFIER_API_UPSTREAM", "api:8000")
+        .with_env("IMG_CLASSIFIER_OAUTH2_PROXY_UPSTREAM", "oauth2-proxy:4180")
+        .with_env("IMG_CLASSIFIER_HTTP_PORT", str(_HTTP_PORT))
+        .with_env("IMG_CLASSIFIER_HTTPS_PORT", str(_HTTPS_PORT))
         .with_env("NGINX_ENVSUBST_FILTER", "^IMG_CLASSIFIER_")
         .with_volume_mapping(str(_TEMPLATE), "/etc/nginx/templates/default.conf.template", "ro")
         .with_volume_mapping(str(cert), "/etc/nginx/certs/cert.pem", "ro")

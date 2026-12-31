@@ -114,6 +114,7 @@ markers = [
     "requires_gpu: Tests that require GPU access",
     "requires_data: Tests that require dataset download",
     "image: Builds the application image; CI runs these in the Docker job, apart from other container tests",
+    "k3s: Installs the Helm chart into a throwaway k3s; CI runs these in the Helm Chart job",
     "e2e: Browser-based end-to-end tests using Playwright (run with make test-e2e)",
 ]
 

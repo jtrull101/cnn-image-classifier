@@ -1,8 +1,11 @@
 """Keycloak bearer-token authentication and role checks for the API."""
 
+import logging
 import os
 import ssl
-from collections.abc import Mapping
+import threading
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated
@@ -12,7 +15,7 @@ import jwt
 from fastapi import HTTPException, Request, Security, WebSocket, WebSocketException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.security.utils import get_authorization_scheme_param
-from jwt import PyJWKClient, PyJWKClientConnectionError
+from jwt import PyJWK, PyJWKClient, PyJWKClientConnectionError, PyJWKClientError, PyJWKSetError
 from starlette.concurrency import run_in_threadpool
 
 _DISABLED_ENV_VAR = "IMG_CLASSIFIER_AUTH_DISABLED"
@@ -33,10 +36,18 @@ _ROLES_CLAIM = "roles"
 _ALGORITHMS = ("RS256",)
 _REQUIRED_CLAIMS = ["exp", "iss", "aud"]
 _JWKS_TIMEOUT_SECONDS = 5.0
+# Keys are refreshed in the background this long after a fetch, and sooner after a failed one.
+_JWKS_REFRESH_AFTER_SECONDS = 240.0
+_JWKS_RETRY_AFTER_SECONDS = 30.0
+# If refreshing keeps failing this long, requests wait for a fetch again (and get 503 without one).
+_JWKS_MAX_AGE_SECONDS = 3600.0
+_REFRESH_THREAD_NAME = "jwks-refresh"
 _READ_METHODS = frozenset({"GET", "HEAD"})
 _BEARER = "bearer"
 _AUTHORIZATION_HEADER = "Authorization"
 _CHALLENGE_HEADERS = {"WWW-Authenticate": "Bearer"}
+
+logger = logging.getLogger(__name__)
 
 _bearer_header = HTTPBearer(auto_error=False, description="Access token issued by Keycloak")
 _Credentials = Annotated[HTTPAuthorizationCredentials | None, Security(_bearer_header)]
@@ -98,13 +109,96 @@ def load_oidc_settings(env: Mapping[str, str]) -> OidcSettings | None:
     )
 
 
+def _start_in_background(task: Callable[[], None]) -> None:
+    """Run ``task`` on its own daemon thread, so a refresh never delays a request or shutdown."""
+    threading.Thread(target=task, name=_REFRESH_THREAD_NAME, daemon=True).start()
+
+
+class _SigningKeys:
+    """One endpoint's signing keys, refreshed in the background while the cached ones serve.
+
+    pyjwt refetches an expired key set on the request path, holding a lock every request shares,
+    so one slow fetch stalled every concurrent call. Here the key set lives for
+    ``_JWKS_MAX_AGE_SECONDS`` and a request past ``refresh_after`` only starts a refresh. A
+    request still waits when there are no keys yet, for an unknown key ID (pyjwt's cooldown
+    limits those fetches) and once the cached set has outlived the maximum age.
+    """
+
+    def __init__(
+        self,
+        client: PyJWKClient,
+        *,
+        refresh_after: float,
+        retry_after: float,
+        clock: Callable[[], float] = time.monotonic,
+        start: Callable[[Callable[[], None]], None] = _start_in_background,
+    ) -> None:
+        """Wrap ``client``; ``clock`` and ``start`` are injectable for tests."""
+        self._client = client
+        self._refresh_after = refresh_after
+        self._retry_after = retry_after
+        self._clock = clock
+        self._start = start
+        # The refresh schedule is shared by the request threads, so it changes only under this lock.
+        self._lock = threading.Lock()
+        self._due: float | None = None
+        self._refreshing = threading.Event()
+
+    def for_token(self, token: str) -> PyJWK:
+        """The key that signed ``token``, starting a background refresh when one is due.
+
+        Raises:
+            PyJWKClientConnectionError: when keys must be fetched and the endpoint is unreachable.
+            jwt.PyJWTError: when no key matches the token.
+        """
+        key = self._client.get_signing_key_from_jwt(token)
+        if self._claim_refresh():
+            self._start(self._refresh)
+        return key
+
+    def _claim_refresh(self) -> bool:
+        """Whether this caller should start the refresh; at most one runs at a time."""
+        now = self._clock()
+        with self._lock:
+            if self._due is None:
+                # The first request fetched the keys itself.
+                self._due = now + self._refresh_after
+                return False
+            if self._refreshing.is_set() or now < self._due:
+                return False
+            self._refreshing.set()
+            return True
+
+    def _refresh(self) -> None:
+        """Fetch the key set into the cache; on failure keep the cached keys and retry sooner."""
+        delay = self._retry_after
+        try:
+            self._client.get_jwk_set(refresh=True)
+            delay = self._refresh_after
+        except (PyJWKClientError, PyJWKSetError) as error:
+            logger.warning(
+                "Could not refresh the identity provider's signing keys: %s",
+                type(error).__name__,
+            )
+        finally:
+            with self._lock:
+                self._due = self._clock() + delay
+                self._refreshing.clear()
+
+
 @lru_cache(maxsize=8)
-def _key_client(jwks_url: str, ca_file: str | None) -> PyJWKClient:
-    """One caching key client per endpoint, so keys are not fetched on every request."""
-    return PyJWKClient(
+def _key_client(jwks_url: str, ca_file: str | None) -> _SigningKeys:
+    """One key cache per endpoint, so keys are not fetched on every request."""
+    client = PyJWKClient(
         jwks_url,
+        lifespan=_JWKS_MAX_AGE_SECONDS,
         ssl_context=ssl.create_default_context(cafile=ca_file),
         timeout=_JWKS_TIMEOUT_SECONDS,
+    )
+    return _SigningKeys(
+        client,
+        refresh_after=_JWKS_REFRESH_AFTER_SECONDS,
+        retry_after=_JWKS_RETRY_AFTER_SECONDS,
     )
 
 
@@ -115,9 +209,9 @@ def _roles_of(token: str, settings: OidcSettings) -> frozenset[str]:
         jwt.PyJWTError: when the token is not a valid one of this issuer for this API.
         SigningKeysUnavailable: when the signing keys cannot be fetched.
     """
-    client = _key_client(settings.jwks_url, settings.ca_file)
+    keys = _key_client(settings.jwks_url, settings.ca_file)
     try:
-        key = client.get_signing_key_from_jwt(token)
+        key = keys.for_token(token)
     except PyJWKClientConnectionError as error:
         raise SigningKeysUnavailable from error
     claims = jwt.decode(

@@ -279,10 +279,11 @@
     "plan": "plans/healthscan-grpc/plan.md",
     "tests": [
       "make grpc-check",
+      "tests/unit/test_image_tests_are_isolated.py::test_image_fixtures_reuse_the_smoke_tested_build",
       "apps/api/tests/unit/test_grpc_trial.py",
       "tests/integration/test_keycloak_stack.py"
     ],
-    "notes": "Opt-in mTLS health, prediction and download events. Python bindings built from the packaged schema. Java interoperability measured. 13 of 19 operations implemented. Cursor and registry regressions covered. Channel readiness and sustained load have separate two-second checks. HealthScanAI remains on HTTP and SSE."
+    "notes": "Opt-in mTLS health, prediction and download events. Python bindings built from the packaged schema. Java interoperability measured. 13 of 19 operations implemented. Cursor and registry regressions covered. CI reuses the smoke-tested image. All 80 image tests passed locally. Concurrent read stalls on hosted runners remain under investigation. HealthScanAI remains on HTTP and SSE."
   },
   {
     "id": "hide-internal-errors",
@@ -348,6 +349,31 @@
       "packages/training/tests/unit/test_epoch_progress.py"
     ],
     "notes": ""
+  },
+  {
+    "id": "jwks-background-refresh",
+    "title": "Refresh signing keys in the background",
+    "status": "done",
+    "plan": "plans/jwks-background-refresh/plan.md",
+    "tests": [
+      "apps/api/tests/unit/test_signing_keys.py",
+      "apps/api/tests/unit/test_auth.py::test_a_request_after_the_key_set_ages_does_not_wait_for_keycloak",
+      "tests/integration/test_keycloak_stack.py::test_grpc_concurrent_reads"
+    ],
+    "notes": ""
+  },
+  {
+    "id": "k3s-helm-chart",
+    "title": "Helm chart for the NUC's k3s",
+    "status": "in_progress",
+    "plan": "plans/k3s-helm-chart/plan.md",
+    "tests": [
+      "tests/unit/test_chart_render.py",
+      "tests/integration/test_chart_k3s.py",
+      "tests/integration/test_nginx_sso.py",
+      "tests/unit/test_compose_sso.py"
+    ],
+    "notes": "Chart done; homelab wiring and a current image remain"
   },
   {
     "id": "keras-array-warning",
@@ -533,12 +559,12 @@
   {
     "id": "renovate-automerge",
     "title": "Renovate raises every update under the shared policy",
-    "status": "in_progress",
+    "status": "done",
     "plan": "plans/renovate-automerge/plan.md",
     "tests": [
       "tests/unit/test_renovate_config.py::test_the_shared_policy_comes_from_a_public_repository"
     ],
-    "notes": "Preset moved to the public renovate-config; waiting for Renovate to run again (issue 114)"
+    "notes": "Preset lives in the public renovate-config"
   },
   {
     "id": "repo-cleanup",

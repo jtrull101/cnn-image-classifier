@@ -79,6 +79,11 @@ too. When those addresses differ, follow `docker-compose.keycloak.yml`: it skips
 the login, token and key URLs separately. A private CA also goes to oauth2-proxy through
 `OAUTH2_PROXY_PROVIDER_CA_FILES`.
 
+The API caches Keycloak's signing keys and refreshes them in the background every four minutes, so
+requests never wait on Keycloak while keys are cached. A request waits for a fetch only when there
+are no keys yet, when a token names a key the cache lacks (at most one such fetch every 30 seconds),
+or after an hour of failed refreshes; with Keycloak unreachable then, the API answers 503.
+
 ## Running without Keycloak
 
 `IMG_CLASSIFIER_AUTH_DISABLED=true` turns authentication off, for development and tests only.
