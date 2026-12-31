@@ -398,7 +398,7 @@ def test_health_answers_through_traefik_over_verified_tls(cluster: _Cluster) -> 
 
 
 def test_anonymous_browsers_go_to_keycloaks_public_sign_in(cluster: _Cluster) -> None:
-    """nginx starts oauth2-proxy's login internally; the browser goes to the realm's public sign-in."""
+    """nginx starts oauth2-proxy's login internally; the browser goes to Keycloak's sign-in."""
     login = cluster.request("/")
 
     assert login.status == _FOUND
