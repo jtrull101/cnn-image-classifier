@@ -24,6 +24,8 @@ _PINNED_IMAGE = re.compile(r"^[a-z0-9./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
 _HTTPS_PORT = 8443
 _METRICS_PORT = 44443
 _LOOPBACK = "127.0.0.1"
+# nginx variables holding the query string or the referer; $request_method and $uri are safe.
+_QUERY_VARIABLES = re.compile(r"\$(?:request|request_uri|args|arg_\w+|query_string|http_referer)\b")
 _CONTAINER_UIDS = {"api": 10001, "oauth2-proxy": 65532, "nginx": 101}
 _KEEP = {
     "helm.sh/resource-policy": "keep",
@@ -342,8 +344,8 @@ def test_nginx_logs_no_query_strings(default: list[Manifest]) -> None:
     config = _one(default, "ConfigMap")["data"]["nginx.conf"]
     log_format = config.split("log_format", 1)[1].split(";", 1)[0]
 
-    for variable in ["$request ", "$request_uri", "$args", "$query_string", "$http_referer"]:
-        assert variable not in log_format
+    assert _QUERY_VARIABLES.findall(log_format) == []
+    assert "$request_method $uri" in log_format
 
 
 def test_api_runs_one_worker_and_recreates(default: list[Manifest]) -> None:
