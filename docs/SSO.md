@@ -24,9 +24,28 @@ decides by role.
 |---|---|
 | `classifier-user` | Opening the app, predictions, history, analytics, reading models, datasets and jobs, the progress WebSocket |
 | `classifier-creator` | Everything above, plus any non-GET request under `/api/v1/training`, `/api/v1/datasets` and `/api/v1/models` |
+| `classifier-admin` | The admin page (`/admin-ui`, `/api/v1/admin`): listing users, granting and revoking the creator and admin roles |
 
-`/health` needs no token. Change the names with `IMG_CLASSIFIER_USER_ROLE` and
-`IMG_CLASSIFIER_CREATOR_ROLE`.
+`/health` needs no token. Change the names with `IMG_CLASSIFIER_USER_ROLE`,
+`IMG_CLASSIFIER_CREATOR_ROLE` and `IMG_CLASSIFIER_ADMIN_ROLE`.
+
+## The admin page
+
+On the homelab, anyone on the LAN can register, and the realm gives every user `classifier-user`.
+Admins grant `classifier-creator` and `classifier-admin` on `/admin-ui`. The realm's deploy creates
+the first admin (ADR 0026 in the homelab repo).
+
+The API grants roles through Keycloak's admin API, as a service client that Keycloak lets only list
+users, see this API's client and map those two roles. It can't edit, delete or reset anyone, or hand
+out another app's roles. An admin can't remove their own admin role, so whoever is acting stays an
+admin. `classifier-user` comes from the realm's default role, so the page can't revoke it: disable
+the account in Keycloak to lock someone out.
+
+| Variable | Value |
+|---|---|
+| `IMG_CLASSIFIER_ROLE_MANAGER_CLIENT_ID` | The service client; unset turns the page off (it answers 503) |
+| `IMG_CLASSIFIER_ROLE_MANAGER_SECRET` | Its secret |
+| `IMG_CLASSIFIER_ROLE_MANAGER_REALM_URL` | Only if the API reaches Keycloak at another address than the issuer |
 
 ## Run it alone, with its own Keycloak
 

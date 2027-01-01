@@ -18,10 +18,10 @@ hostname: classifier.trull.duckdns.org
 
 oidc:
   # The realm as Keycloak advertises it: the issuer in every token and where browsers sign in.
-  issuerUrl: https://auth.trull.duckdns.org/realms/classifier
+  issuerUrl: https://auth.trull.duckdns.org/realms/apps
   # The same realm at Keycloak's in-cluster address, which the API and oauth2-proxy use for keys and tokens, checking
   # its certificate against the cluster CA (ca.crt of the classifier's own TLS Secret).
-  internalUrl: https://platform-keycloak.platform.svc:8443/realms/classifier
+  internalUrl: https://platform-keycloak.platform.svc:8443/realms/apps
   clientId: cnn-image-classifier-ui
   audience: cnn-image-classifier
   rolesClaim: roles
@@ -32,8 +32,18 @@ oidc:
   cookieSecretKey: cookie-secret
 
 roles:
+  # Every signed-in user holds this one (the realm's default role).
   user: classifier-user
   creator: classifier-creator
+  admin: classifier-admin
+
+# The admin page grants and revokes the creator and admin roles through Keycloak's admin API, as this service client
+# (a roleManager in the platform's realm values). Leave clientId empty to turn the page off: it then answers 503.
+roleManager:
+  clientId: cnn-image-classifier-roles
+  # A Secret in this namespace (a SealedSecret in Git) holding the client's secret.
+  secretName: classifier-role-manager
+  secretKey: secret
 
 # The largest request nginx accepts: a batch of up to 100 images.
 maxBodySize: 1g

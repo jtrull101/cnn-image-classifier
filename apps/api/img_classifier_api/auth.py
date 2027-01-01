@@ -26,13 +26,16 @@ _AUDIENCE_ENV_VAR = "IMG_CLASSIFIER_OIDC_AUDIENCE"
 _CA_ENV_VAR = "IMG_CLASSIFIER_OIDC_CA_CERT"
 _USER_ROLE_ENV_VAR = "IMG_CLASSIFIER_USER_ROLE"
 _CREATOR_ROLE_ENV_VAR = "IMG_CLASSIFIER_CREATOR_ROLE"
+_ADMIN_ROLE_ENV_VAR = "IMG_CLASSIFIER_ADMIN_ROLE"
 
 _DEFAULT_AUDIENCE = "cnn-image-classifier"
 _DEFAULT_USER_ROLE = "classifier-user"
 _DEFAULT_CREATOR_ROLE = "classifier-creator"
+_DEFAULT_ADMIN_ROLE = "classifier-admin"
 _KEYCLOAK_CERTS_PATH = "/protocol/openid-connect/certs"
 
 _ROLES_CLAIM = "roles"
+_SUBJECT_CLAIM = "sub"
 _ALGORITHMS = ("RS256",)
 _REQUIRED_CLAIMS = ["exp", "iss", "aud"]
 _JWKS_TIMEOUT_SECONDS = 5.0
@@ -71,6 +74,16 @@ class OidcSettings:
     ca_file: str | None
     user_role: str
     creator_role: str
+    admin_role: str
+
+
+@dataclass(frozen=True)
+class _Caller:
+    """Who a verified token speaks for: its roles, and its subject (None when it names none)."""
+
+    settings: OidcSettings
+    roles: frozenset[str]
+    subject: str | None
 
 
 def _value(env: Mapping[str, str], name: str, default: str = "") -> str:
@@ -106,6 +119,7 @@ def load_oidc_settings(env: Mapping[str, str]) -> OidcSettings | None:
         ca_file=_value(env, _CA_ENV_VAR) or None,
         user_role=_value(env, _USER_ROLE_ENV_VAR, _DEFAULT_USER_ROLE),
         creator_role=_value(env, _CREATOR_ROLE_ENV_VAR, _DEFAULT_CREATOR_ROLE),
+        admin_role=_value(env, _ADMIN_ROLE_ENV_VAR, _DEFAULT_ADMIN_ROLE),
     )
 
 
@@ -202,8 +216,8 @@ def _key_client(jwks_url: str, ca_file: str | None) -> _SigningKeys:
     )
 
 
-def _roles_of(token: str, settings: OidcSettings) -> frozenset[str]:
-    """Verify ``token`` and return its roles.
+def _verify(token: str, settings: OidcSettings) -> _Caller:
+    """Verify ``token`` and return who it speaks for.
 
     Raises:
         jwt.PyJWTError: when the token is not a valid one of this issuer for this API.
@@ -222,10 +236,14 @@ def _roles_of(token: str, settings: OidcSettings) -> frozenset[str]:
         audience=settings.audience,
         options={"require": _REQUIRED_CLAIMS},
     )
-    roles = claims.get(_ROLES_CLAIM)
-    if not isinstance(roles, list):
-        return frozenset()
-    return frozenset(role for role in roles if isinstance(role, str))
+    listed = claims.get(_ROLES_CLAIM)
+    roles = listed if isinstance(listed, list) else []
+    return _Caller(
+        settings=settings,
+        roles=frozenset(role for role in roles if isinstance(role, str)),
+        # jwt.decode rejects a sub that is not a string, so it is a string or absent here.
+        subject=claims.get(_SUBJECT_CLAIM),
+    )
 
 
 def _may(roles: frozenset[str], settings: OidcSettings, *, write: bool) -> bool:
@@ -241,22 +259,27 @@ def _refuse(code: int, detail: str) -> HTTPException:
     return HTTPException(status_code=code, detail=detail, headers=headers)
 
 
-def _authorize(credentials: HTTPAuthorizationCredentials | None, *, write: bool = False) -> None:
-    """Let the request through, or raise 401, 403 or 503."""
+def _caller(credentials: HTTPAuthorizationCredentials | None) -> _Caller | None:
+    """Who the request's token speaks for, or None when authentication is off; raises 401 or 503."""
     settings = load_oidc_settings(os.environ)
     if settings is None:
-        return
+        return None
     if credentials is None:
         raise _refuse(status.HTTP_401_UNAUTHORIZED, "Missing bearer token")
     try:
-        roles = _roles_of(credentials.credentials, settings)
+        return _verify(credentials.credentials, settings)
     except SigningKeysUnavailable:
         raise _refuse(
             status.HTTP_503_SERVICE_UNAVAILABLE, "The identity provider is unavailable"
         ) from None
     except jwt.PyJWTError:
         raise _refuse(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token") from None
-    if not _may(roles, settings, write=write):
+
+
+def _authorize(credentials: HTTPAuthorizationCredentials | None, *, write: bool = False) -> None:
+    """Let the request through, or raise 401, 403 or 503."""
+    caller = _caller(credentials)
+    if caller is not None and not _may(caller.roles, caller.settings, write=write):
         raise _refuse(status.HTTP_403_FORBIDDEN, "Your roles do not allow this")
 
 
@@ -266,6 +289,20 @@ def require_user(credentials: _Credentials = None) -> None:
     Synchronous so that fetching signing keys runs in the thread pool, not on the event loop.
     """
     _authorize(credentials)
+
+
+def require_admin(credentials: _Credentials = None) -> str | None:
+    """Require the admin role, held by a token that names its user.
+
+    Returns:
+        The caller's subject (Keycloak user id), or None when authentication is off.
+    """
+    caller = _caller(credentials)
+    if caller is None:
+        return None
+    if caller.settings.admin_role not in caller.roles or not caller.subject:
+        raise _refuse(status.HTTP_403_FORBIDDEN, "Your roles do not allow this")
+    return caller.subject
 
 
 def require_creator(credentials: _Credentials = None) -> None:

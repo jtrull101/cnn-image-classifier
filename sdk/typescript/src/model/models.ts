@@ -1,3 +1,5 @@
+export * from './adminUser';
+export * from './adminUsersResponse';
 export * from './analyticsSummaryResponse';
 export * from './architectureComplexity';
 export * from './availableModelsResponse';

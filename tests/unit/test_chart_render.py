@@ -218,10 +218,8 @@ def test_nginx_reaches_the_others_over_loopback(default: list[Manifest]) -> None
 def test_oauth2_proxy_signs_in_publicly_and_redeems_in_cluster(default: list[Manifest]) -> None:
     """Browsers go to Keycloak's public name; tokens and keys come from its in-cluster address."""
     env = _env(_containers(default)["oauth2-proxy"])
-    public = "https://auth.trull.duckdns.org/realms/classifier/protocol/openid-connect"
-    internal = (
-        "https://platform-keycloak.platform.svc:8443/realms/classifier/protocol/openid-connect"
-    )
+    public = "https://auth.trull.duckdns.org/realms/apps/protocol/openid-connect"
+    internal = "https://platform-keycloak.platform.svc:8443/realms/apps/protocol/openid-connect"
 
     assert env["OAUTH2_PROXY_LOGIN_URL"] == f"{public}/auth"
     assert env["OAUTH2_PROXY_REDEEM_URL"] == f"{internal}/token"
@@ -250,9 +248,7 @@ def test_api_checks_tokens_against_the_realm(default: list[Manifest]) -> None:
     """The issuer is the public one; keys come in-cluster, checked against the cluster CA."""
     env = _env(_containers(default)["api"])
 
-    assert (
-        env["IMG_CLASSIFIER_OIDC_ISSUER_URL"] == "https://auth.trull.duckdns.org/realms/classifier"
-    )
+    assert env["IMG_CLASSIFIER_OIDC_ISSUER_URL"] == "https://auth.trull.duckdns.org/realms/apps"
     assert env["IMG_CLASSIFIER_OIDC_JWKS_URL"].startswith(
         "https://platform-keycloak.platform.svc:8443/"
     )
@@ -374,6 +370,11 @@ _REFUSED = [
     ("cert-manager-as-string", 'tls.certManager="yes"'),
     ("storage-without-unit", 'storage.dataSize="10"'),
     ("secret-name-uppercase", 'oidc.secretName="Classifier"'),
+    ("role-manager-client-with-space", 'roleManager.clientId="role manager"'),
+    ("role-manager-secret-uppercase", 'roleManager.secretName="Roles"'),
+    ("role-manager-unknown-key", 'roleManager.secret="inline"'),
+    ("admin-role-with-space", 'roles.admin="classifier admin"'),
+    ("no-admin-role", "roles.admin=null"),
 ]
 
 
@@ -421,7 +422,7 @@ def test_the_pod_restarts_when_a_secret_it_reads_at_start_changes(
     """Reloader restarts it for a renewed certificate or rotated OIDC secrets."""
     deployment = _one(default, "Deployment")
     names = deployment["metadata"]["annotations"]["secret.reloader.stakater.com/reload"].split(",")
-    assert names == [f"{_RELEASE}-tls", "classifier-oauth2-proxy"]
+    assert names == [f"{_RELEASE}-tls", "classifier-oauth2-proxy", "classifier-role-manager"]
     pod_text = json.dumps(deployment["spec"]["template"])
     for name in names:
         assert f'"{name}"' in pod_text, name
@@ -431,3 +432,32 @@ def test_api_turns_off_onednn_whatever_the_image(default: list[Manifest]) -> Non
     """On the NUC's CPU oneDNN takes a slow path (~5 s a prediction, not ~50 ms); images before
     #206 don't turn it off themselves, so the chart does."""
     assert _env(_containers(default)["api"])["TF_ENABLE_ONEDNN_OPTS"] == "0"
+
+
+def test_api_manages_roles_as_the_role_manager_in_cluster(default: list[Manifest]) -> None:
+    """The admin page's client: its id, the admin role, Keycloak's in-cluster realm, the secret."""
+    api = _containers(default)["api"]
+    env = _env(api)
+    assert env["IMG_CLASSIFIER_ADMIN_ROLE"] == "classifier-admin"
+    assert env["IMG_CLASSIFIER_ROLE_MANAGER_CLIENT_ID"] == "cnn-image-classifier-roles"
+    assert (
+        env["IMG_CLASSIFIER_ROLE_MANAGER_REALM_URL"]
+        == "https://platform-keycloak.platform.svc:8443/realms/apps"
+    )
+    [secret] = [item for item in api["env"] if item["name"] == "IMG_CLASSIFIER_ROLE_MANAGER_SECRET"]
+    assert secret["valueFrom"] == {
+        "secretKeyRef": {"name": "classifier-role-manager", "key": "secret"}
+    }
+
+
+def test_an_empty_role_manager_client_turns_the_admin_page_off() -> None:
+    """No role-manager settings reach the API, and no Secret is waited on or watched."""
+    manifests = _render('roleManager.clientId=""')
+    api = _containers(manifests)["api"]
+    names = {item["name"] for item in api["env"]}
+    assert not {name for name in names if name.startswith("IMG_CLASSIFIER_ROLE_MANAGER_")}
+    assert "IMG_CLASSIFIER_ADMIN_ROLE" in names
+    deployment = _one(manifests, "Deployment")
+    reload = deployment["metadata"]["annotations"]["secret.reloader.stakater.com/reload"]
+    assert reload == f"{_RELEASE}-tls,classifier-oauth2-proxy"
+    assert "classifier-role-manager" not in json.dumps(deployment)

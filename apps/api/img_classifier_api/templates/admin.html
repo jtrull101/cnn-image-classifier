@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Admin - Image Classification System{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8" x-data="adminPage()">
+
+    <div class="mb-8">
+        <h1 class="text-4xl font-bold text-base-content mb-2">Users and roles</h1>
+        <p class="text-base-content/60">
+            Everyone who signs in can predict (<span x-text="defaultRole"></span>).
+            Grant creators to change models and datasets, and admins to manage this page.
+        </p>
+    </div>
+
+    <form class="flex gap-2 mb-6" role="search" @submit.prevent="load()">
+        <label for="user-search" class="sr-only">Search users by name or email</label>
+        <input id="user-search" type="search" class="input input-bordered flex-1" maxlength="100"
+               placeholder="Search by name or email" x-model="search">
+        <button type="submit" class="btn btn-primary" :disabled="loading">Search</button>
+    </form>
+
+    <div role="alert" class="alert alert-error mb-6" x-show="error" x-cloak>
+        <span x-text="error"></span>
+    </div>
+
+    <div class="overflow-x-auto" x-show="!error">
+        <table class="table">
+            <caption class="sr-only">Users and the classifier roles they hold</caption>
+            <thead>
+                <tr>
+                    <th scope="col">User</th>
+                    <th scope="col">Email</th>
+                    <template x-for="role in manageableRoles" :key="role">
+                        <th scope="col" x-text="role"></th>
+                    </template>
+                </tr>
+            </thead>
+            <tbody>
+                <template x-for="user in users" :key="user.id">
+                    <tr>
+                        <td x-text="user.username"></td>
+                        <td x-text="user.email || '—'"></td>
+                        <template x-for="role in manageableRoles" :key="role">
+                            <td>
+                                <input type="checkbox" class="toggle toggle-primary"
+                                       :aria-label="`${role} for ${user.username}`"
+                                       :checked="user.roles.includes(role)"
+                                       :disabled="pending === `${user.id}/${role}`"
+                                       @change="toggle(user, role, $event.target)">
+                            </td>
+                        </template>
+                    </tr>
+                </template>
+                <tr x-show="!loading && users.length === 0">
+                    <td :colspan="2 + manageableRoles.length" class="text-base-content/60">No users found</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="flex justify-end mt-4" x-show="nextCursor">
+            <button type="button" class="btn" @click="load(nextCursor)" :disabled="loading">More</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const ADMIN_USERS_PATH = "/api/v1/admin/users";
+const FORBIDDEN = 403;
+const UNAVAILABLE = 503;
+
+function adminPage() {
+    return {
+        users: [],
+        manageableRoles: [],
+        defaultRole: "",
+        search: "",
+        nextCursor: null,
+        loading: false,
+        error: "",
+        pending: null,
+
+        async init() {
+            await this.load();
+        },
+
+        // A fresh list for the search, or (with a cursor) the next page appended to it.
+        async load(cursor = null) {
+            this.loading = true;
+            const query = new URLSearchParams({ search: this.search });
+            if (cursor) {
+                query.set("cursor", cursor);
+            }
+            try {
+                const response = await fetch(`${ADMIN_USERS_PATH}?${query}`);
+                if (!response.ok) {
+                    this.error = await this.explain(response);
+                    return;
+                }
+                const page = await response.json();
+                this.error = "";
+                this.users = cursor ? this.users.concat(page.users) : page.users;
+                this.manageableRoles = page.manageable_roles;
+                this.defaultRole = page.default_role;
+                this.nextCursor = page.next_cursor;
+            } catch (e) {
+                this.error = "Could not reach the server";
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        async explain(response) {
+            if (response.status === FORBIDDEN) {
+                return "You need the classifier-admin role to manage users.";
+            }
+            const problem = await response.json().catch(() => ({}));
+            if (response.status === UNAVAILABLE) {
+                return problem.detail || "Role management is unavailable right now.";
+            }
+            return problem.detail || `The server answered ${response.status}`;
+        },
+
+        // Grant or revoke one role; the switch flips back if the server refuses.
+        async toggle(user, role, input) {
+            const granted = input.checked;
+            const path = `${ADMIN_USERS_PATH}/${encodeURIComponent(user.id)}/roles/${encodeURIComponent(role)}`;
+            this.pending = `${user.id}/${role}`;
+            try {
+                if (granted) {
+                    await window.utils.api.put(path);
+                    user.roles = user.roles.concat(role);
+                } else {
+                    await window.utils.api.delete(path);
+                    user.roles = user.roles.filter((held) => held !== role);
+                }
+                window.showToast(`${granted ? "Granted" : "Revoked"} ${role} for ${user.username}`, "success");
+            } catch (e) {
+                input.checked = !granted;
+                window.showToast(e.message, "error");
+            } finally {
+                this.pending = null;
+            }
+        },
+    };
+}
+</script>
+{% endblock %}

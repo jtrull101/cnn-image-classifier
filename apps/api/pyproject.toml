@@ -89,6 +89,8 @@ only_mutate = [
     "img_classifier_api/logging_setup.py",
     "img_classifier_api/openbao.py",
     "img_classifier_api/pagination.py",
+    "img_classifier_api/role_manager.py",
+    "img_classifier_api/routers/admin.py",
     "img_classifier_api/safe_download.py",
     "img_classifier_api/safe_extract.py",
     "img_classifier_api/sse_openapi.py",
@@ -99,6 +101,9 @@ only_mutate = [
 pytest_add_cli_args_test_selection = [
     "tests/unit/test_grpc_trial.py",
     "tests/unit/test_auth.py",
+    "tests/unit/test_role_manager.py",
+    "tests/unit/test_admin_routes.py",
+    "tests/integration/test_role_manager_tls.py",
     "tests/unit/test_signing_keys.py",
     "tests/unit/test_compute_device.py",
     "tests/integration/test_real_tensorflow_devices.py",

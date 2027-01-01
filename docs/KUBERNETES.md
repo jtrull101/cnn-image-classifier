@@ -47,6 +47,8 @@ tag and digest. Change them through Renovate or a reviewed commit.
 | `oidc.issuerUrl` | The realm as Keycloak advertises it; browsers sign in here |
 | `oidc.internalUrl` | The same realm at Keycloak's in-cluster address, for tokens and keys |
 | `oidc.secretName` | Secret with `client-secret` and `cookie-secret` for oauth2-proxy |
+| `roleManager.clientId` | The admin page's service client (see `SSO.md`); empty turns the page off |
+| `roleManager.secretName` | Secret with its client secret under `roleManager.secretKey` |
 | `tls.certManager` | Off, the chart expects a `<release>-tls` Secret with `tls.crt`, `tls.key` and `ca.crt` |
 | `ingress.controllerNamespace` | The only namespace the NetworkPolicy admits (k3s's Traefik: `kube-system`) |
 

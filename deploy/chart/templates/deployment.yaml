@@ -13,7 +13,9 @@ metadata:
   annotations:
     # nginx and oauth2-proxy read these only at start: Reloader, where the cluster runs it, restarts the pod when
     # cert-manager renews the certificate or the OIDC secrets are rotated.
-    secret.reloader.stakater.com/reload: {{ printf "%s,%s" $tls $oidc.secretName | quote }}
+    {{- $reload := list $tls $oidc.secretName }}
+    {{- if .Values.roleManager.clientId }}{{ $reload = append $reload .Values.roleManager.secretName }}{{ end }}
+    secret.reloader.stakater.com/reload: {{ join "," $reload | quote }}
 spec:
   replicas: 1
   strategy:
@@ -54,6 +56,22 @@ spec:
               value: {{ .Values.roles.user | quote }}
             - name: IMG_CLASSIFIER_CREATOR_ROLE
               value: {{ .Values.roles.creator | quote }}
+            - name: IMG_CLASSIFIER_ADMIN_ROLE
+              value: {{ .Values.roles.admin | quote }}
+            {{- with .Values.roleManager }}
+            {{- if .clientId }}
+            - name: IMG_CLASSIFIER_ROLE_MANAGER_CLIENT_ID
+              value: {{ .clientId | quote }}
+            # Keycloak's in-cluster address, as for the signing keys.
+            - name: IMG_CLASSIFIER_ROLE_MANAGER_REALM_URL
+              value: {{ $oidc.internalUrl | quote }}
+            - name: IMG_CLASSIFIER_ROLE_MANAGER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .secretName | quote }}
+                  key: {{ .secretKey | quote }}
+            {{- end }}
+            {{- end }}
             - name: IMG_CLASSIFIER_DEVICE
               value: cpu
             # oneDNN picks a slow path on the NUC's CPU (AVX-VNNI, ~5 s a prediction); images built before #206

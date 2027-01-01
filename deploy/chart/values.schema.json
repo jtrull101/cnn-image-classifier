@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["images", "hostname", "oidc", "roles", "maxBodySize", "storage", "resources", "tls", "ingress"],
+  "required": ["images", "hostname", "oidc", "roles", "roleManager", "maxBodySize", "storage", "resources", "tls", "ingress"],
   "definitions": {
     "image": {
       "type": "object",
@@ -74,8 +74,23 @@
     "roles": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["user", "creator"],
-      "properties": {"user": {"$ref": "#/definitions/role"}, "creator": {"$ref": "#/definitions/role"}}
+      "required": ["user", "creator", "admin"],
+      "properties": {
+        "user": {"$ref": "#/definitions/role"},
+        "creator": {"$ref": "#/definitions/role"},
+        "admin": {"$ref": "#/definitions/role"}
+      }
+    },
+    "roleManager": {
+      "description": "The service client the admin page grants roles as; an empty clientId turns the page off.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clientId", "secretName", "secretKey"],
+      "properties": {
+        "clientId": {"anyOf": [{"const": ""}, {"$ref": "#/definitions/role"}]},
+        "secretName": {"$ref": "#/definitions/name"},
+        "secretKey": {"$ref": "#/definitions/key"}
+      }
     },
     "maxBodySize": {"type": "string", "pattern": "^[1-9][0-9]{0,4}[kmg]?$"},
     "storage": {

@@ -147,6 +147,16 @@ const storage = {
     }
 };
 
+const NO_CONTENT = 204;
+
+// An Error carrying a failed response's problem detail and HTTP status.
+async function problemError(response) {
+    const problem = await response.json().catch(() => ({}));
+    const error = new Error(problem.detail || `HTTP error! status: ${response.status}`);
+    error.status = response.status;
+    return error;
+}
+
 // API helpers
 const api = {
     async get(url) {
@@ -187,14 +197,21 @@ const api = {
         }
     },
     
+    async put(url) {
+        const response = await fetch(url, { method: 'PUT' });
+        if (!response.ok) {
+            throw await problemError(response);
+        }
+        return response.status === NO_CONTENT ? null : await response.json();
+    },
+
     async delete(url) {
         try {
             const response = await fetch(url, { method: 'DELETE' });
             if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+                throw await problemError(response);
             }
-            return await response.json();
+            return response.status === NO_CONTENT ? null : await response.json();
         } catch (e) {
             console.error('API DELETE error:', e);
             throw e;
