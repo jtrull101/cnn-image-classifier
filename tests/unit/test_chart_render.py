@@ -413,3 +413,15 @@ def test_long_and_short_release_names_render(release: str) -> None:
     for manifest in yaml.safe_load_all(result.stdout):
         if manifest:
             assert len(manifest["metadata"]["name"]) <= 63
+
+
+def test_the_pod_restarts_when_a_secret_it_reads_at_start_changes(
+    default: list[Manifest],
+) -> None:
+    """Reloader restarts it for a renewed certificate or rotated OIDC secrets."""
+    deployment = _one(default, "Deployment")
+    names = deployment["metadata"]["annotations"]["secret.reloader.stakater.com/reload"].split(",")
+    assert names == [f"{_RELEASE}-tls", "classifier-oauth2-proxy"]
+    pod_text = json.dumps(deployment["spec"]["template"])
+    for name in names:
+        assert f'"{name}"' in pod_text, name

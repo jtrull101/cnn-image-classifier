@@ -25,7 +25,7 @@ flowchart LR
 
 | Object | Purpose |
 |---|---|
-| Deployment | One replica, `Recreate`: SQLite and `ReadWriteOnce` volumes allow one API process |
+| Deployment | One replica, `Recreate`: SQLite and `ReadWriteOnce` volumes allow one API process. Annotated for [Reloader](https://github.com/stakater/Reloader), which restarts it when `<release>-tls` renews or the OIDC Secret is rotated: nginx and oauth2-proxy read both only at start |
 | Service | Port 8443 to nginx, HTTPS only |
 | Ingress, ServersTransport | Traefik serves the hostname and checks nginx's certificate against the cluster CA |
 | Certificate | cert-manager issues `<release>-tls` (with `ca.crt`) from the `nuc-cluster-ca` issuer |

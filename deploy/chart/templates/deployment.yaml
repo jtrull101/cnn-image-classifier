@@ -10,6 +10,10 @@ metadata:
   name: {{ $name }}
   labels:
     {{- include "classifier.labels" . | nindent 4 }}
+  annotations:
+    # nginx and oauth2-proxy read these only at start: Reloader, where the cluster runs it, restarts the pod when
+    # cert-manager renews the certificate or the OIDC secrets are rotated.
+    secret.reloader.stakater.com/reload: {{ printf "%s,%s" $tls $oidc.secretName | quote }}
 spec:
   replicas: 1
   strategy:
