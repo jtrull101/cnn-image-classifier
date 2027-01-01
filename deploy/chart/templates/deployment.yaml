@@ -56,6 +56,10 @@ spec:
               value: {{ .Values.roles.creator | quote }}
             - name: IMG_CLASSIFIER_DEVICE
               value: cpu
+            # oneDNN picks a slow path on the NUC's CPU (AVX-VNNI, ~5 s a prediction); images built before #206
+            # don't turn it off themselves.
+            - name: TF_ENABLE_ONEDNN_OPTS
+              value: "0"
           resources:
             {{- toYaml .Values.resources.api | nindent 12 }}
           securityContext:
