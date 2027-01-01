@@ -11,6 +11,8 @@ in through the shared Keycloak, with the same sign-in rules as Compose.
 - [x] Render tests (`tests/unit/test_chart_render.py`) and a k3s install test
       (`tests/integration/test_chart_k3s.py`) in a new CI job.
 - [x] Docs (`docs/KUBERNETES.md`) and ADR 0024.
+- [x] Restart on a renewed certificate or rotated OIDC Secret: the Deployment names both for
+      Reloader, which the homelab runs (its ADR 0025); render test.
 - [ ] Homelab repo: the `classifier` realm (client roles, mappers, scope), sealed secrets, the Argo
       CD Application and the Caddy route.
 - [ ] Publish a current API image (main's CI has been red since Dec 21) and pin it.
