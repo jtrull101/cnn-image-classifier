@@ -425,3 +425,9 @@ def test_the_pod_restarts_when_a_secret_it_reads_at_start_changes(
     pod_text = json.dumps(deployment["spec"]["template"])
     for name in names:
         assert f'"{name}"' in pod_text, name
+
+
+def test_api_turns_off_onednn_whatever_the_image(default: list[Manifest]) -> None:
+    """On the NUC's CPU oneDNN takes a slow path (~5 s a prediction, not ~50 ms); images before
+    #206 don't turn it off themselves, so the chart does."""
+    assert _env(_containers(default)["api"])["TF_ENABLE_ONEDNN_OPTS"] == "0"
