@@ -1,3 +1,5 @@
+export * from './admin.service';
+import { AdminService } from './admin.service';
 export * from './analytics.service';
 import { AnalyticsService } from './analytics.service';
 export * from './datasets.service';
@@ -12,4 +14,4 @@ export * from './predictions.service';
 import { PredictionsService } from './predictions.service';
 export * from './training.service';
 import { TrainingService } from './training.service';
-export const APIS = [AnalyticsService, DatasetsService, DefaultService, HistoryService, ModelsService, PredictionsService, TrainingService];
+export const APIS = [AdminService, AnalyticsService, DatasetsService, DefaultService, HistoryService, ModelsService, PredictionsService, TrainingService];

@@ -1,5 +1,20 @@
 [
   {
+    "id": "admin-role-management",
+    "title": "Admin page: grant and revoke classifier roles",
+    "status": "in_progress",
+    "plan": "plans/admin-role-management/plan.md",
+    "tests": [
+      "apps/api/tests/e2e/test_admin_page.py",
+      "apps/api/tests/integration/test_role_manager_tls.py",
+      "apps/api/tests/unit/test_admin_routes.py",
+      "apps/api/tests/unit/test_role_manager.py",
+      "tests/integration/test_role_manager_keycloak.py",
+      "tests/unit/test_chart_render.py"
+    ],
+    "notes": "Needs the homelab realm's roleManager client (ansible ADR 0026) to work in a deployment"
+  },
+  {
     "id": "api-v1-cursor-pagination",
     "title": "Serve the API under /api/v1 and page lists by cursor",
     "status": "done",

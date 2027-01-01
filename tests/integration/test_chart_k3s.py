@@ -365,6 +365,12 @@ def cluster() -> Iterator[_Cluster]:
             f"--from-literal=client-secret={secrets.token_urlsafe(32)}",
             f"--from-literal=cookie-secret={secrets.token_urlsafe(24)}",
         )
+        # The admin page's client secret: the API reads it at start, as on the NUC.
+        _create_secret(
+            result,
+            "classifier-role-manager",
+            f"--from-literal=secret={secrets.token_urlsafe(32)}",
+        )
         result.helm("install", _RELEASE, str(_CHART), *_values())
         yield result
 

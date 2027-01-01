@@ -51,7 +51,16 @@ from img_classifier_api.idempotency import IdempotencyStore
 from img_classifier_api.idempotency import install as install_idempotency
 from img_classifier_api.logging_setup import TraceMiddleware, configure_logging
 from img_classifier_api.problem import install as install_problem_errors
-from img_classifier_api.routers import analytics, datasets, history, models, predictions, training
+from img_classifier_api.role_manager import load_role_manager_settings
+from img_classifier_api.routers import (
+    admin,
+    analytics,
+    datasets,
+    history,
+    models,
+    predictions,
+    training,
+)
 from img_classifier_api.schemas import HealthCheckResponse, ModelInfo, error_response
 from img_classifier_api.sse_openapi import install as install_sse_openapi
 from img_classifier_api.telemetry import install_telemetry, load_telemetry_settings
@@ -310,8 +319,12 @@ model_manager = ModelManager()
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """Lifespan context manager for startup and shutdown events."""
     max_upload_bytes(os.environ)  # fail fast on a bad setting, not on the first upload
-    if load_oidc_settings(os.environ) is None:
+    oidc = load_oidc_settings(os.environ)
+    if oidc is None:
         logger.warning("Authentication is disabled; do not expose this server")
+    # Fail fast on a half-configured role manager, not on the admin page's first request.
+    if load_role_manager_settings(os.environ, oidc) is None:
+        logger.info("Role management is not configured; the admin page will say so")
     # Before any model is loaded: TensorFlow cannot change its devices once it has run something.
     device = configure_compute_device(os.environ, RealTensorFlowDevices())
     logger.info("Compute device: %s (%d GPU)", device.kind.value, device.gpu_count)
@@ -361,6 +374,9 @@ _AUTH_RESPONSES: dict[int | str, dict[str, Any]] = {
     403: error_response("The token's roles do not allow this"),
     503: error_response("The identity provider is unavailable"),
 }
+
+# The admin routes check the admin role themselves: they need the caller's identity too.
+app.include_router(admin.router, prefix=API_PREFIX, tags=["admin"], responses=_AUTH_RESPONSES)
 
 for _module, _tag, _requirement in (
     (models, "models", require_creator_for_writes),
@@ -441,6 +457,12 @@ async def compare_page(request: Request) -> HTMLResponse:
 async def datasets_page(request: Request) -> HTMLResponse:
     """Serve the dataset management interface."""
     return templates.TemplateResponse(request=request, name="datasets.html", context={})
+
+
+@app.get("/admin-ui", response_class=HTMLResponse)
+async def admin_page(request: Request) -> HTMLResponse:
+    """Serve the admin page: users and their roles (the API refuses anyone without admin)."""
+    return templates.TemplateResponse(request=request, name="admin.html", context={})
 
 
 @app.get("/train", response_class=HTMLResponse)
