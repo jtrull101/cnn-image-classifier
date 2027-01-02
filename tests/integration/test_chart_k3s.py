@@ -70,6 +70,9 @@ _OK = 200
 _FOUND = 302
 _UNAUTHORIZED = 401
 _UNAVAILABLE = 503
+# Traefik loads a new Ingress and backends with no event to wait for: ask this often, this long.
+_ROUTE_POLL_SECONDS = 1.0
+_ROUTE_DEADLINE_SECONDS = 120.0
 
 
 def _container_id(container: DockerContainer) -> str:
@@ -372,6 +375,7 @@ def cluster() -> Iterator[_Cluster]:
             f"--from-literal=secret={secrets.token_urlsafe(32)}",
         )
         result.helm("install", _RELEASE, str(_CHART), *_values())
+        _await_routed(result)
         yield result
 
 
@@ -380,6 +384,20 @@ def _await_available(cluster: _Cluster) -> None:
     cluster.kubectl(
         "rollout", "status", _DEPLOYMENT, "-n", _NAMESPACE, f"--timeout={_WAIT_TIMEOUT}"
     )
+
+
+def _await_routed(cluster: _Cluster) -> None:
+    """Block until Traefik routes to the pod; Helm's --wait covers the pod, not Traefik.
+
+    Traefik answers 503 until it has loaded the Ingress, its ServersTransport and the Service's
+    endpoints, and announces none of that, so keep asking, up to an explicit deadline.
+    """
+    deadline = time.monotonic() + _ROUTE_DEADLINE_SECONDS
+    while time.monotonic() < deadline:
+        if cluster.request("/health").status != _UNAVAILABLE:
+            return
+        time.sleep(_ROUTE_POLL_SECONDS)
+    raise AssertionError("Traefik never routed to the pod")
 
 
 def test_the_pod_runs_every_container_ready(cluster: _Cluster) -> None:
@@ -521,6 +539,7 @@ def test_data_survives_losing_the_pod(cluster: _Cluster) -> None:
         "delete", "pod", "-n", _NAMESPACE, "-l", f"app.kubernetes.io/instance={_RELEASE}", "--wait"
     )
     _await_available(cluster)
+    _await_routed(cluster)
 
     assert _pod_uid(cluster) != before
     assert _volumes(cluster) == volumes
