@@ -5,7 +5,7 @@ images:
   # Tag and digest: the tag says which build it is, the digest is what runs.
   api:
     repository: ghcr.io/jtrull101/cnn-image-classifier
-    tag: "sha-d1aa5d51d5504f92aabc323ba1c0cc9ee38b28be@sha256:dbc32f1cf271be48fd7a5390824dcbf396872f32ee97ebb6943d39d08d514894"
+    tag: "sha-a244405254b7009f61230aad820b5395430808e8@sha256:3425ff5282a88141854d0f911df10d08784b8fd357849f8c1c705e13d43b729e"
   oauth2Proxy:
     repository: quay.io/oauth2-proxy/oauth2-proxy
     tag: "v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
